@@ -1,0 +1,26 @@
+# Test stand for integration tests (make test-int). Local use only.
+# SYSDBA password is a fixture of this stand, not a secret.
+name: fbstudio-test
+
+x-firebird: &firebird
+  environment:
+    FIREBIRD_ROOT_PASSWORD: masterkey
+  healthcheck:
+    test: ["CMD-SHELL", "bash -c '</dev/tcp/127.0.0.1/3050'"]
+    interval: 2s
+    timeout: 2s
+    retries: 30
+
+services:
+  fb5:
+    <<: *firebird
+    image: firebirdsql/firebird:5.0.3
+    ports: ["3055:3050"]
+  fb4:
+    <<: *firebird
+    image: firebirdsql/firebird:4.0.7
+    ports: ["3054:3050"]
+  fb3:
+    <<: *firebird
+    image: firebirdsql/firebird:3.0.14
+    ports: ["3053:3050"]

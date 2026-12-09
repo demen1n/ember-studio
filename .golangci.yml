@@ -1,0 +1,35 @@
+version: "2"
+linters:
+  default: none
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - ineffassign
+    - unused
+    - revive
+    - gocritic
+    - gosec
+    - errorlint
+    - bodyclose
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+    - prealloc
+    - nakedret
+    - nestif
+    - gocyclo
+    - dupl
+    - misspell
+  settings:
+    gocyclo:
+      min-complexity: 15
+    nestif:
+      min-complexity: 4
+    dupl:
+      threshold: 150
+formatters:
+  enable:
+    - gofumpt
+    - goimports

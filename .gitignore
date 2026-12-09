@@ -1,0 +1,9 @@
+build/bin
+build/test-db
+node_modules
+frontend/dist/*
+!frontend/dist/gitkeep
+coverage.out
+.DS_Store
+*.tsbuildinfo
+frontend/package.json.md5

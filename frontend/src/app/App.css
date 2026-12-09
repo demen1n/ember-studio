@@ -1,0 +1,39 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: #1e1e1e;
+  color: #ddd;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app-header {
+  padding: 6px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid #333;
+}
+
+.app-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app-editor {
+  flex: 3;
+  min-height: 0;
+}
+
+.app-results {
+  flex: 2;
+  min-height: 0;
+  border-top: 1px solid #333;
+}
