@@ -49,6 +49,21 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 	return c, nil
 }
 
+// CreateDatabase creates an empty database at p.Database, with p.Charset as
+// its default character set. An existing file at that path is overwritten.
+func CreateDatabase(ctx context.Context, p Params) error {
+	db, err := sql.Open("firebirdsql_createdb", p.dsn())
+	if err != nil {
+		return fmt.Errorf("create database %s: %w", p.Target(), err)
+	}
+	defer db.Close() //nolint:errcheck // the database is created by Ping
+
+	if err := db.PingContext(ctx); err != nil {
+		return fmt.Errorf("create database %s: %w", p.Target(), err)
+	}
+	return nil
+}
+
 // Info returns the server info read when the connection was opened.
 func (c *Conn) Info() ServerInfo {
 	return c.info
@@ -69,6 +84,16 @@ func (c *Conn) BeginTx(ctx context.Context) (*sql.Tx, error) {
 	return tx, nil
 }
 
+// BeginReadOnly starts a READ ONLY, READ COMMITTED transaction for reading
+// metadata, whatever the connection mode. The caller must end it.
+func (c *Conn) BeginReadOnly(ctx context.Context) (*sql.Tx, error) {
+	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin transaction on %s: %w", c.target, err)
+	}
+	return tx, nil
+}
+
 // Close closes the connection.
 func (c *Conn) Close() error {
 	if err := c.db.Close(); err != nil {
@@ -83,9 +108,9 @@ const infoQuery = `select rdb$get_context('SYSTEM', 'ENGINE_VERSION'),
   from rdb$database r cross join mon$database m`
 
 func (c *Conn) loadInfo(ctx context.Context) (ServerInfo, error) {
-	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: true})
+	tx, err := c.BeginReadOnly(ctx)
 	if err != nil {
-		return ServerInfo{}, fmt.Errorf("begin transaction on %s: %w", c.target, err)
+		return ServerInfo{}, err
 	}
 	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
 
