@@ -15,6 +15,9 @@ type ServerInfo struct {
 	Charset string // default charset of the database
 }
 
+// defaultCharset is what the driver uses when the DSN names no charset.
+const defaultCharset = "UTF8"
+
 // Conn is an open connection to one database.
 //
 // The driver runs statements outside an explicit transaction in a read-write
@@ -23,6 +26,7 @@ type ServerInfo struct {
 type Conn struct {
 	db       *sql.DB
 	target   string
+	charset  string
 	readOnly bool
 	info     ServerInfo
 }
@@ -34,7 +38,11 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 		return nil, fmt.Errorf("open %s: %w", p.Target(), err)
 	}
 
-	c := &Conn{db: db, target: p.Target(), readOnly: p.ReadOnly}
+	charset := p.Charset
+	if charset == "" {
+		charset = defaultCharset
+	}
+	c := &Conn{db: db, target: p.Target(), charset: charset, readOnly: p.ReadOnly}
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("connect to %s: %w", c.target, err)
@@ -67,6 +75,11 @@ func CreateDatabase(ctx context.Context, p Params) error {
 // Info returns the server info read when the connection was opened.
 func (c *Conn) Info() ServerInfo {
 	return c.info
+}
+
+// Charset returns the connection charset.
+func (c *Conn) Charset() string {
+	return c.charset
 }
 
 // ReadOnly reports whether transactions are started READ ONLY.
