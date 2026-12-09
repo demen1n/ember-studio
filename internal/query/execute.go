@@ -1,0 +1,140 @@
+package query
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/demen1n/fbstudio/internal/sqlparse"
+)
+
+// Result is the outcome of one statement.
+type Result struct {
+	Columns  []Column `json:"columns"`
+	Rows     [][]any  `json:"rows"`
+	More     bool     `json:"more"`     // the cursor has more rows
+	Affected int64    `json:"affected"` // -1 when not reported
+	Elapsed  int64    `json:"elapsedMs"`
+	// Verb is the first keyword; COMMIT and ROLLBACK end the transaction.
+	Verb string  `json:"verb"`
+	Tx   TxState `json:"tx"`
+	// CommittedDDL is set when COMMIT committed DDL.
+	CommittedDDL bool `json:"committedDdl"`
+}
+
+// Execute runs one statement in the tab transaction, starting it if needed.
+// A result set stays open for Fetch; the first page of up to page rows comes
+// with the result. params holds values by name ("1", "2"... for ?); a nil
+// value is NULL.
+func (d *Doc) Execute(stmt string, params map[string]*string, page int) (Result, error) {
+	class := sqlparse.Classify(stmt)
+	if class.Action == sqlparse.Rejected {
+		return Result{}, fmt.Errorf("%s: %w", class.Verb, ErrRejected)
+	}
+
+	prep := sqlparse.Prepare(stmt)
+	args, err := bind(prep, params)
+	if err != nil {
+		return Result{}, err
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.closeCursor()
+
+	started := time.Now()
+	res := Result{Verb: class.Verb, Affected: -1, Rows: [][]any{}}
+	switch class.Action {
+	case sqlparse.Commit, sqlparse.Rollback:
+		res.CommittedDDL, err = d.end(class.Action == sqlparse.Commit)
+	default:
+		err = d.run(&res, class, prep.SQL, args, page)
+	}
+	res.Elapsed = time.Since(started).Milliseconds()
+	res.Tx = d.state
+	return res, err
+}
+
+func bind(prep sqlparse.Prepared, params map[string]*string) ([]any, error) {
+	args := make([]any, len(prep.Args))
+	for i, p := range prep.Args {
+		name := prep.Params[p]
+		v, ok := params[name]
+		if !ok {
+			return nil, fmt.Errorf("%s: %w", name, ErrMissingParam)
+		}
+		if v != nil {
+			args[i] = *v
+		}
+	}
+	return args, nil
+}
+
+// run executes a statement in the transaction. Callers hold d.mu.
+func (d *Doc) run(res *Result, class sqlparse.Class, query string, args []any, page int) error {
+	if err := d.begin(); err != nil {
+		return err
+	}
+	if class.Verb != "SELECT" && class.Verb != "WITH" {
+		d.state.Dirty = true
+	}
+	d.state.DDL = d.state.DDL || class.DDL
+
+	ctx, cancel := context.WithCancel(d.ctx)
+	defer d.running(cancel)()
+
+	if class.Action != sqlparse.Query {
+		defer cancel()
+		r, err := d.tx.ExecContext(ctx, query, args...)
+		if err != nil {
+			return d.failed(err)
+		}
+		if n, err := r.RowsAffected(); err == nil {
+			res.Affected = n
+		}
+		return nil
+	}
+
+	rows, err := d.tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		cancel()
+		return d.failed(err)
+	}
+	return d.open(res, rows, cancel, page)
+}
+
+// open keeps rows as the tab cursor and reads the first page.
+func (d *Doc) open(res *Result, rows *sql.Rows, cancel context.CancelFunc, page int) error {
+	cur, err := newCursor(rows, cancel)
+	if err != nil {
+		_ = rows.Close()
+		cancel()
+		return d.failed(err)
+	}
+	res.Columns = cur.cols
+	if len(cur.cols) == 0 { // EXECUTE BLOCK or PROCEDURE without outputs
+		cur.close()
+		return nil
+	}
+
+	d.cur = cur
+	res.Rows, err = cur.fetch(page)
+	res.More = !cur.done
+	if err != nil {
+		d.closeCursor()
+		return d.failed(err)
+	}
+	return nil
+}
+
+// failed returns err; when the connection broke (a cancelled statement) the
+// transaction is gone and the tab state is reset. Callers hold d.mu.
+func (d *Doc) failed(err error) error {
+	if d.ctx.Err() == nil && !isBadConn(err) {
+		return err
+	}
+	_ = d.tx.Rollback()
+	d.tx, d.state = nil, TxState{}
+	return fmt.Errorf("%w (transaction rolled back)", err)
+}

@@ -1,0 +1,205 @@
+//go:build integration
+
+package query_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/fbstudio/internal/fb/fbtest"
+	"github.com/demen1n/fbstudio/internal/query"
+)
+
+func ptr(s string) *string { return &s }
+
+func open(t *testing.T) *query.Doc {
+	t.Helper()
+	srv := fbtest.Servers(t)[0]
+	ctx := t.Context()
+	conn := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, conn,
+		"create table t (id int not null primary key, name varchar(20), note blob sub_type text, data blob sub_type binary)",
+		"insert into t values (1, 'один', null, null)",
+	)
+	d := query.NewDoc(ctx, conn)
+	t.Cleanup(func() { _ = d.Close() })
+	return d
+}
+
+const million = `execute block returns (n int) as
+begin
+  n = 0;
+  while (n < 1000000) do
+  begin
+    n = n + 1;
+    suspend;
+  end
+end`
+
+func TestMillionRowsFirstPage(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	start := time.Now()
+	res, err := d.Execute(million, nil, 200)
+	require.NoError(t, err)
+	assert.Less(t, time.Since(start), time.Second)
+	assert.Len(t, res.Rows, 200)
+	assert.True(t, res.More)
+	assert.Equal(t, int64(1), res.Rows[0][0])
+
+	rows, more, err := d.Fetch(500)
+	require.NoError(t, err)
+	assert.True(t, more)
+	assert.Equal(t, int64(201), rows[0][0])
+	assert.Equal(t, int64(700), rows[499][0])
+}
+
+func TestTransaction(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	res, err := d.Execute("insert into t (id, name) values (:id, :name)", map[string]*string{"ID": ptr("2"), "NAME": nil}, 200)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), res.Affected)
+	assert.True(t, res.Tx.Active)
+	assert.True(t, res.Tx.Dirty)
+
+	res, err = d.Execute("select id, name from t order by id", nil, 200)
+	require.NoError(t, err)
+	assert.Equal(t, [][]any{{int64(1), "один"}, {int64(2), nil}}, res.Rows)
+
+	require.NoError(t, d.Rollback())
+	assert.False(t, d.State().Active)
+	res, err = d.Execute("select count(*) from t", nil, 200)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), res.Rows[0][0])
+	assert.False(t, res.Tx.Dirty, "a select does not dirty the transaction")
+
+	res, err = d.Execute("update t set name = ? where id = ?", map[string]*string{"1": ptr("x"), "2": ptr("1")}, 200)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), res.Affected)
+	res, err = d.Execute("commit", nil, 200)
+	require.NoError(t, err)
+	assert.False(t, res.Tx.Active)
+	assert.False(t, res.CommittedDDL)
+
+	res, err = d.Execute("select name from t", nil, 200)
+	require.NoError(t, err)
+	assert.Equal(t, "x", res.Rows[0][0])
+}
+
+func TestDDLCommit(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	_, err := d.Execute("create table u (a int)", nil, 200)
+	require.NoError(t, err)
+	assert.True(t, d.State().DDL)
+	ddl, err := d.Commit()
+	require.NoError(t, err)
+	assert.True(t, ddl)
+}
+
+func TestErrorPosition(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	_, err := d.Execute("select 'абв'\n  , name fromm t", nil, 200)
+	se, ok := fb.AsServerError(err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, int32(-104), se.SQLCode)
+	assert.Equal(t, 2, se.Line)
+	assert.Equal(t, 16, se.Column) // "fromm" is taken for an alias, "t" is unexpected
+
+	_, err = d.Execute("select * from nosuch", nil, 200)
+	se, ok = fb.AsServerError(err)
+	require.True(t, ok)
+	assert.Equal(t, int32(-204), se.SQLCode)
+	assert.Equal(t, 335544580, se.GDSCode)
+	assert.Equal(t, 15, se.Column)
+
+	// The transaction survives a failed statement.
+	_, err = d.Execute("select 1 from rdb$database", nil, 200)
+	require.NoError(t, err)
+}
+
+func TestBlobs(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	long := strings.Repeat("я", 5000)
+	_, err := d.Execute("update t set note = :note, data = x'00FF10'", map[string]*string{"NOTE": ptr(long)}, 200)
+	require.NoError(t, err)
+
+	res, err := d.Execute("select note, data, cast('short' as blob sub_type text) from t", nil, 200)
+	require.NoError(t, err)
+	require.Len(t, res.Rows, 1)
+	ref, ok := res.Rows[0][0].(query.BlobRef)
+	require.True(t, ok)
+	assert.Equal(t, "text", ref.Blob)
+	assert.Equal(t, 10000, ref.Size)
+	assert.Equal(t, query.BlobRef{Blob: "binary", Size: 3}, res.Rows[0][1])
+	assert.Equal(t, "short", res.Rows[0][2])
+
+	v, err := d.Blob(0, 0)
+	require.NoError(t, err)
+	assert.Equal(t, long, v)
+	v, err = d.Blob(0, 1)
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0, 0xFF, 0x10}, v)
+}
+
+func TestValues(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	res, err := d.Execute(`select cast(1.5 as numeric(10,2)), cast(0.1 as float), 9007199254740993,
+		date '2024-02-29', time '10:11:12.3456', timestamp '2024-02-29 10:11:12', true, x'0A0B'
+		from rdb$database`, nil, 200)
+	require.NoError(t, err)
+	assert.Equal(t, []any{"1.50", 0.1, "9007199254740993", "2024-02-29", "10:11:12.3456", "2024-02-29 10:11:12.0000", true, "0x0a0b"}, res.Rows[0])
+}
+
+func TestRejected(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	_, err := d.Execute("set term ^ ;", nil, 200)
+	require.ErrorIs(t, err, query.ErrRejected)
+	_, err = d.Execute("select :a from rdb$database", nil, 200)
+	require.ErrorIs(t, err, query.ErrMissingParam)
+}
+
+func TestCancel(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		d.Cancel()
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := d.Execute(`execute block as declare n bigint = 0; begin while (n < 10000000000) do n = n + 1; end`, nil, 200)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		require.Error(t, err)
+	case <-ctx.Done():
+		t.Fatal("cancel did not interrupt the statement")
+	}
+	assert.False(t, d.State().Active)
+
+	_, err := d.Execute("select 1 from rdb$database", nil, 200)
+	require.NoError(t, err)
+}
