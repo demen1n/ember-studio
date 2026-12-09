@@ -1,19 +1,16 @@
 import { useEffect, useState } from 'react';
 
-import { SqlEditor } from '../features/sql-editor/SqlEditor';
-import { ResultGrid, type Row } from '../features/results/ResultGrid';
+import { ConnectionTabs } from '../features/connections/ConnectionTabs';
+import { PasswordDialog } from '../features/connections/PasswordDialog';
+import { ProfileForm } from '../features/connections/ProfileForm';
+import { ProfileList } from '../features/connections/ProfileList';
+import { useConnectionsPanel } from '../features/connections/useConnectionsPanel';
+import { Workspace } from '../features/workspace/Workspace';
 import { Version } from '../wailsjs/go/api/App';
 import './App.css';
 
-// Placeholder data until the SQL editor runs real queries (M3).
-const demoColumns = [{ field: 'ID' }, { field: 'NAME' }];
-const demoRows: Row[] = [
-  { ID: 1, NAME: 'Monaco и AG Grid собраны локально' },
-  { ID: 2, NAME: null },
-];
-
 export function App() {
-  const [sql, setSql] = useState('select * from rdb$database;\n');
+  const panel = useConnectionsPanel();
   const [version, setVersion] = useState('');
 
   useEffect(() => {
@@ -27,14 +24,64 @@ export function App() {
   return (
     <div className="app">
       <header className="app-header">fbstudio {version}</header>
-      <main className="app-main">
-        <section className="app-editor">
-          <SqlEditor value={sql} onChange={setSql} />
-        </section>
-        <section className="app-results">
-          <ResultGrid columns={demoColumns} rows={demoRows} />
-        </section>
-      </main>
+      {panel.error && (
+        <div className="error-banner" onClick={panel.clearError} title="Скрыть">
+          {panel.error}
+        </div>
+      )}
+      <div className="app-body">
+        <ProfileList
+          profiles={panel.profiles}
+          onConnect={(p) => {
+            panel.connect(p);
+          }}
+          onEdit={(profile) => {
+            panel.setEditing({ mode: 'edit', profile });
+          }}
+          onDelete={panel.remove}
+          onNew={() => {
+            panel.setEditing({ mode: 'new' });
+          }}
+        />
+        <main className="app-main">
+          <ConnectionTabs
+            connections={panel.connections}
+            activeId={panel.active?.id}
+            onSelect={panel.select}
+            onClose={panel.disconnect}
+          />
+          {panel.active ? (
+            <Workspace key={panel.active.id} connection={panel.active} />
+          ) : (
+            <div className="empty muted">Выберите подключение слева или создайте новое</div>
+          )}
+        </main>
+      </div>
+
+      {panel.editing.mode !== 'closed' && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <ProfileForm
+              initial={panel.editing.mode === 'edit' ? panel.editing.profile : undefined}
+              onSave={panel.save}
+              onCancel={() => {
+                panel.setEditing({ mode: 'closed' });
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {panel.askPassword && (
+        <PasswordDialog
+          profileName={panel.askPassword.name}
+          onSubmit={(pw) => {
+            if (panel.askPassword) panel.connect(panel.askPassword, pw);
+          }}
+          onCancel={() => {
+            panel.setAskPassword(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
