@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/demen1n/fbstudio/internal/fbtypes"
 	"github.com/demen1n/fbstudio/internal/meta"
 )
 
@@ -158,4 +159,9 @@ func (a *App) DropDDL(connID, kind, name string) (string, error) {
 		return "", err
 	}
 	return meta.Render(stmts), nil
+}
+
+// SelectQuery returns the query that opens the data of a table or view.
+func (a *App) SelectQuery(name string) string {
+	return "SELECT * FROM " + fbtypes.QuoteIdent(name)
 }
