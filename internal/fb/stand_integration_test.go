@@ -1,21 +1,20 @@
 //go:build integration
 
-package fb_test
+package fb
 
 import (
 	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"fmt"
-	"net/url"
+	"net"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	_ "github.com/nakagami/firebirdsql"
 	"github.com/stretchr/testify/require"
 )
 
@@ -57,43 +56,54 @@ func TestStandConnect(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 
-			db := createTestDB(ctx, t, srv)
+			db, err := sql.Open("firebirdsql", createTestDB(ctx, t, srv).dsn())
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
 
 			var version string
-			err := db.QueryRowContext(ctx,
+			err = db.QueryRowContext(ctx,
 				"select rdb$get_context('SYSTEM', 'ENGINE_VERSION') from rdb$database").Scan(&version)
 			require.NoError(t, err)
-
-			major := strings.TrimPrefix(srv.name, "fb") + "."
-			require.True(t, strings.HasPrefix(version, major), "engine version %q", version)
+			require.True(t, strings.HasPrefix(version, srv.major()), "engine version %q", version)
 		})
 	}
 }
 
-// createTestDB creates a fresh database on srv and opens it. The driver has
-// no drop-database call: make test-int removes the database directory, the
-// docker stand discards it with the container.
-func createTestDB(ctx context.Context, t *testing.T, srv standServer) *sql.DB {
+// major returns the expected prefix of ENGINE_VERSION, e.g. "5.".
+func (s standServer) major() string {
+	return strings.TrimPrefix(s.name, "fb") + "."
+}
+
+// createTestDB creates a fresh UTF8 database on srv and returns its params.
+// The driver has no drop-database call: make test-int removes the database
+// directory, the docker stand discards it with the container.
+func createTestDB(ctx context.Context, t *testing.T, srv standServer) Params {
 	t.Helper()
 
 	suffix := make([]byte, 6)
 	_, err := rand.Read(suffix)
 	require.NoError(t, err)
 
-	file := path.Join(envOr("FBSTUDIO_TEST_DBDIR", "/tmp"), "fbstudio-"+hex.EncodeToString(suffix)+".fdb")
-	dsn := fmt.Sprintf("sysdba:%s@%s/%s?charset=UTF8",
-		url.QueryEscape(envOr("FBSTUDIO_TEST_PASSWORD", "masterkey")), srv.addr, file)
+	host, portStr, err := net.SplitHostPort(srv.addr)
+	require.NoError(t, err)
+	port, err := strconv.Atoi(portStr)
+	require.NoError(t, err)
 
-	create, err := sql.Open("firebirdsql_createdb", dsn)
+	p := Params{
+		Host:     host,
+		Port:     port,
+		Database: path.Join(envOr("FBSTUDIO_TEST_DBDIR", "/tmp"), "fbstudio-"+hex.EncodeToString(suffix)+".fdb"),
+		User:     "SYSDBA",
+		Password: envOr("FBSTUDIO_TEST_PASSWORD", "masterkey"),
+		Charset:  "UTF8",
+	}
+
+	create, err := sql.Open("firebirdsql_createdb", p.dsn())
 	require.NoError(t, err)
 	require.NoError(t, create.PingContext(ctx))
 	require.NoError(t, create.Close())
 
-	db, err := sql.Open("firebirdsql", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = db.Close() })
-
-	return db
+	return p
 }
 
 func envOr(key, def string) string {

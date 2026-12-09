@@ -1,0 +1,64 @@
+package fb
+
+import (
+	"log/slog"
+	"net"
+	"net/url"
+	"strconv"
+)
+
+// Params are the connection settings of one database.
+type Params struct {
+	Host     string
+	Port     int
+	Database string // path on the server or alias
+	User     string
+	Password string
+	Role     string
+	Charset  string // connection charset, e.g. UTF8 or WIN1251
+	ReadOnly bool   // every transaction is started READ ONLY
+}
+
+// Addr returns host:port.
+func (p Params) Addr() string {
+	return net.JoinHostPort(p.Host, strconv.Itoa(p.Port))
+}
+
+// Target returns addr and database for messages: it never contains the password.
+func (p Params) Target() string {
+	return p.Addr() + ":" + p.Database
+}
+
+// LogValue keeps the password out of logs.
+func (p Params) LogValue() slog.Value {
+	return slog.GroupValue(
+		slog.String("addr", p.Addr()),
+		slog.String("database", p.Database),
+		slog.String("user", p.User),
+		slog.String("role", p.Role),
+		slog.String("charset", p.Charset),
+		slog.Bool("readOnly", p.ReadOnly),
+	)
+}
+
+// dsn builds the driver connection string. url.URL escapes reserved
+// characters in the password and backslashes or spaces in Windows paths.
+// The result holds the password: never log or wrap it into errors.
+func (p Params) dsn() string {
+	q := url.Values{}
+	if p.Charset != "" {
+		q.Set("charset", p.Charset)
+	}
+	if p.Role != "" {
+		q.Set("role", p.Role)
+	}
+
+	u := url.URL{
+		Scheme:   "firebird",
+		User:     url.UserPassword(p.User, p.Password),
+		Host:     p.Addr(),
+		Path:     "/" + p.Database,
+		RawQuery: q.Encode(),
+	}
+	return u.String()
+}

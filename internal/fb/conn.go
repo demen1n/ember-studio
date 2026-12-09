@@ -1,0 +1,107 @@
+package fb
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	_ "github.com/nakagami/firebirdsql" // registers the firebirdsql driver
+)
+
+// ServerInfo describes the server and database behind a connection.
+type ServerInfo struct {
+	Version Version
+	ODS     string // on-disk structure, e.g. "13.1"
+	Charset string // default charset of the database
+}
+
+// Conn is an open connection to one database.
+//
+// The driver runs statements outside an explicit transaction in a read-write
+// autocommit transaction, so Conn offers explicit transactions only: nothing
+// is committed implicitly and read-only profiles stay read-only.
+type Conn struct {
+	db       *sql.DB
+	target   string
+	readOnly bool
+	info     ServerInfo
+}
+
+// Open connects to the database and reads the server info.
+func Open(ctx context.Context, p Params) (*Conn, error) {
+	db, err := sql.Open("firebirdsql", p.dsn())
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", p.Target(), err)
+	}
+
+	c := &Conn{db: db, target: p.Target(), readOnly: p.ReadOnly}
+	if err := db.PingContext(ctx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("connect to %s: %w", c.target, err)
+	}
+
+	info, err := c.loadInfo(ctx)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	c.info = info
+	return c, nil
+}
+
+// Info returns the server info read when the connection was opened.
+func (c *Conn) Info() ServerInfo {
+	return c.info
+}
+
+// ReadOnly reports whether transactions are started READ ONLY.
+func (c *Conn) ReadOnly() bool {
+	return c.readOnly
+}
+
+// BeginTx starts a READ COMMITTED transaction, read-only for read-only
+// connections. The caller must commit or roll it back.
+func (c *Conn) BeginTx(ctx context.Context) (*sql.Tx, error) {
+	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: c.readOnly})
+	if err != nil {
+		return nil, fmt.Errorf("begin transaction on %s: %w", c.target, err)
+	}
+	return tx, nil
+}
+
+// Close closes the connection.
+func (c *Conn) Close() error {
+	if err := c.db.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", c.target, err)
+	}
+	return nil
+}
+
+const infoQuery = `select rdb$get_context('SYSTEM', 'ENGINE_VERSION'),
+       m.mon$ods_major, m.mon$ods_minor,
+       coalesce(trim(r.rdb$character_set_name), 'NONE')
+  from rdb$database r cross join mon$database m`
+
+func (c *Conn) loadInfo(ctx context.Context) (ServerInfo, error) {
+	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: true})
+	if err != nil {
+		return ServerInfo{}, fmt.Errorf("begin transaction on %s: %w", c.target, err)
+	}
+	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
+
+	var (
+		version            string
+		odsMajor, odsMinor int
+		info               ServerInfo
+	)
+	if err := tx.QueryRowContext(ctx, infoQuery).Scan(&version, &odsMajor, &odsMinor, &info.Charset); err != nil {
+		return ServerInfo{}, fmt.Errorf("read server info from %s: %w", c.target, err)
+	}
+
+	info.Version, err = ParseVersion(version)
+	if err != nil {
+		return ServerInfo{}, err
+	}
+	info.ODS = fmt.Sprintf("%d.%d", odsMajor, odsMinor)
+	return info, nil
+}
