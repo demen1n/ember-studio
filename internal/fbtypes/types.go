@@ -37,6 +37,10 @@ const (
 
 	SubTypeBinary = 0
 	SubTypeText   = 1
+
+	// SubTypeBinaryString marks CHAR and VARCHAR declared as BINARY and
+	// VARBINARY (FB4+): OCTETS strings with their own type names.
+	SubTypeBinaryString = 1
 )
 
 // DefaultSegmentSize is the blob segment size DDL may omit.
@@ -53,10 +57,18 @@ type Type struct {
 	SegmentSize int
 }
 
-// IsText reports whether the type carries a character set.
+// IsBinaryString reports whether the type is BINARY or VARBINARY.
+func (t Type) IsBinaryString() bool {
+	return (t.Code == CodeChar || t.Code == CodeVarchar) && t.SubType == SubTypeBinaryString
+}
+
+// IsText reports whether the type carries a character set. BINARY and
+// VARBINARY imply OCTETS and do not.
 func (t Type) IsText() bool {
 	switch t.Code {
-	case CodeChar, CodeVarchar, CodeCString:
+	case CodeChar, CodeVarchar:
+		return !t.IsBinaryString()
+	case CodeCString:
 		return true
 	case CodeBlob:
 		return t.SubType == SubTypeText
@@ -95,8 +107,14 @@ func (t Type) SQL() string {
 
 	switch t.Code {
 	case CodeChar:
+		if t.IsBinaryString() {
+			return "BINARY(" + strconv.Itoa(t.Length) + ")"
+		}
 		return "CHAR(" + strconv.Itoa(t.CharLength) + ")"
 	case CodeVarchar:
+		if t.IsBinaryString() {
+			return "VARBINARY(" + strconv.Itoa(t.Length) + ")"
+		}
 		return "VARCHAR(" + strconv.Itoa(t.CharLength) + ")"
 	case CodeCString:
 		return "CSTRING(" + strconv.Itoa(t.CharLength) + ")"

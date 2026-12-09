@@ -37,6 +37,8 @@ func TestTypeSQL(t *testing.T) {
 		{name: "timestamp tz", typ: Type{Code: CodeTimestampTZ}, want: "TIMESTAMP WITH TIME ZONE"},
 		{name: "char", typ: Type{Code: CodeChar, Length: 40, CharLength: 10}, want: "CHAR(10)"},
 		{name: "varchar", typ: Type{Code: CodeVarchar, Length: 40, CharLength: 40}, want: "VARCHAR(40)"},
+		{name: "binary", typ: Type{Code: CodeChar, SubType: SubTypeBinaryString, Length: 8, CharLength: 8}, want: "BINARY(8)"},
+		{name: "varbinary", typ: Type{Code: CodeVarchar, SubType: SubTypeBinaryString, Length: 20, CharLength: 20}, want: "VARBINARY(20)"},
 		{name: "blob text", typ: Type{Code: CodeBlob, SubType: SubTypeText, SegmentSize: 80}, want: "BLOB SUB_TYPE TEXT"},
 		{name: "blob binary", typ: Type{Code: CodeBlob, SegmentSize: 80}, want: "BLOB SUB_TYPE BINARY"},
 		{name: "blob segment", typ: Type{Code: CodeBlob, SubType: SubTypeText, SegmentSize: 4096}, want: "BLOB SUB_TYPE TEXT SEGMENT SIZE 4096"},
@@ -60,4 +62,5 @@ func TestTypeIsText(t *testing.T) {
 	assert.True(t, Type{Code: CodeBlob, SubType: SubTypeText}.IsText())
 	assert.False(t, Type{Code: CodeBlob}.IsText())
 	assert.False(t, Type{Code: CodeInteger}.IsText())
+	assert.False(t, Type{Code: CodeChar, SubType: SubTypeBinaryString}.IsText())
 }
