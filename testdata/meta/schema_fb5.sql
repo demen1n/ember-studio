@@ -1,0 +1,3 @@
+-- Firebird 5.0+ additions to schema.sql.
+
+CREATE INDEX IX_ORDERS_PARTIAL ON ORDERS (PARENT_ID) WHERE PARENT_ID IS NOT NULL;

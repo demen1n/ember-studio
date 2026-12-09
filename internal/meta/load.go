@@ -1,0 +1,242 @@
+package meta
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/fbstudio/internal/fbtypes"
+)
+
+// Querier runs a query; *sql.Tx satisfies it.
+type Querier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// loader holds the lookup tables shared by the per-object loaders.
+type loader struct {
+	q       Querier
+	version fb.Version
+
+	charsets   map[int64]charset
+	collations map[[2]int64]string
+	fields     map[string]*fieldSource // RDB$FIELDS by name
+	checkTrigs map[string]bool         // triggers that implement CHECK constraints
+}
+
+type charset struct {
+	name  string
+	bytes int64
+}
+
+// fieldSource is a row of RDB$FIELDS: a domain, explicit or implicit.
+type fieldSource struct {
+	name        string
+	typ         fbtypes.Type
+	charsetID   sql.NullInt64
+	collationID sql.NullInt64
+	notNull     bool
+	def         string
+	check       string
+	computed    string
+	description string
+	system      bool
+}
+
+// Load reads the whole schema with a fixed set of queries, whatever the
+// number of objects. q should be a read-only transaction.
+func Load(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
+	l := &loader{q: q, version: v}
+	s := &Schema{}
+
+	steps := []struct {
+		name string
+		run  func(context.Context, *Schema) error
+	}{
+		{"character sets", l.loadCharsets},
+		{"database", l.loadDatabase},
+		{"fields", l.loadFieldSources},
+		{"relations", l.loadRelations},
+		{"indices", l.loadIndices},
+		{"constraints", l.loadConstraints},
+		{"procedures", l.loadProcedures},
+		{"functions", l.loadFunctions},
+		{"packages", l.loadPackages},
+		{"triggers", l.loadTriggers},
+		{"generators", l.loadGenerators},
+		{"exceptions", l.loadExceptions},
+		{"roles", l.loadRoles},
+	}
+	for _, step := range steps {
+		if err := step.run(ctx, s); err != nil {
+			return nil, fmt.Errorf("load %s: %w", step.name, err)
+		}
+	}
+	s.sort()
+	return s, nil
+}
+
+// each runs query and calls scan for every row.
+func (l *loader) each(ctx context.Context, query string, scan func(*sql.Rows) error) error {
+	rows, err := l.q.QueryContext(ctx, query)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }() // rows.Err reports what matters
+
+	for rows.Next() {
+		if err := scan(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+func (l *loader) loadCharsets(ctx context.Context, _ *Schema) error {
+	l.charsets = map[int64]charset{}
+	err := l.each(ctx, `select rdb$character_set_id, trim(rdb$character_set_name), coalesce(rdb$bytes_per_character, 1)
+  from rdb$character_sets`, func(r *sql.Rows) error {
+		var (
+			id int64
+			cs charset
+		)
+		if err := r.Scan(&id, &cs.name, &cs.bytes); err != nil {
+			return err
+		}
+		l.charsets[id] = cs
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	l.collations = map[[2]int64]string{}
+	return l.each(ctx, `select rdb$character_set_id, rdb$collation_id, trim(rdb$collation_name) from rdb$collations`,
+		func(r *sql.Rows) error {
+			var (
+				csID, collID int64
+				name         string
+			)
+			if err := r.Scan(&csID, &collID, &name); err != nil {
+				return err
+			}
+			l.collations[[2]int64{csID, collID}] = name
+			return nil
+		})
+}
+
+func (l *loader) loadDatabase(ctx context.Context, s *Schema) error {
+	return l.each(ctx, `select coalesce(trim(rdb$character_set_name), 'NONE') from rdb$database`, func(r *sql.Rows) error {
+		return r.Scan(&s.Charset)
+	})
+}
+
+func (l *loader) loadFieldSources(ctx context.Context, s *Schema) error {
+	l.fields = map[string]*fieldSource{}
+	return l.each(ctx, `select trim(rdb$field_name), rdb$field_type, coalesce(rdb$field_sub_type, 0),
+       coalesce(rdb$field_length, 0), coalesce(rdb$character_length, 0), coalesce(rdb$field_precision, 0),
+       coalesce(rdb$field_scale, 0), coalesce(rdb$segment_length, 0), rdb$character_set_id, rdb$collation_id,
+       coalesce(rdb$null_flag, 0), rdb$default_source, rdb$validation_source, rdb$computed_source,
+       rdb$description, coalesce(rdb$system_flag, 0)
+  from rdb$fields`, func(r *sql.Rows) error {
+		var (
+			f                    fieldSource
+			code                 sql.NullInt64
+			notNull, system      int64
+			def, check, computed sql.NullString
+			desc                 sql.NullString
+		)
+		err := r.Scan(&f.name, &code, &f.typ.SubType, &f.typ.Length, &f.typ.CharLength, &f.typ.Precision,
+			&f.typ.Scale, &f.typ.SegmentSize, &f.charsetID, &f.collationID,
+			&notNull, &def, &check, &computed, &desc, &system)
+		if err != nil {
+			return err
+		}
+		f.typ.Code = int(code.Int64)
+		f.notNull = notNull == 1
+		f.def = stripDefault(def.String)
+		f.check = strings.TrimSpace(check.String)
+		f.computed = strings.TrimSpace(computed.String)
+		f.description = desc.String
+		f.system = system != 0
+		l.fields[f.name] = &f
+
+		if !isImplicitDomain(f.name) && !f.system {
+			s.Domains = append(s.Domains, &Domain{
+				Name: f.name, Type: l.dataType(&f, sql.NullInt64{}), NotNull: f.notNull,
+				Default: f.def, Check: f.check, Description: f.description,
+			})
+		}
+		return nil
+	})
+}
+
+// dataType resolves character set and collation names. A non-null
+// collationOverride (column or parameter level) wins over the domain's.
+func (l *loader) dataType(f *fieldSource, collationOverride sql.NullInt64) DataType {
+	t := DataType{Type: f.typ}
+	if !f.typ.IsText() || !f.charsetID.Valid {
+		return t
+	}
+
+	cs := l.charsets[f.charsetID.Int64]
+	t.Charset = cs.name
+	if t.CharLength == 0 && cs.bytes > 0 && f.typ.Code != fbtypes.CodeBlob {
+		t.CharLength = t.Length / int(cs.bytes)
+	}
+
+	coll := f.collationID
+	if collationOverride.Valid {
+		coll = collationOverride
+	}
+	if coll.Valid && coll.Int64 != 0 {
+		t.Collation = l.collations[[2]int64{f.charsetID.Int64, coll.Int64}]
+	}
+	return t
+}
+
+// isImplicitDomain reports whether a domain was created for one column or
+// parameter (RDB$123), as opposed to a user domain.
+func isImplicitDomain(name string) bool {
+	rest, ok := strings.CutPrefix(name, "RDB$")
+	if !ok || rest == "" {
+		return false
+	}
+	return strings.Trim(rest, "0123456789") == ""
+}
+
+// stripDefault removes the DEFAULT keyword or = sign the catalog keeps.
+func stripDefault(src string) string {
+	src = strings.TrimSpace(src)
+	if rest, ok := cutPrefixFold(src, "DEFAULT"); ok {
+		return strings.TrimSpace(rest)
+	}
+	if rest, ok := strings.CutPrefix(src, "="); ok {
+		return strings.TrimSpace(rest)
+	}
+	return src
+}
+
+func cutPrefixFold(s, prefix string) (string, bool) {
+	if len(s) < len(prefix) || !strings.EqualFold(s[:len(prefix)], prefix) {
+		return s, false
+	}
+	return s[len(prefix):], true
+}
+
+func (s *Schema) sort() {
+	slices.SortFunc(s.Domains, func(a, b *Domain) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Tables, func(a, b *Table) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Views, func(a, b *View) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Procedures, func(a, b *Procedure) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Functions, func(a, b *Function) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Packages, func(a, b *Package) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Triggers, func(a, b *Trigger) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Generators, func(a, b *Generator) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Exceptions, func(a, b *Exception) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Roles, func(a, b *Role) int { return strings.Compare(a.Name, b.Name) })
+	slices.SortFunc(s.Indices, func(a, b *Index) int { return strings.Compare(a.Name, b.Name) })
+}
