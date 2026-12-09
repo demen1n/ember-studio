@@ -139,33 +139,41 @@ func (s *Store) index(id string) int {
 	return slices.IndexFunc(s.profiles, func(p Profile) bool { return p.ID == id })
 }
 
-// write replaces the file atomically: a crash never leaves it half-written.
+// write replaces the profiles file.
 func (s *Store) write(profiles []Profile) error {
 	data, err := json.MarshalIndent(file{Profiles: profiles}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode profiles: %w", err)
 	}
+	if err := writeFile(s.path, append(data, '\n')); err != nil {
+		return fmt.Errorf("write profiles: %w", err)
+	}
+	return nil
+}
 
-	dir := filepath.Dir(s.path)
+// writeFile replaces the file atomically: a crash never leaves it
+// half-written.
+func writeFile(path string, data []byte) error {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create config dir: %w", err)
+		return fmt.Errorf("create dir: %w", err)
 	}
 
-	tmp, err := os.CreateTemp(dir, "connections-*.json")
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+"-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temp file: %w", err)
 	}
 	defer os.Remove(tmp.Name()) //nolint:errcheck // already renamed on success
 
-	if _, err := tmp.Write(append(data, '\n')); err != nil {
+	if _, err := tmp.Write(data); err != nil {
 		_ = tmp.Close()
-		return fmt.Errorf("write profiles: %w", err)
+		return fmt.Errorf("write %s: %w", tmp.Name(), err)
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("write profiles: %w", err)
+		return fmt.Errorf("write %s: %w", tmp.Name(), err)
 	}
-	if err := os.Rename(tmp.Name(), s.path); err != nil {
-		return fmt.Errorf("replace profiles: %w", err)
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return fmt.Errorf("replace %s: %w", path, err)
 	}
 	return nil
 }
