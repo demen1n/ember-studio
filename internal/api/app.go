@@ -4,23 +4,52 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"runtime/debug"
+	"sync"
+
+	"github.com/demen1n/fbstudio/internal/config"
 )
+
+// PasswordStore keeps profile passwords outside the profiles file.
+type PasswordStore interface {
+	Password(profileID string) (string, error)
+	SetPassword(profileID, password string) error
+	DeletePassword(profileID string) error
+}
 
 // App holds the state shared by all bound methods.
 type App struct {
-	ctx context.Context
+	ctx       context.Context
+	profiles  *config.Store
+	passwords PasswordStore
+	log       *slog.Logger
+
+	mu    sync.Mutex
+	seq   uint64 // last connection number
+	conns map[string]*session
 }
 
 // New returns an App ready to be bound to Wails.
-func New() *App {
-	return &App{}
+func New(profiles *config.Store, passwords PasswordStore, log *slog.Logger) *App {
+	return &App{
+		ctx:       context.Background(),
+		profiles:  profiles,
+		passwords: passwords,
+		log:       log,
+		conns:     make(map[string]*session),
+	}
 }
 
 // Startup is called by Wails once the window is created. The context is the
 // Wails runtime context, required by event and dialog calls.
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+}
+
+// Shutdown is called by Wails when the window closes.
+func (a *App) Shutdown(context.Context) {
+	a.closeAll()
 }
 
 // Version returns the module version of the running build, "dev" for local builds.

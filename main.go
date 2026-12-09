@@ -11,15 +11,33 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 
 	"github.com/demen1n/fbstudio/internal/api"
+	"github.com/demen1n/fbstudio/internal/config"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	app := api.New()
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	if err := run(log); err != nil {
+		log.Error("fbstudio", "err", err)
+		os.Exit(1)
+	}
+}
 
-	err := wails.Run(&options.App{
+func run(log *slog.Logger) error {
+	path, err := config.DefaultPath()
+	if err != nil {
+		return err
+	}
+	profiles, err := config.Open(path)
+	if err != nil {
+		return err
+	}
+
+	app := api.New(profiles, config.Keyring{}, log)
+
+	return wails.Run(&options.App{
 		Title:     "fbstudio",
 		Width:     1280,
 		Height:    800,
@@ -30,10 +48,7 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 30, A: 1},
 		OnStartup:        app.Startup,
+		OnShutdown:       app.Shutdown,
 		Bind:             []any{app},
 	})
-	if err != nil {
-		slog.Error("run application", "err", err)
-		os.Exit(1)
-	}
 }
