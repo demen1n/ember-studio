@@ -12,6 +12,7 @@ import (
 
 	"github.com/demen1n/fbstudio/internal/config"
 	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/fbstudio/internal/meta"
 )
 
 const connectTimeout = 15 * time.Second
@@ -38,6 +39,7 @@ type Connection struct {
 
 type session struct {
 	conn *fb.Conn
+	meta *meta.Cache
 	view Connection
 	seq  uint64 // opening order
 }
@@ -106,11 +108,23 @@ func (a *App) Connect(profileID, password string) (Connection, error) {
 	}
 
 	a.mu.Lock()
-	a.conns[view.ID] = &session{conn: conn, view: view, seq: seq}
+	a.conns[view.ID] = &session{conn: conn, meta: meta.NewCache(conn), view: view, seq: seq}
 	a.mu.Unlock()
 
 	a.log.Info("connected", "profile", p.Name, "params", prm, "server", view.Server.Version)
 	return view, nil
+}
+
+// session returns the open connection with the given ID.
+func (a *App) session(connID string) (*session, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	s, ok := a.conns[connID]
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", ErrUnknownConnection, connID)
+	}
+	return s, nil
 }
 
 // Disconnect closes an open connection.

@@ -116,3 +116,9 @@ func (s *Schema) Table(name string) (*Table, bool) {
 	t := s.table(name)
 	return t, t != nil
 }
+
+// View returns a view by name.
+func (s *Schema) View(name string) (*View, bool) {
+	v := s.view(name)
+	return v, v != nil
+}

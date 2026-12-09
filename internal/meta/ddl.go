@@ -107,6 +107,12 @@ func balanced(s string) bool {
 	return depth == 0
 }
 
+// TypeSQL renders a data type for display, with its character set when it
+// differs from the database default.
+func (s *Schema) TypeSQL(t DataType) string {
+	return s.typeSQL(t)
+}
+
 // typeSQL renders a data type with its character set when it differs from
 // the database default.
 func (s *Schema) typeSQL(t DataType) string {

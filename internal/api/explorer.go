@@ -1,0 +1,161 @@
+package api
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/demen1n/fbstudio/internal/meta"
+)
+
+// metaTimeout bounds a metadata load.
+const metaTimeout = time.Minute
+
+// ExplorerItem is an object in the tree.
+type ExplorerItem struct {
+	Name     string `json:"name"`
+	System   bool   `json:"system"`
+	Inactive bool   `json:"inactive"`
+	Detail   string `json:"detail"` // e.g. the table of a trigger
+}
+
+// ExplorerGroup is a tree node such as Tables or Procedures.
+type ExplorerGroup struct {
+	Kind  string         `json:"kind"`
+	Title string         `json:"title"`
+	Items []ExplorerItem `json:"items"`
+}
+
+// Explorer is the object tree of a connection, system objects included:
+// the frontend hides them unless asked.
+type Explorer struct {
+	Groups []ExplorerGroup `json:"groups"`
+}
+
+// Explorer returns the object tree, loading metadata on first use.
+func (a *App) Explorer(connID string) (Explorer, error) {
+	return a.explorer(connID, false)
+}
+
+// RefreshMetadata reloads metadata from the server and returns the new tree.
+func (a *App) RefreshMetadata(connID string) (Explorer, error) {
+	return a.explorer(connID, true)
+}
+
+func (a *App) explorer(connID string, reload bool) (Explorer, error) {
+	s, err := a.schema(connID, reload)
+	if err != nil {
+		return Explorer{}, err
+	}
+	return buildExplorer(s), nil
+}
+
+// schema returns the cached schema of a connection.
+func (a *App) schema(connID string, reload bool) (*meta.Schema, error) {
+	sess, err := a.session(connID)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
+	defer cancel()
+
+	if reload {
+		return sess.meta.Reload(ctx)
+	}
+	return sess.meta.Schema(ctx)
+}
+
+func buildExplorer(s *meta.Schema) Explorer {
+	g := func(kind meta.Kind, title string, items []ExplorerItem) ExplorerGroup {
+		return ExplorerGroup{Kind: string(kind), Title: title, Items: items}
+	}
+	return Explorer{Groups: []ExplorerGroup{
+		g(meta.KindTable, "Таблицы", items(s.Tables, func(t *meta.Table) ExplorerItem {
+			return ExplorerItem{Name: t.Name, System: t.System, Detail: tableKind(t.Kind)}
+		})),
+		g(meta.KindView, "Представления", items(s.Views, func(v *meta.View) ExplorerItem {
+			return ExplorerItem{Name: v.Name, System: v.System}
+		})),
+		g(meta.KindProcedure, "Процедуры", items(s.Procedures, func(p *meta.Procedure) ExplorerItem {
+			return ExplorerItem{Name: p.Name, System: p.System}
+		})),
+		g(meta.KindFunction, "Функции", items(s.Functions, func(f *meta.Function) ExplorerItem {
+			detail := ""
+			if f.Module != "" {
+				detail = "UDF"
+			}
+			return ExplorerItem{Name: f.Name, System: f.System, Detail: detail}
+		})),
+		g(meta.KindPackage, "Пакеты", items(s.Packages, func(p *meta.Package) ExplorerItem {
+			return ExplorerItem{Name: p.Name, System: p.System}
+		})),
+		g(meta.KindTrigger, "Триггеры", items(s.Triggers, func(t *meta.Trigger) ExplorerItem {
+			detail := t.Table
+			if detail == "" {
+				detail = strings.ToLower(t.Type.SQL())
+			}
+			return ExplorerItem{Name: t.Name, System: t.System, Inactive: t.Inactive, Detail: detail}
+		})),
+		g(meta.KindGenerator, "Генераторы", items(s.Generators, func(x *meta.Generator) ExplorerItem {
+			return ExplorerItem{Name: x.Name, System: x.System}
+		})),
+		g(meta.KindException, "Исключения", items(s.Exceptions, func(e *meta.Exception) ExplorerItem {
+			return ExplorerItem{Name: e.Name, System: e.System}
+		})),
+		g(meta.KindDomain, "Домены", items(s.Domains, func(d *meta.Domain) ExplorerItem {
+			return ExplorerItem{Name: d.Name, System: d.System}
+		})),
+		g(meta.KindRole, "Роли", items(s.Roles, func(r *meta.Role) ExplorerItem {
+			return ExplorerItem{Name: r.Name, System: r.System}
+		})),
+		g(meta.KindIndex, "Индексы", items(s.Indices, func(ix *meta.Index) ExplorerItem {
+			return ExplorerItem{Name: ix.Name, System: ix.System, Inactive: ix.Inactive, Detail: ix.Table}
+		})),
+	}}
+}
+
+func items[T any](list []*T, item func(*T) ExplorerItem) []ExplorerItem {
+	out := make([]ExplorerItem, 0, len(list))
+	for _, x := range list {
+		out = append(out, item(x))
+	}
+	return out
+}
+
+func tableKind(k meta.TableKind) string {
+	switch k {
+	case meta.TableGTTPreserve, meta.TableGTTDelete:
+		return "GTT"
+	case meta.TableExternal:
+		return "external"
+	default:
+		return ""
+	}
+}
+
+// ObjectDDL returns the CREATE script of an object.
+func (a *App) ObjectDDL(connID, kind, name string) (string, error) {
+	s, err := a.schema(connID, false)
+	if err != nil {
+		return "", err
+	}
+	stmts, err := s.CreateScript(meta.Kind(kind), name)
+	if err != nil {
+		return "", err
+	}
+	return meta.Render(stmts), nil
+}
+
+// DropDDL returns the DROP script of an object.
+func (a *App) DropDDL(connID, kind, name string) (string, error) {
+	s, err := a.schema(connID, false)
+	if err != nil {
+		return "", err
+	}
+	stmts, err := s.DropScript(meta.Kind(kind), name)
+	if err != nil {
+		return "", err
+	}
+	return meta.Render(stmts), nil
+}
