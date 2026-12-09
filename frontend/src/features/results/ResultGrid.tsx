@@ -10,6 +10,16 @@ interface ResultGridProps {
   rows: Row[];
 }
 
+const defaultColDef: ColDef<Row> = { resizable: true, sortable: true, filter: true };
+
 export function ResultGrid({ columns, rows }: ResultGridProps) {
-  return <AgGridReact<Row> theme={gridTheme} columnDefs={columns} rowData={rows} />;
+  return (
+    <AgGridReact<Row>
+      theme={gridTheme}
+      columnDefs={columns}
+      rowData={rows}
+      defaultColDef={defaultColDef}
+      autoSizeStrategy={{ type: 'fitCellContents' }}
+    />
+  );
 }

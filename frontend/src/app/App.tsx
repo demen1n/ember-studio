@@ -50,9 +50,10 @@ export function App() {
             onSelect={panel.select}
             onClose={panel.disconnect}
           />
-          {panel.active ? (
-            <Workspace key={panel.active.id} connection={panel.active} />
-          ) : (
+          {panel.connections.map((c) => (
+            <Workspace key={c.id} connection={c} hidden={c.id !== panel.active?.id} />
+          ))}
+          {!panel.active && (
             <div className="empty muted">Выберите подключение слева или создайте новое</div>
           )}
         </main>

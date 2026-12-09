@@ -10,9 +10,21 @@ export function DeleteProfile(arg1:string):Promise<void>;
 
 export function Disconnect(arg1:string):Promise<void>;
 
+export function DropDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
+
+export function Explorer(arg1:string):Promise<api.Explorer>;
+
+export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
+
 export function Profiles():Promise<Array<api.Profile>>;
 
+export function RefreshMetadata(arg1:string):Promise<api.Explorer>;
+
+export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api.RelationDetails>;
+
 export function SaveProfile(arg1:api.ProfileInput):Promise<api.Profile>;
+
+export function SelectQuery(arg1:string):Promise<string>;
 
 export function TestConnection(arg1:api.ProfileInput):Promise<api.ServerInfo>;
 

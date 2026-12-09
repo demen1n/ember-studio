@@ -18,12 +18,36 @@ export function Disconnect(arg1) {
   return window['go']['api']['App']['Disconnect'](arg1);
 }
 
+export function DropDDL(arg1, arg2, arg3) {
+  return window['go']['api']['App']['DropDDL'](arg1, arg2, arg3);
+}
+
+export function Explorer(arg1) {
+  return window['go']['api']['App']['Explorer'](arg1);
+}
+
+export function ObjectDDL(arg1, arg2, arg3) {
+  return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
+}
+
 export function Profiles() {
   return window['go']['api']['App']['Profiles']();
 }
 
+export function RefreshMetadata(arg1) {
+  return window['go']['api']['App']['RefreshMetadata'](arg1);
+}
+
+export function RelationDetails(arg1, arg2, arg3) {
+  return window['go']['api']['App']['RelationDetails'](arg1, arg2, arg3);
+}
+
 export function SaveProfile(arg1) {
   return window['go']['api']['App']['SaveProfile'](arg1);
+}
+
+export function SelectQuery(arg1) {
+  return window['go']['api']['App']['SelectQuery'](arg1);
 }
 
 export function TestConnection(arg1) {

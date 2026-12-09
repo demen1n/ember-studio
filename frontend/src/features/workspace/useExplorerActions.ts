@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react';
+
+import { DropDDL, ObjectDDL, SelectQuery } from '../../wailsjs/go/api/App';
+import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
+import { errorText } from '../../shared/errors';
+import type { ExplorerActions } from '../explorer/ExplorerTree';
+
+interface Docs {
+  openObject: (kind: string, name: string) => void;
+  openSql: (title: string, text: string) => void;
+}
+
+// useExplorerActions turns explorer commands into tabs of the workspace.
+export function useExplorerActions(connId: string, docs: Docs) {
+  const [error, setError] = useState('');
+
+  const actions = useMemo<Omit<ExplorerActions, 'refresh'>>(() => {
+    const run = (p: Promise<unknown>) => {
+      setError('');
+      p.catch((e: unknown) => {
+        setError(errorText(e));
+      });
+    };
+    return {
+      open: docs.openObject,
+      openData: (_kind, name) => {
+        run(
+          SelectQuery(name).then((sql) => {
+            docs.openSql(name, sql);
+          }),
+        );
+      },
+      createScript: (kind, name) => {
+        run(
+          ObjectDDL(connId, kind, name).then((sql) => {
+            docs.openSql(`CREATE ${name}`, sql);
+          }),
+        );
+      },
+      dropScript: (kind, name) => {
+        run(
+          DropDDL(connId, kind, name).then((sql) => {
+            docs.openSql(`DROP ${name}`, sql);
+          }),
+        );
+      },
+      copyName: (name) => {
+        run(ClipboardSetText(name));
+      },
+    };
+  }, [connId, docs]);
+
+  return {
+    actions,
+    error,
+    clearError: () => {
+      setError('');
+    },
+  };
+}
