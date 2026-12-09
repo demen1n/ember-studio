@@ -66,7 +66,13 @@ func newTestApp(t *testing.T) testApp {
 
 	pw := &memPasswords{m: map[string]string{}}
 	logs := &bytes.Buffer{}
-	app := New(store, pw, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	dir := t.TempDir()
+	app := New(Stores{
+		Profiles:  store,
+		Passwords: pw,
+		History:   config.NewHistory(filepath.Join(dir, "history"), 100),
+		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
+	}, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	return testApp{App: app, path: path, passwords: pw, logs: logs}
 }

@@ -8,11 +8,13 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/demen1n/fbstudio/internal/config"
 	"github.com/demen1n/fbstudio/internal/fb"
 	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/fbstudio/internal/query"
 )
 
 const connectTimeout = 15 * time.Second
@@ -38,10 +40,41 @@ type Connection struct {
 }
 
 type session struct {
-	conn *fb.Conn
-	meta *meta.Cache
-	view Connection
-	seq  uint64 // opening order
+	conn   *fb.Conn
+	meta   *meta.Cache
+	view   Connection
+	seq    uint64 // opening order
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	mu   sync.Mutex
+	docs map[string]*query.Doc // editor tabs by doc ID
+}
+
+// doc returns the execution state of an editor tab, creating it.
+func (s *session) doc(docID string) *query.Doc {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, ok := s.docs[docID]
+	if !ok {
+		d = query.NewDoc(s.ctx, s.conn)
+		s.docs[docID] = d
+	}
+	return d
+}
+
+// close rolls back the tab transactions and closes the connection.
+func (s *session) close() error {
+	s.mu.Lock()
+	docs := s.docs
+	s.docs = map[string]*query.Doc{}
+	s.mu.Unlock()
+
+	for _, d := range docs {
+		_ = d.Close()
+	}
+	s.cancel()
+	return s.conn.Close()
 }
 
 // TestConnection connects with the form values, reads the server info and
@@ -107,8 +140,12 @@ func (a *App) Connect(profileID, password string) (Connection, error) {
 		Server:    serverInfo(conn.Info()),
 	}
 
+	sctx, scancel := context.WithCancel(a.ctx)
 	a.mu.Lock()
-	a.conns[view.ID] = &session{conn: conn, meta: meta.NewCache(conn), view: view, seq: seq}
+	a.conns[view.ID] = &session{
+		conn: conn, meta: meta.NewCache(conn), view: view, seq: seq,
+		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{},
+	}
 	a.mu.Unlock()
 
 	a.log.Info("connected", "profile", p.Name, "params", prm, "server", view.Server.Version)
@@ -137,7 +174,7 @@ func (a *App) Disconnect(connID string) error {
 	if !ok {
 		return fmt.Errorf("%w: %s", ErrUnknownConnection, connID)
 	}
-	return s.conn.Close()
+	return s.close()
 }
 
 // Connections returns the open connections, oldest first.
@@ -162,7 +199,7 @@ func (a *App) closeAll() {
 	a.mu.Unlock()
 
 	for id, s := range conns {
-		if err := s.conn.Close(); err != nil {
+		if err := s.close(); err != nil {
 			a.log.Warn("close connection", "conn", id, "err", err)
 		}
 	}

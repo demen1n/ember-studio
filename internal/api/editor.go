@@ -1,0 +1,233 @@
+package api
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/fbstudio/internal/query"
+	"github.com/demen1n/fbstudio/internal/sqlparse"
+)
+
+const (
+	pageSize = 200   // rows sent with a result
+	maxFetch = 10000 // rows per Fetch call
+)
+
+// RunPlan is the statement Ctrl+Enter runs.
+type RunPlan struct {
+	SQL    string   `json:"sql"`
+	Start  int      `json:"start"` // UTF-16 offsets in the editor text
+	End    int      `json:"end"`
+	Params []string `json:"params"` // names to ask for, "1", "2"... for ?
+	Error  string   `json:"error"`  // why there is nothing to run
+}
+
+// PlanRun picks the statement to run: the selection if there is one,
+// otherwise the statement at the cursor. Offsets are UTF-16, as Monaco
+// counts them.
+func (a *App) PlanRun(text string, cursor, selStart, selEnd int) RunPlan {
+	var (
+		stmt sqlparse.Statement
+		base int
+	)
+	if selStart != selEnd {
+		lo, hi := min(selStart, selEnd), max(selStart, selEnd)
+		base = sqlparse.ByteOffset(text, lo)
+		sel := text[base:sqlparse.ByteOffset(text, hi)]
+		stmts := sqlparse.Split(sel)
+		switch {
+		case len(stmts) == 0:
+			return RunPlan{Error: "В выделении нет операторов"}
+		case len(stmts) > 1:
+			return RunPlan{Error: "Выделено операторов: " + strconv.Itoa(len(stmts)) + ". Выполните их по одному или скриптом (F9)."}
+		}
+		stmt = stmts[0]
+	} else {
+		var ok bool
+		stmt, ok = sqlparse.StatementAt(text, sqlparse.ByteOffset(text, cursor))
+		if !ok {
+			return RunPlan{Error: "Нет оператора для выполнения"}
+		}
+	}
+
+	params := sqlparse.Prepare(stmt.Text).Params
+	if params == nil {
+		params = []string{}
+	}
+	return RunPlan{
+		SQL:    stmt.Text,
+		Start:  sqlparse.UTF16Offset(text, base+stmt.Start),
+		End:    sqlparse.UTF16Offset(text, base+stmt.End),
+		Params: params,
+	}
+}
+
+// SQLError is a failed statement as the editor shows it.
+type SQLError struct {
+	Message  string `json:"message"`
+	SQLCode  int32  `json:"sqlCode"`
+	GDSCode  int    `json:"gdsCode"`
+	SQLState string `json:"sqlState"`
+	// Offset is the UTF-16 offset of the error in the statement, -1 if the
+	// server reported no position.
+	Offset int `json:"offset"`
+}
+
+// ExecResult is the outcome of Execute. Statement errors come in Error, so
+// that the frontend gets codes and position; the Go error is for calls that
+// could not run at all.
+type ExecResult struct {
+	Result query.Result `json:"result"`
+	Error  *SQLError    `json:"error"`
+}
+
+// Execute runs a statement in the transaction of an editor tab. A nil
+// parameter value is NULL.
+func (a *App) Execute(connID, docID, sql string, params map[string]*string) (ExecResult, error) {
+	s, err := a.session(connID)
+	if err != nil {
+		return ExecResult{}, err
+	}
+	d := s.doc(docID)
+
+	res, err := d.Execute(sql, params, pageSize)
+	a.remember(s, sql, res, err)
+	if err != nil {
+		res.Tx = d.State()
+		return ExecResult{Result: res, Error: sqlError(err, sql, isUTF8(s.conn.Charset()))}, nil
+	}
+	if res.CommittedDDL {
+		a.reloadMeta(s)
+	}
+	return ExecResult{Result: res}, nil
+}
+
+func (a *App) remember(s *session, sql string, res query.Result, err error) {
+	e := config.HistoryEntry{Time: time.Now(), SQL: sql, Elapsed: res.Elapsed, Rows: res.Affected}
+	if res.Columns != nil {
+		e.Rows = int64(len(res.Rows))
+	}
+	if err != nil {
+		e.Error = err.Error()
+	}
+	if herr := a.history.Add(s.view.ProfileID, e); herr != nil {
+		a.log.Warn("save history", "err", herr)
+	}
+}
+
+func isUTF8(charset string) bool {
+	return strings.EqualFold(charset, "UTF8") || strings.EqualFold(charset, "UNICODE_FSS")
+}
+
+func sqlError(err error, stmt string, utf8Conn bool) *SQLError {
+	se, ok := fb.AsServerError(err)
+	if !ok {
+		return &SQLError{Message: err.Error(), Offset: -1}
+	}
+	out := &SQLError{Message: se.Message, SQLCode: se.SQLCode, GDSCode: se.GDSCode, SQLState: se.SQLState, Offset: -1}
+	if se.Line > 0 {
+		out.Offset = sqlparse.UTF16Offset(stmt, sqlparse.PositionOffset(stmt, se.Line, se.Column, utf8Conn))
+	}
+	return out
+}
+
+// reloadMeta refreshes the metadata cache after committed DDL and tells
+// the frontend.
+func (a *App) reloadMeta(s *session) {
+	if _, err := a.schema(s.view.ID, true); err != nil {
+		a.log.Warn("reload metadata", "conn", s.view.ID, "err", err)
+		return
+	}
+	a.ui.Emit(EventMetaChanged, s.view.ID)
+}
+
+// Page is a continuation of a result.
+type Page struct {
+	Rows [][]any `json:"rows"`
+	More bool    `json:"more"`
+}
+
+// Fetch reads up to n more rows of the last result of an editor tab.
+func (a *App) Fetch(connID, docID string, n int) (Page, error) {
+	s, err := a.session(connID)
+	if err != nil {
+		return Page{}, err
+	}
+	rows, more, err := s.doc(docID).Fetch(min(max(n, 1), maxFetch))
+	return Page{Rows: rows, More: more}, err
+}
+
+// Commit commits the transaction of an editor tab.
+func (a *App) Commit(connID, docID string) (query.TxState, error) {
+	s, err := a.session(connID)
+	if err != nil {
+		return query.TxState{}, err
+	}
+	d := s.doc(docID)
+	ddl, err := d.Commit()
+	if err != nil {
+		return d.State(), err
+	}
+	if ddl {
+		a.reloadMeta(s)
+	}
+	return d.State(), nil
+}
+
+// Rollback rolls back the transaction of an editor tab.
+func (a *App) Rollback(connID, docID string) (query.TxState, error) {
+	s, err := a.session(connID)
+	if err != nil {
+		return query.TxState{}, err
+	}
+	d := s.doc(docID)
+	err = d.Rollback()
+	return d.State(), err
+}
+
+// Cancel interrupts the running statement of an editor tab.
+func (a *App) Cancel(connID, docID string) error {
+	s, err := a.session(connID)
+	if err != nil {
+		return err
+	}
+	s.doc(docID).Cancel()
+	return nil
+}
+
+// CloseDoc ends the transaction of a closed editor tab: commit or rollback.
+func (a *App) CloseDoc(connID, docID string, commit bool) error {
+	s, err := a.session(connID)
+	if errors.Is(err, ErrUnknownConnection) {
+		return nil // already disconnected, everything rolled back
+	}
+	if err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	d, ok := s.docs[docID]
+	delete(s.docs, docID)
+	s.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	if commit {
+		ddl, err := d.Commit()
+		if err != nil {
+			s.mu.Lock()
+			s.docs[docID] = d // keep it: the user decides again
+			s.mu.Unlock()
+			return err
+		}
+		if ddl {
+			a.reloadMeta(s)
+		}
+		return nil
+	}
+	return d.Close()
+}

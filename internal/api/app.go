@@ -18,25 +18,40 @@ type PasswordStore interface {
 	DeletePassword(profileID string) error
 }
 
+// Stores are the local files the App works with.
+type Stores struct {
+	Profiles  *config.Store
+	Passwords PasswordStore
+	History   *config.History
+	Drafts    *config.Drafts
+}
+
 // App holds the state shared by all bound methods.
 type App struct {
 	ctx       context.Context
 	profiles  *config.Store
 	passwords PasswordStore
+	history   *config.History
+	drafts    *config.Drafts
 	log       *slog.Logger
+	ui        UI
 
 	mu    sync.Mutex
 	seq   uint64 // last connection number
 	conns map[string]*session
 }
 
-// New returns an App ready to be bound to Wails.
-func New(profiles *config.Store, passwords PasswordStore, log *slog.Logger) *App {
+// New returns an App ready to be bound to Wails. Until Startup, events go
+// nowhere and file dialogs are cancelled.
+func New(st Stores, log *slog.Logger) *App {
 	return &App{
 		ctx:       context.Background(),
-		profiles:  profiles,
-		passwords: passwords,
+		profiles:  st.Profiles,
+		passwords: st.Passwords,
+		history:   st.History,
+		drafts:    st.Drafts,
 		log:       log,
+		ui:        noUI{},
 		conns:     make(map[string]*session),
 	}
 }
@@ -45,6 +60,7 @@ func New(profiles *config.Store, passwords PasswordStore, log *slog.Logger) *App
 // Wails runtime context, required by event and dialog calls.
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	a.ui = wailsUI{ctx: ctx}
 }
 
 // Shutdown is called by Wails when the window closes.

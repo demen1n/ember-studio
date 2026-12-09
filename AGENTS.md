@@ -27,7 +27,7 @@ Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...
 ## Архитектура
 
 - Ядро — `internal/`, по пакету на подсистему. Wails знает только `internal/api`.
-- Зависимости: `api` → любые; `script`, `complete`, `ddl` → `sqlparse`, `meta`, `fbtypes`; `meta` → `fb`, `fbtypes`; `fb` ни от чего внутреннего. Циклы запрещены.
+- Зависимости: `api` → любые; `script`, `complete`, `ddl` → `sqlparse`, `meta`, `fbtypes`; `query` → `sqlparse`, `fb`; `export` → `query`; `meta` → `fb`, `fbtypes`; `config` и `sqlparse` ни от чего внутреннего; `fb` ни от чего внутреннего. Циклы запрещены.
 - Каждая операция с базой принимает `context.Context`. Длинные операции — в горутинах, прогресс — событиями Wails.
 - Ничего не коммитится неявно. Изменения метаданных — только через превью SQL и подтверждение.
 

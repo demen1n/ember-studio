@@ -5,6 +5,7 @@ import (
 	"embed"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -35,7 +36,13 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	app := api.New(profiles, config.Keyring{}, log)
+	dir := filepath.Dir(path)
+	app := api.New(api.Stores{
+		Profiles:  profiles,
+		Passwords: config.Keyring{},
+		History:   config.NewHistory(filepath.Join(dir, "history"), config.DefaultHistoryLimit),
+		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
+	}, log)
 
 	return wails.Run(&options.App{
 		Title:     "fbstudio",
