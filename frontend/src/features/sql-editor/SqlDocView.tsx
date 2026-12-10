@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import type { ScriptDone, ScriptEvent } from '../script-runner/events';
+import { ScriptProgressView } from '../script-runner/ScriptProgressView';
+import { SummaryDialog } from '../script-runner/SummaryDialog';
+import { useScriptRun } from '../script-runner/useScriptRun';
 import type { SqlDoc } from '../workspace/useDocs';
 import { HistoryPanel } from './HistoryPanel';
+import { clearMarkers, markError, selectRange } from './markers';
 import { ParamsDialog } from './ParamsDialog';
 import { PlanPanel } from './PlanPanel';
 import { ResultPanel, type ResultTab } from './ResultPanel';
@@ -13,6 +18,7 @@ import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './u
 interface SqlDocViewProps {
   connId: string;
   profileId: string;
+  prod: boolean;
   doc: SqlDoc;
   onText: (id: string, text: string) => void;
   onTx: (id: string, tx: TxView) => void;
@@ -29,6 +35,7 @@ interface ParamsRequest {
 export function SqlDocView({
   connId,
   profileId,
+  prod,
   doc,
   onText,
   onTx,
@@ -48,6 +55,25 @@ export function SqlDocView({
   const runner = useSqlRunner(connId, doc.id, reportTx);
   const plan = usePlan(connId, doc.id, runner.setTx);
   const [tab, setTab] = useState<ResultTab>('result');
+  const scriptEvents = useMemo(
+    () => ({
+      onDone: (_d: ScriptDone, first?: ScriptEvent) => {
+        const ed = editor.current;
+        if (ed && first?.error && first.error.offset >= 0) {
+          markError(ed, first.error.offset, first.error.message);
+        }
+      },
+    }),
+    [],
+  );
+  const script = useScriptRun(connId, prod, scriptEvents);
+  const runScript = useCallback(() => {
+    const ed = editor.current;
+    if (!ed) return;
+    clearMarkers(ed);
+    setTab('script');
+    script.run(ed.getValue(), { continueOnError: false, autoDDL: true });
+  }, [script]);
 
   // The plan tab follows the last executed statement.
   const { view: planView, load: loadPlan, detailed } = plan;
@@ -114,6 +140,8 @@ export function SqlDocView({
         onRun={() => {
           run();
         }}
+        onRunScript={runScript}
+        scriptRunning={script.running}
         onCancel={runner.cancel}
         onCommit={() => {
           void runner.endTx(true);
@@ -146,6 +174,7 @@ export function SqlDocView({
                 onText(doc.id, t);
               }}
               onRun={run}
+              onRunScript={runScript}
               onMount={(ed) => {
                 editor.current = ed;
                 setMounted(true);
@@ -162,6 +191,19 @@ export function SqlDocView({
             fetch={runner.fetch}
             tab={tab}
             onTab={setTab}
+            script={
+              <ScriptProgressView
+                plan={script.plan}
+                events={script.events}
+                running={script.running}
+                done={script.done}
+                error={script.error}
+                onCancel={script.cancel}
+                onSelect={(start, end) => {
+                  if (editor.current) selectRange(editor.current, start, end);
+                }}
+              />
+            }
             plan={
               <PlanPanel
                 view={plan.view}
@@ -178,6 +220,13 @@ export function SqlDocView({
         </div>
         {historyOpen && <HistoryPanel profileId={profileId} revision={runs} onPick={insert} />}
       </div>
+      {script.confirm && (
+        <SummaryDialog
+          plan={script.confirm.plan}
+          onRun={script.confirm.start}
+          onCancel={script.dismissConfirm}
+        />
+      )}
       {ask && (
         <ParamsDialog
           names={ask.names}

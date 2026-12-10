@@ -7,9 +7,14 @@ interface DocTabsProps {
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onNewSql: () => void;
+  onNewScript: () => void;
+  onOpenScript: () => void;
 }
 
-export function DocTabs({ docs, activeId, dirty, onSelect, onClose, onNewSql }: DocTabsProps) {
+const icons = { sql: 'SQL', script: 'скрипт' };
+
+export function DocTabs(props: DocTabsProps) {
+  const { docs, activeId, dirty, onSelect, onClose, onNewSql, onNewScript, onOpenScript } = props;
   return (
     <div className="doc-tabs" role="tablist">
       {docs.map((d) => (
@@ -28,10 +33,10 @@ export function DocTabs({ docs, activeId, dirty, onSelect, onClose, onNewSql }: 
           }}
           title={docTitle(d)}
         >
-          <span className="doc-icon">{d.type === 'sql' ? 'SQL' : d.kind}</span>
+          <span className="doc-icon">{d.type === 'object' ? d.kind : icons[d.type]}</span>
           {docTitle(d)}
           {dirty(d.id) && (
-            <span className="doc-dirty" title="Незакоммиченные изменения">
+            <span className="doc-dirty" title="Есть несохранённые или незакоммиченные изменения">
               {' '}
               ●
             </span>
@@ -50,6 +55,17 @@ export function DocTabs({ docs, activeId, dirty, onSelect, onClose, onNewSql }: 
       ))}
       <button type="button" className="doc-new" title="Новый SQL-редактор" onClick={onNewSql}>
         +
+      </button>
+      <button type="button" className="doc-new" title="Новый скрипт" onClick={onNewScript}>
+        + скрипт
+      </button>
+      <button
+        type="button"
+        className="doc-new"
+        title="Открыть скрипт из файла"
+        onClick={onOpenScript}
+      >
+        открыть…
       </button>
     </div>
   );

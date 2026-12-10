@@ -18,9 +18,16 @@ interface ResultPanelProps {
   tab: ResultTab;
   onTab: (tab: ResultTab) => void;
   plan: ReactNode;
+  script: ReactNode;
 }
 
-export type ResultTab = 'result' | 'plan';
+export type ResultTab = 'result' | 'plan' | 'script';
+
+const tabTitles: Record<ResultTab, string> = {
+  result: 'Результат',
+  plan: 'План',
+  script: 'Скрипт',
+};
 
 function summary(r: ShownResult): string {
   const time = `${String(r.elapsedMs)} мс`;
@@ -44,6 +51,7 @@ export function ResultPanel({
   tab,
   onTab,
   plan,
+  script,
 }: ResultPanelProps) {
   const [blob, setBlob] = useState<{ row: number; col: number; ref: BlobRef }>();
   const [gridError, setGridError] = useState('');
@@ -62,7 +70,7 @@ export function ResultPanel({
   return (
     <div className="result-panel">
       <div className="sub-tabs">
-        {(['result', 'plan'] as const).map((t) => (
+        {(['result', 'plan', 'script'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -71,7 +79,7 @@ export function ResultPanel({
               onTab(t);
             }}
           >
-            {t === 'result' ? 'Результат' : 'План'}
+            {tabTitles[t]}
           </button>
         ))}
       </div>
@@ -97,6 +105,9 @@ export function ResultPanel({
       </div>
       <div className="result-body" hidden={tab !== 'plan'}>
         {plan}
+      </div>
+      <div className="result-body" hidden={tab !== 'script'}>
+        {script}
       </div>
       <div className="status-line">
         {running && 'Выполняется…'}

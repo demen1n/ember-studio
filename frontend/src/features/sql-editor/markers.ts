@@ -49,3 +49,18 @@ export function selectionOffsets(editor: CodeEditor) {
     end: model.getOffsetAt(sel.getEndPosition()),
   };
 }
+
+// selectRange selects UTF-16 offsets start..end of the editor text and
+// scrolls to them.
+export function selectRange(editor: CodeEditor, start: number, end: number) {
+  const model = editor.getModel();
+  if (!model) {
+    return;
+  }
+  const a = model.getPositionAt(start);
+  const b = model.getPositionAt(end);
+  const range = new monaco.Range(a.lineNumber, a.column, b.lineNumber, b.column);
+  editor.setSelection(range);
+  editor.revealRangeInCenterIfOutsideViewport(range);
+  editor.focus();
+}

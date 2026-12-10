@@ -1,0 +1,28 @@
+--- ignored (диалект 3 — единственный поддерживаемый)
+SET SQL DIALECT 3
+--- ignored (кодировка соединения задаётся в профиле подключения)
+SET NAMES UTF8
+--- exec ddl CREATE TABLE
+CREATE TABLE orders (id INTEGER NOT NULL, total NUMERIC(18,2))
+--- set-term
+SET TERM ^
+--- exec ddl CREATE OR ALTER PROCEDURE
+CREATE OR ALTER PROCEDURE p_total (id INTEGER)
+RETURNS (total NUMERIC(18,2))
+AS
+DECLARE x INTEGER;
+BEGIN
+  SELECT total FROM orders WHERE id = :id INTO :total;
+  SUSPEND;
+END
+--- exec ddl CREATE TRIGGER
+CREATE TRIGGER orders_bi FOR orders BEFORE INSERT AS
+BEGIN
+  IF (NEW.total IS NULL) THEN NEW.total = 0;
+END
+--- set-term
+SET TERM ;
+--- exec
+INSERT INTO orders VALUES (1, 10)
+--- commit
+COMMIT

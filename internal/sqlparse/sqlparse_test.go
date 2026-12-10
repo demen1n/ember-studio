@@ -144,6 +144,8 @@ func TestClassify(t *testing.T) {
 		ddl    bool
 	}{
 		{"select 1 from t", Query, false},
+		{"set time zone 'Europe/Moscow'", Exec, false},
+		{"set time on", Rejected, false},
 		{"  -- c\n WITH x AS (select 1 a from t) select * from x", Query, false},
 		{"insert into t values (1)", Exec, false},
 		{"insert into t (a) values (1) returning id", Query, false},
@@ -222,5 +224,15 @@ func TestTokenName(t *testing.T) {
 		got, ok := Lex(tt.src)[0].Name()
 		assert.Equal(t, tt.ok, ok, tt.src)
 		assert.Equal(t, tt.want, got, tt.src)
+	}
+}
+
+func TestUTF16Offsets(t *testing.T) {
+	t.Parallel()
+	src := "aё😀b"
+	offs := []int{0, 1, 3, 7, 8, 100}
+	got := UTF16Offsets(src, offs)
+	for i, o := range offs {
+		assert.Equal(t, UTF16Offset(src, o), got[i], "offset %d", o)
 	}
 }

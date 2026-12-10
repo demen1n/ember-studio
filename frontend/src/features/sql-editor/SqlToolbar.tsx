@@ -6,6 +6,8 @@ interface SqlToolbarProps {
   canExport: boolean;
   historyOpen: boolean;
   onRun: () => void;
+  onRunScript: () => void;
+  scriptRunning: boolean;
   onCancel: () => void;
   onCommit: () => void;
   onRollback: () => void;
@@ -25,6 +27,14 @@ export function SqlToolbar(p: SqlToolbarProps) {
         title="Ctrl+Enter"
       >
         ▶ Выполнить
+      </button>
+      <button
+        type="button"
+        disabled={p.scriptRunning}
+        onClick={p.onRunScript}
+        title="F9: весь текст как скрипт, в отдельной транзакции"
+      >
+        ▶▶ Скрипт
       </button>
       <button type="button" disabled={!p.running} onClick={p.onCancel}>
         ■ Прервать

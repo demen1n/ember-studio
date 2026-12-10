@@ -10,6 +10,8 @@ export function BlobText(arg1:string,arg2:string,arg3:number,arg4:number):Promis
 
 export function Cancel(arg1:string,arg2:string):Promise<void>;
 
+export function CancelScript(arg1:string,arg2:string):Promise<void>;
+
 export function CheckRoutine(arg1:string,arg2:string,arg3:string,arg4:string):Promise<api.RoutineCheck>;
 
 export function CloseDoc(arg1:string,arg2:string,arg3:boolean):Promise<void>;
@@ -54,9 +56,13 @@ export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function OpenRoutine(arg1:string,arg2:string,arg3:string):Promise<meta.Routine>;
 
+export function OpenScriptFile():Promise<api.ScriptFile>;
+
 export function Plan(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.PlanResult>;
 
 export function PlanRun(arg1:string,arg2:number,arg3:number,arg4:number):Promise<api.RunPlan>;
+
+export function PrepareScript(arg1:string):Promise<api.ScriptPlan>;
 
 export function Profiles():Promise<Array<api.Profile>>;
 
@@ -66,11 +72,15 @@ export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api
 
 export function Rollback(arg1:string,arg2:string):Promise<query.TxState>;
 
+export function RunScript(arg1:string,arg2:string,arg3:string,arg4:boolean,arg5:boolean):Promise<api.ScriptPlan>;
+
 export function SaveBlob(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
 export function SaveDrafts(arg1:string,arg2:Array<config.Draft>):Promise<void>;
 
 export function SaveProfile(arg1:api.ProfileInput):Promise<api.Profile>;
+
+export function SaveScriptFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptFile>;
 
 export function SelectQuery(arg1:string):Promise<string>;
 

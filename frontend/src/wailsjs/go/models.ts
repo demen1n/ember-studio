@@ -618,6 +618,76 @@ export namespace api {
 	    }
 	}
 	
+	export class ScriptFile {
+	    path: string;
+	    name: string;
+	    text: string;
+	    encoding: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScriptFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.name = source["name"];
+	        this.text = source["text"];
+	        this.encoding = source["encoding"];
+	    }
+	}
+	export class ScriptItem {
+	    start: number;
+	    end: number;
+	    kind: string;
+	    preview: string;
+	    note: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScriptItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.start = source["start"];
+	        this.end = source["end"];
+	        this.kind = source["kind"];
+	        this.preview = source["preview"];
+	        this.note = source["note"];
+	    }
+	}
+	export class ScriptPlan {
+	    items: ScriptItem[];
+	    summary: script.Summary;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScriptPlan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], ScriptItem);
+	        this.summary = this.convertValues(source["summary"], script.Summary);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 
 }
@@ -964,6 +1034,69 @@ export namespace query {
 	        this.verb = source["verb"];
 	        this.tx = this.convertValues(source["tx"], TxState);
 	        this.committedDdl = source["committedDdl"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace script {
+	
+	export class DDLCount {
+	    op: string;
+	    object: string;
+	    count: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new DDLCount(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.op = source["op"];
+	        this.object = source["object"];
+	        this.count = source["count"];
+	    }
+	}
+	export class Summary {
+	    statements: number;
+	    ddl: DDLCount[];
+	    other: number;
+	    commits: number;
+	    rollbacks: number;
+	    ignored: number;
+	    unsupported: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Summary(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.statements = source["statements"];
+	        this.ddl = this.convertValues(source["ddl"], DDLCount);
+	        this.other = source["other"];
+	        this.commits = source["commits"];
+	        this.rollbacks = source["rollbacks"];
+	        this.ignored = source["ignored"];
+	        this.unsupported = source["unsupported"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
