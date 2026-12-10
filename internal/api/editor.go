@@ -93,6 +93,9 @@ func (a *App) Execute(connID, docID, sql string, params map[string]*string) (Exe
 		return ExecResult{}, err
 	}
 	d := s.doc(docID)
+	if err := checkParams(s.conn.Charset(), params); err != nil {
+		return ExecResult{Result: query.Result{Rows: [][]any{}, Affected: -1, Tx: d.State()}, Error: sqlError(err, sql, false)}, nil
+	}
 
 	res, err := d.Execute(sql, params, pageSize)
 	a.remember(s, sql, res, err)
