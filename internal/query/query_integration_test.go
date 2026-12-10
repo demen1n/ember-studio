@@ -203,3 +203,31 @@ func TestCancel(t *testing.T) {
 	_, err := d.Execute("select 1 from rdb$database", nil, 200)
 	require.NoError(t, err)
 }
+
+func TestPlan(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	plan, err := d.Plan("select name from t where id = :id", false)
+	require.NoError(t, err)
+	assert.Contains(t, plan, "PLAN (T INDEX (RDB$PRIMARY")
+
+	plan, err = d.Plan("select name from t where id = 1", true)
+	require.NoError(t, err)
+	assert.Contains(t, plan, "Select Expression")
+	assert.False(t, d.State().Dirty, "planning executes nothing")
+
+	// A result stays readable after a plan request on the same attachment.
+	res, err := d.Execute(million, nil, 200)
+	require.NoError(t, err)
+	_, err = d.Plan("select 1 from rdb$database", false)
+	require.NoError(t, err)
+	rows, _, err := d.Fetch(10)
+	require.NoError(t, err)
+	assert.Equal(t, int64(201), rows[0][0])
+	assert.True(t, res.More)
+
+	_, err = d.Plan("select nosuch from t", false)
+	_, ok := fb.AsServerError(err)
+	assert.True(t, ok)
+}

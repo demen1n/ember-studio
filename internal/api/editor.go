@@ -231,3 +231,26 @@ func (a *App) CloseDoc(connID, docID string, commit bool) error {
 	}
 	return d.Close()
 }
+
+// PlanResult is the plan of a statement, or why there is none.
+type PlanResult struct {
+	Plan  string        `json:"plan"`
+	Error *SQLError     `json:"error"`
+	Tx    query.TxState `json:"tx"`
+}
+
+// Plan returns the plan of a statement without executing it, prepared in
+// the tab transaction: the classic PLAN text or, with detailed, the
+// explained tree (Firebird 3+).
+func (a *App) Plan(connID, docID, sql string, detailed bool) (PlanResult, error) {
+	s, err := a.session(connID)
+	if err != nil {
+		return PlanResult{}, err
+	}
+	d := s.doc(docID)
+	plan, err := d.Plan(sql, detailed)
+	if err != nil {
+		return PlanResult{Error: sqlError(err, sql, isUTF8(s.conn.Charset())), Tx: d.State()}, nil
+	}
+	return PlanResult{Plan: plan, Tx: d.State()}, nil
+}

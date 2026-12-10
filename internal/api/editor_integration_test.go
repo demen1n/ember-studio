@@ -138,3 +138,18 @@ func TestEditorPaging(t *testing.T) {
 	assert.Len(t, page.Rows, 800)
 	assert.False(t, page.More)
 }
+
+func TestEditorPlan(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+
+	p, err := app.Plan(conn.ID, "d", "select * from rdb$relations where rdb$relation_name = 'X'", false)
+	require.NoError(t, err)
+	require.Nil(t, p.Error)
+	assert.Contains(t, p.Plan, "RDB$INDEX_0")
+
+	p, err = app.Plan(conn.ID, "d", "select 'я',\n nosuch from rdb$database", false)
+	require.NoError(t, err)
+	require.NotNil(t, p.Error)
+	assert.Equal(t, 13, p.Error.Offset)
+}

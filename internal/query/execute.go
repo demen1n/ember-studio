@@ -135,6 +135,7 @@ func (d *Doc) failed(err error) error {
 		return err
 	}
 	_ = d.tx.Rollback()
-	d.tx, d.state = nil, TxState{}
+	_ = d.att.Close()
+	d.tx, d.att, d.state = nil, nil, TxState{}
 	return fmt.Errorf("%w (transaction rolled back)", err)
 }

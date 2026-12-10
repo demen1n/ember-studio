@@ -9,6 +9,9 @@ import (
 	"fmt"
 	"sync"
 	"time"
+
+	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/fbstudio/internal/sqlparse"
 )
 
 // Errors.
@@ -19,9 +22,9 @@ var (
 	ErrNoBlob       = errors.New("no such blob")
 )
 
-// Beginner starts editor transactions.
-type Beginner interface {
-	BeginTx(ctx context.Context) (*sql.Tx, error)
+// Attacher gives an editor tab its own server connection.
+type Attacher interface {
+	Attach(ctx context.Context) (*fb.Attachment, error)
 }
 
 // TxState is the state of the editor transaction.
@@ -36,10 +39,11 @@ type TxState struct {
 // last result. Methods are safe for concurrent use; Cancel interrupts a
 // running Execute or Fetch.
 type Doc struct {
-	conn Beginner
+	conn Attacher
 	ctx  context.Context
 
 	mu    sync.Mutex
+	att   *fb.Attachment // held while the transaction is open
 	tx    *sql.Tx
 	state TxState
 	cur   *cursor
@@ -49,7 +53,7 @@ type Doc struct {
 }
 
 // NewDoc creates the state of an editor tab. ctx bounds its lifetime.
-func NewDoc(ctx context.Context, conn Beginner) *Doc {
+func NewDoc(ctx context.Context, conn Attacher) *Doc {
 	return &Doc{conn: conn, ctx: ctx}
 }
 
@@ -86,11 +90,16 @@ func (d *Doc) begin() error {
 	if d.tx != nil {
 		return nil
 	}
-	tx, err := d.conn.BeginTx(d.ctx)
+	att, err := d.conn.Attach(d.ctx)
 	if err != nil {
 		return err
 	}
-	d.tx = tx
+	tx, err := att.BeginTx(d.ctx)
+	if err != nil {
+		_ = att.Close()
+		return err
+	}
+	d.att, d.tx = att, tx
 	d.state = TxState{Active: true, Started: time.Now()}
 	return nil
 }
@@ -121,8 +130,9 @@ func (d *Doc) end(commit bool) (ddl bool, err error) {
 	if d.tx == nil {
 		return false, nil
 	}
-	tx, state := d.tx, d.state
-	d.tx, d.state = nil, TxState{}
+	tx, att, state := d.tx, d.att, d.state
+	d.tx, d.att, d.state = nil, nil, TxState{}
+	defer att.Close() //nolint:errcheck // returning a connection to the pool
 
 	if commit {
 		err = tx.Commit()
@@ -171,4 +181,26 @@ func (d *Doc) Blob(row, col int) (any, error) {
 		return nil, ErrNoBlob
 	}
 	return v, nil
+}
+
+// Plan returns the plan of a statement without executing it, prepared in
+// the tab transaction (started if needed, so read-only profiles stay
+// read-only).
+func (d *Doc) Plan(stmt string, detailed bool) (string, error) {
+	prep := sqlparse.Prepare(stmt)
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.begin(); err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithCancel(d.ctx)
+	defer cancel()
+	defer d.running(cancel)()
+
+	plan, err := d.att.Plan(ctx, prep.SQL, detailed)
+	if err != nil {
+		return "", d.failed(err)
+	}
+	return plan, nil
 }
