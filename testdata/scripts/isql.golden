@@ -1,0 +1,42 @@
+--- ignored (настройка вывода isql)
+SET LIST ON
+--- ignored (настройка вывода isql)
+SET ECHO ON
+--- unsupported (команда isql SHOW не поддерживается)
+SHOW TABLES
+--- unsupported (команда isql INPUT не поддерживается)
+INPUT other.sql
+--- unsupported (база выбирается подключением, а не скриптом)
+CONNECT 'localhost:db' USER 'x' PASSWORD 'y'
+--- unsupported (база выбирается подключением, а не скриптом)
+CREATE DATABASE 'localhost:new.fdb'
+--- unsupported (поддерживается только диалект 3)
+SET SQL DIALECT 1
+--- unsupported (транзакцией управляет исполнитель скрипта: COMMIT, ROLLBACK, SET AUTODDL)
+SET TRANSACTION READ ONLY
+--- autoddl on=true
+SET AUTODDL ON
+--- autoddl on=false
+SET AUTODDL OFF
+--- ignored (настройка вывода isql)
+SET TIME ON
+--- exec
+SET TIME ZONE 'Europe/Moscow'
+--- exec ddl SET GENERATOR
+SET GENERATOR gen_orders TO 5
+--- exec ddl SET INDEX
+SET STATISTICS INDEX pk_orders
+--- commit
+COMMIT WORK
+--- rollback
+ROLLBACK
+--- commit
+COMMIT RETAIN
+--- set-term
+SET TERM !!
+--- exec ddl CREATE PROCEDURE
+CREATE PROCEDURE p AS BEGIN EXIT; END
+--- set-term
+SET TERM ;
+--- unsupported (команда isql QUIT не поддерживается)
+QUIT

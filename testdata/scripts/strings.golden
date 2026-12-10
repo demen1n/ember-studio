@@ -1,0 +1,16 @@
+--- exec
+INSERT INTO notes VALUES ('a;b', 'it''s; fine ^')
+--- exec
+INSERT INTO notes VALUES (q'{curly; ^ 'quote'}', q'[x;]')
+--- exec
+SELECT "semi;colon" FROM "odd^name"
+--- set-term
+SET TERM ^
+--- exec
+SELECT 'x^y;' FROM rdb$database WHERE 1 ^= 2
+--- exec
+SELECT ';' FROM rdb$database
+--- set-term
+SET TERM ;
+--- exec
+SELECT 1 FROM rdb$database

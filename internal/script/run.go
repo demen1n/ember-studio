@@ -1,0 +1,236 @@
+package script
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+)
+
+// Tx is the part of *sql.Tx the runner uses.
+type Tx interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	Commit() error
+	Rollback() error
+}
+
+// Beginner starts the transactions of a script.
+type Beginner interface {
+	BeginTx(ctx context.Context) (Tx, error)
+}
+
+// Status is the state of an item.
+type Status string
+
+// Item states.
+const (
+	Pending    Status = "pending"
+	OK         Status = "ok"
+	Failed     Status = "error"
+	Skipped    Status = "skipped"     // not run: ignored, or the script stopped before it
+	RolledBack Status = "rolled-back" // ran, but its transaction was rolled back
+)
+
+// Event reports the new state of an item.
+type Event struct {
+	Index    int
+	Status   Status
+	Elapsed  time.Duration
+	Affected int64
+	Err      error  // for Failed
+	Note     string // for Skipped and RolledBack
+}
+
+// Options of a run.
+type Options struct {
+	// ContinueOnError runs the rest of the script after a failed statement
+	// and commits what succeeded. By default the script stops at the first
+	// error and its transaction is rolled back.
+	ContinueOnError bool
+}
+
+// Result sums up a run.
+type Result struct {
+	OK, Failed, Skipped, RolledBack int
+	Canceled                        bool
+	// DDLCommitted is set when committed statements changed metadata.
+	DDLCommitted bool
+	// Err is an error outside the statements: begin or final commit.
+	Err     error
+	Elapsed time.Duration
+}
+
+// Run executes the items in order. COMMIT and ROLLBACK end the script
+// transaction, the next statement starts a new one; SET AUTODDL ON commits
+// after each DDL statement. What is left uncommitted at the end is
+// committed unless the script stopped on an error or was canceled.
+func Run(ctx context.Context, b Beginner, items []Item, opt Options, report func(Event)) Result {
+	r := &runner{ctx: ctx, b: b, items: items, opt: opt, report: report}
+	start := time.Now()
+	r.run()
+	r.res.Elapsed = time.Since(start)
+	return r.res
+}
+
+type runner struct {
+	ctx    context.Context
+	b      Beginner
+	items  []Item
+	opt    Options
+	report func(Event)
+
+	tx         Tx
+	inTx       []int // items run in the open transaction
+	pendingDDL bool
+	autoDDL    bool
+	res        Result
+}
+
+func (r *runner) run() {
+	for i, it := range r.items {
+		if r.ctx.Err() != nil {
+			r.res.Canceled = true
+			r.stop(i, "выполнение отменено")
+			return
+		}
+		if !r.step(i, it) && !r.opt.ContinueOnError {
+			r.stop(i+1, "не выполнен: скрипт остановлен на ошибке")
+			return
+		}
+	}
+	if r.tx != nil {
+		if err := r.commit(); err != nil {
+			r.res.Err = err
+		}
+	}
+}
+
+// step runs one item and reports whether it succeeded.
+func (r *runner) step(i int, it Item) bool {
+	switch it.Kind {
+	case SetTerm:
+		r.emit(Event{Index: i, Status: OK})
+	case Ignored:
+		r.emit(Event{Index: i, Status: Skipped, Note: it.Note})
+	case AutoDDL:
+		r.autoDDL = it.On
+		r.emit(Event{Index: i, Status: OK})
+	case Unsupported:
+		r.emit(Event{Index: i, Status: Failed, Err: errors.New(it.Note)})
+		return false
+	case Commit:
+		return r.end(i, r.commit)
+	case Rollback:
+		return r.end(i, func() error { return r.rollback("откачен оператором ROLLBACK") })
+	default:
+		return r.exec(i, it)
+	}
+	return true
+}
+
+func (r *runner) exec(i int, it Item) bool {
+	if r.tx == nil {
+		tx, err := r.b.BeginTx(r.ctx)
+		if err != nil {
+			r.emit(Event{Index: i, Status: Failed, Err: err})
+			return false
+		}
+		r.tx = tx
+	}
+	start := time.Now()
+	res, err := r.tx.ExecContext(r.ctx, it.SQL)
+	ev := Event{Index: i, Status: OK, Elapsed: time.Since(start)}
+	if err != nil {
+		ev.Status, ev.Err = Failed, err
+		r.emit(ev)
+		return false
+	}
+	if res != nil {
+		ev.Affected, _ = res.RowsAffected()
+	}
+	r.emit(ev)
+	r.inTx = append(r.inTx, i)
+	if it.DDL {
+		r.pendingDDL = true
+		if r.autoDDL {
+			if err := r.commit(); err != nil {
+				r.emit(Event{Index: i, Status: Failed, Err: err})
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// end runs COMMIT or ROLLBACK of the script.
+func (r *runner) end(i int, f func() error) bool {
+	start := time.Now()
+	if err := f(); err != nil {
+		r.emit(Event{Index: i, Status: Failed, Err: err, Elapsed: time.Since(start)})
+		return false
+	}
+	r.emit(Event{Index: i, Status: OK, Elapsed: time.Since(start)})
+	return true
+}
+
+func (r *runner) commit() error {
+	if r.tx == nil {
+		return nil
+	}
+	err := r.tx.Commit()
+	r.tx = nil
+	if err != nil {
+		r.markRolledBack("откачен: COMMIT не прошёл")
+		return err
+	}
+	r.inTx = nil
+	r.res.DDLCommitted = r.res.DDLCommitted || r.pendingDDL
+	r.pendingDDL = false
+	return nil
+}
+
+func (r *runner) rollback(note string) error {
+	if r.tx == nil {
+		return nil
+	}
+	err := r.tx.Rollback()
+	r.tx = nil
+	r.markRolledBack(note)
+	r.pendingDDL = false
+	return err
+}
+
+// markRolledBack re-reports the statements of the lost transaction.
+func (r *runner) markRolledBack(note string) {
+	for _, i := range r.inTx {
+		r.emit(Event{Index: i, Status: RolledBack, Note: note})
+	}
+	r.inTx = nil
+}
+
+// stop rolls the open transaction back and skips the items from i on.
+func (r *runner) stop(from int, note string) {
+	if err := r.rollback("откачен: скрипт не завершён"); err != nil && r.res.Err == nil {
+		r.res.Err = err
+	}
+	for i := from; i < len(r.items); i++ {
+		r.emit(Event{Index: i, Status: Skipped, Note: note})
+	}
+}
+
+func (r *runner) emit(e Event) {
+	switch e.Status {
+	case OK:
+		r.res.OK++
+	case Failed:
+		r.res.Failed++
+	case Skipped:
+		r.res.Skipped++
+	case RolledBack:
+		r.res.OK--
+		r.res.RolledBack++
+	}
+	if r.report != nil {
+		r.report(e)
+	}
+}
