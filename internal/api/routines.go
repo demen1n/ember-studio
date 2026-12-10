@@ -1,0 +1,223 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/fbstudio/internal/sqlparse"
+)
+
+const compileTimeout = 2 * time.Minute
+
+// ErrReadOnlyProfile is returned for changes on a read-only connection.
+var ErrReadOnlyProfile = errors.New("the connection is read-only")
+
+// OpenRoutine returns the editable source of a procedure, function,
+// package or trigger from the metadata cache.
+func (a *App) OpenRoutine(connID, kind, name string) (*meta.Routine, error) {
+	s, err := a.schema(connID, false)
+	if err != nil {
+		return nil, err
+	}
+	return s.Routine(meta.Kind(kind), name)
+}
+
+// NewRoutine returns the template of a new object of a kind.
+func (a *App) NewRoutine(kind string) (*meta.Routine, error) {
+	return meta.Template(meta.Kind(kind))
+}
+
+// RoutineCheck tells whether an object changed on the server since it was
+// opened. Server is its current source (nil when it was dropped).
+type RoutineCheck struct {
+	Changed bool          `json:"changed"`
+	Server  *meta.Routine `json:"server"`
+}
+
+// CheckRoutine compares the server version of an object with the stamp it
+// was opened with. On a change the metadata cache is reloaded.
+func (a *App) CheckRoutine(connID, kind, name, stamp string) (RoutineCheck, error) {
+	if name == "" {
+		return RoutineCheck{}, nil // a new object
+	}
+	sess, err := a.session(connID)
+	if err != nil {
+		return RoutineCheck{}, err
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
+	defer cancel()
+
+	tx, err := sess.conn.BeginReadOnly(ctx)
+	if err != nil {
+		return RoutineCheck{}, err
+	}
+	now, err := meta.Stamp(ctx, tx, meta.Kind(kind), name)
+	_ = tx.Rollback()
+	if err != nil {
+		return RoutineCheck{}, fmt.Errorf("read the server version: %w", err)
+	}
+	if now == stamp {
+		return RoutineCheck{}, nil
+	}
+
+	a.reloadMeta(sess)
+	out := RoutineCheck{Changed: true}
+	if now != "" {
+		out.Server, err = a.OpenRoutine(connID, kind, name)
+		if err != nil {
+			return RoutineCheck{}, err
+		}
+	}
+	return out, nil
+}
+
+// CompileResult is the outcome of CompileRoutine. On an error Part tells
+// which source part it is in and Error.Offset is a UTF-16 offset in that
+// part (-1 when it is in a trigger header or has no position). On success
+// Routine is the new source.
+type CompileResult struct {
+	Error   *SQLError     `json:"error"`
+	Part    int           `json:"part"`
+	Routine *meta.Routine `json:"routine"`
+}
+
+// CompileRoutine runs the statements of a routine in a transaction of its
+// own and commits it when all of them succeed. The metadata cache is
+// reloaded then.
+func (a *App) CompileRoutine(connID string, r meta.Routine) (CompileResult, error) {
+	sess, err := a.session(connID)
+	if err != nil {
+		return CompileResult{}, err
+	}
+	if sess.conn.ReadOnly() {
+		return CompileResult{}, ErrReadOnlyProfile
+	}
+	stmts, heads, name, err := compileStatements(&r)
+	if err != nil {
+		return CompileResult{}, err
+	}
+
+	ctx, cancel := context.WithTimeout(a.ctx, compileTimeout)
+	defer cancel()
+	if part, err := a.runCompile(ctx, sess, stmts); err != nil {
+		return CompileResult{Error: partError(err, stmts[part], heads[part], isUTF8(sess.conn.Charset())), Part: part}, nil
+	}
+
+	a.reloadMeta(sess)
+	fresh, err := a.OpenRoutine(connID, string(r.Kind), name)
+	if err != nil {
+		return CompileResult{}, fmt.Errorf("reopen %s: %w", name, err)
+	}
+	return CompileResult{Routine: fresh}, nil
+}
+
+// runCompile executes the statements in one transaction; part is the index
+// of the failed statement.
+func (a *App) runCompile(ctx context.Context, sess *session, stmts []string) (part int, err error) {
+	att, err := sess.conn.Attach(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = att.Close() }()
+
+	tx, err := att.BeginTx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	for i, st := range stmts {
+		if _, err := tx.ExecContext(ctx, st); err != nil {
+			_ = tx.Rollback()
+			return i, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return len(stmts) - 1, err
+	}
+	return 0, nil
+}
+
+// compileStatements builds the statements of a routine. heads are what
+// precedes the editor text in each statement: the header of a trigger.
+func compileStatements(r *meta.Routine) (stmts []string, heads []string, name string, err error) {
+	if len(r.Parts) == 0 {
+		return nil, nil, "", errors.New("nothing to compile")
+	}
+	if r.Kind == meta.KindTrigger {
+		if r.Trigger == nil {
+			return nil, nil, "", errors.New("trigger header is missing")
+		}
+		head, err := meta.TriggerHeader(*r.Trigger)
+		if err != nil {
+			return nil, nil, "", err
+		}
+		return []string{head + r.Parts[0].SQL}, []string{head}, r.Trigger.Name, nil
+	}
+	name, ok := createdName(r.Parts[0].SQL)
+	if !ok {
+		return nil, nil, "", fmt.Errorf("no %s name in the statement", r.Kind)
+	}
+	for _, p := range r.Parts {
+		stmts = append(stmts, p.SQL)
+		heads = append(heads, "")
+	}
+	return stmts, heads, name, nil
+}
+
+// createdName finds the object name of CREATE [OR ALTER] PROCEDURE X,
+// RECREATE FUNCTION X, ALTER PACKAGE [BODY] X and the like.
+func createdName(sql string) (string, bool) {
+	var toks []sqlparse.Token
+	for _, t := range sqlparse.Lex(sql) {
+		if t.Kind != sqlparse.Space && t.Kind != sqlparse.Comment {
+			toks = append(toks, t)
+		}
+	}
+	for i, t := range toks {
+		if !t.Is("PROCEDURE") && !t.Is("FUNCTION") && !t.Is("PACKAGE") {
+			continue
+		}
+		if i+1 < len(toks) && toks[i+1].Is("BODY") {
+			i++
+		}
+		if i+1 < len(toks) {
+			return toks[i+1].Name()
+		}
+	}
+	return "", false
+}
+
+// partError converts a compile error; the position is moved past head,
+// the generated part of the statement.
+func partError(err error, stmt, head string, utf8Conn bool) *SQLError {
+	e := sqlError(err, stmt, utf8Conn)
+	if e.Offset >= 0 {
+		e.Offset -= sqlparse.UTF16Offset(head, len(head))
+		if e.Offset < 0 {
+			e.Offset = -1
+		}
+	}
+	return e
+}
+
+// Dependencies tells what uses an object and what it uses.
+func (a *App) Dependencies(connID, kind, name string) (meta.Dependencies, error) {
+	sess, err := a.session(connID)
+	if err != nil {
+		return meta.Dependencies{}, err
+	}
+	s, err := a.schema(connID, false)
+	if err != nil {
+		return meta.Dependencies{}, err
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
+	defer cancel()
+	tx, err := sess.conn.BeginReadOnly(ctx)
+	if err != nil {
+		return meta.Dependencies{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	return s.Dependencies(ctx, tx, meta.Kind(kind), name)
+}

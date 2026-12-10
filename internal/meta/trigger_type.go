@@ -49,10 +49,10 @@ var ddlEvents = [...]string{
 
 // TriggerType is a decoded RDB$TRIGGER_TYPE.
 type TriggerType struct {
-	Kind   TriggerKind
-	Phase  string   // BEFORE or AFTER; empty for database triggers
-	Events []string // e.g. INSERT, UPDATE; CONNECT; CREATE TABLE
-	Any    bool     // ANY DDL STATEMENT
+	Kind   TriggerKind `json:"kind"`
+	Phase  string      `json:"phase"`  // BEFORE or AFTER; empty for database triggers
+	Events []string    `json:"events"` // e.g. INSERT, UPDATE; CONNECT; CREATE TABLE
+	Any    bool        `json:"any"`    // ANY DDL STATEMENT
 }
 
 // DecodeTriggerType decodes RDB$TRIGGER_TYPE. ok is false for a value that

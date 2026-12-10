@@ -1,8 +1,6 @@
 package complete
 
 import (
-	"strings"
-
 	"github.com/demen1n/fbstudio/internal/fbtypes"
 	"github.com/demen1n/fbstudio/internal/sqlparse"
 )
@@ -31,20 +29,8 @@ func meaningful(toks []sqlparse.Token) []sqlparse.Token {
 	return out
 }
 
-// name returns the identifier a token stands for: upper case for regular
-// identifiers, as written for quoted ones.
-func name(t sqlparse.Token) (string, bool) {
-	switch t.Kind {
-	case sqlparse.Ident:
-		return strings.ToUpper(t.Text), true
-	case sqlparse.QuotedIdent:
-		s := strings.TrimPrefix(t.Text, `"`)
-		s = strings.TrimSuffix(s, `"`)
-		return strings.ReplaceAll(s, `""`, `"`), true
-	default:
-		return "", false
-	}
-}
+// name returns the identifier a token stands for.
+func name(t sqlparse.Token) (string, bool) { return t.Name() }
 
 // notAlias are words that may follow a relation without being its alias.
 var notAlias = map[string]bool{
