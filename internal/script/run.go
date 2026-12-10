@@ -7,6 +7,11 @@ import (
 	"time"
 )
 
+// ddlHint explains the usual failure of DML after DDL in one transaction:
+// Firebird shows new objects to DML only after a commit.
+const ddlHint = "в транзакции есть незакоммиченный DDL: созданные объекты станут доступны после COMMIT " +
+	"(добавьте COMMIT после DDL или SET AUTODDL ON в начале скрипта)"
+
 // Tx is the part of *sql.Tx the runner uses.
 type Tx interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
@@ -38,7 +43,7 @@ type Event struct {
 	Elapsed  time.Duration
 	Affected int64
 	Err      error  // for Failed
-	Note     string // for Skipped and RolledBack
+	Note     string // for Skipped and RolledBack; a hint for Failed
 }
 
 // Options of a run.
@@ -142,6 +147,9 @@ func (r *runner) exec(i int, it Item) bool {
 	ev := Event{Index: i, Status: OK, Elapsed: time.Since(start)}
 	if err != nil {
 		ev.Status, ev.Err = Failed, err
+		if r.pendingDDL && !it.DDL {
+			ev.Note = ddlHint
+		}
 		r.emit(ev)
 		return false
 	}

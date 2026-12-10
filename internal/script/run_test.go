@@ -192,3 +192,16 @@ func TestRunCanceled(t *testing.T) {
 	assert.Equal(t, []string{"begin", "insert into a values (1)", "rollback"}, db.log)
 	assert.Equal(t, Result{RolledBack: 1, Skipped: 1, Canceled: true, Elapsed: res.Elapsed}, res)
 }
+
+func TestRunDDLHint(t *testing.T) {
+	t.Parallel()
+	var notes []string
+	Run(t.Context(), &fakeDB{}, Parse("create table a (x int); insert into FAIL values (1)"), Options{},
+		func(e Event) {
+			if e.Status == Failed {
+				notes = append(notes, e.Note)
+			}
+		})
+	require.Len(t, notes, 1)
+	assert.Contains(t, notes[0], "COMMIT")
+}
