@@ -56,6 +56,58 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class SQLError {
+	    message: string;
+	    sqlCode: number;
+	    gdsCode: number;
+	    sqlState: string;
+	    offset: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SQLError(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.message = source["message"];
+	        this.sqlCode = source["sqlCode"];
+	        this.gdsCode = source["gdsCode"];
+	        this.sqlState = source["sqlState"];
+	        this.offset = source["offset"];
+	    }
+	}
+	export class ExecResult {
+	    result: query.Result;
+	    error?: SQLError;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExecResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.result = this.convertValues(source["result"], query.Result);
+	        this.error = this.convertValues(source["error"], SQLError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class ExplorerItem {
 	    name: string;
 	    system: boolean;
@@ -140,6 +192,20 @@ export namespace api {
 	}
 	
 	
+	export class ExportResult {
+	    path: string;
+	    rows: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.rows = source["rows"];
+	    }
+	}
 	export class FieldRow {
 	    position: number;
 	    name: string;
@@ -220,6 +286,20 @@ export namespace api {
 	        this.onDelete = source["onDelete"];
 	        this.check = source["check"];
 	        this.index = source["index"];
+	    }
+	}
+	export class Page {
+	    rows: any[][];
+	    more: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Page(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rows = source["rows"];
+	        this.more = source["more"];
 	    }
 	}
 	export class Profile {
@@ -348,7 +428,188 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class RunPlan {
+	    sql: string;
+	    start: number;
+	    end: number;
+	    params: string[];
+	    error: string;
 	
+	    static createFrom(source: any = {}) {
+	        return new RunPlan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sql = source["sql"];
+	        this.start = source["start"];
+	        this.end = source["end"];
+	        this.params = source["params"];
+	        this.error = source["error"];
+	    }
+	}
+	
+	
+
+}
+
+export namespace config {
+	
+	export class Draft {
+	    id: string;
+	    title: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Draft(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.text = source["text"];
+	    }
+	}
+	export class HistoryEntry {
+	    // Go type: time
+	    time: any;
+	    sql: string;
+	    elapsedMs: number;
+	    rows: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.time = this.convertValues(source["time"], null);
+	        this.sql = source["sql"];
+	        this.elapsedMs = source["elapsedMs"];
+	        this.rows = source["rows"];
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
+export namespace query {
+	
+	export class Column {
+	    name: string;
+	    type: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Column(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.type = source["type"];
+	    }
+	}
+	export class TxState {
+	    active: boolean;
+	    dirty: boolean;
+	    ddl: boolean;
+	    // Go type: time
+	    started: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new TxState(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.active = source["active"];
+	        this.dirty = source["dirty"];
+	        this.ddl = source["ddl"];
+	        this.started = this.convertValues(source["started"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Result {
+	    columns: Column[];
+	    rows: any[][];
+	    more: boolean;
+	    affected: number;
+	    elapsedMs: number;
+	    verb: string;
+	    tx: TxState;
+	    committedDdl: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Result(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.columns = this.convertValues(source["columns"], Column);
+	        this.rows = source["rows"];
+	        this.more = source["more"];
+	        this.affected = source["affected"];
+	        this.elapsedMs = source["elapsedMs"];
+	        this.verb = source["verb"];
+	        this.tx = this.convertValues(source["tx"], TxState);
+	        this.committedDdl = source["committedDdl"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 
 }
 

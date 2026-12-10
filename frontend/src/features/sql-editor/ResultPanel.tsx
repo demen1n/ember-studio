@@ -1,0 +1,96 @@
+import { useCallback, useState } from 'react';
+
+import type { api } from '../../wailsjs/go/models';
+import { BlobViewer } from '../results/BlobViewer';
+import type { BlobRef } from '../results/blob';
+import { QueryGrid } from '../results/QueryGrid';
+import type { Page } from '../results/useResultBuffer';
+import type { ShownResult } from './useSqlRunner';
+
+interface ResultPanelProps {
+  connId: string;
+  docId: string;
+  result?: ShownResult;
+  error?: api.SQLError;
+  message: string;
+  running: boolean;
+  fetch: (n: number) => Promise<{ rows: unknown[][]; more: boolean }>;
+}
+
+function summary(r: ShownResult): string {
+  const time = `${String(r.elapsedMs)} мс`;
+  if (r.columns.length > 0) {
+    return `${r.verb} · ${time}`;
+  }
+  if (r.affected >= 0) {
+    return `${r.verb} · строк затронуто: ${String(r.affected)} · ${time}`;
+  }
+  return `${r.verb} выполнен · ${time}`;
+}
+
+export function ResultPanel({
+  connId,
+  docId,
+  result,
+  error,
+  message,
+  running,
+  fetch,
+}: ResultPanelProps) {
+  const [blob, setBlob] = useState<{ row: number; col: number; ref: BlobRef }>();
+  const [gridError, setGridError] = useState('');
+
+  const onBlob = useCallback((row: number, col: number, ref: BlobRef) => {
+    setBlob({ row, col, ref });
+  }, []);
+  const pageFetch = useCallback(
+    async (n: number): Promise<Page> => {
+      const p = await fetch(n);
+      return { rows: p.rows, more: p.more };
+    },
+    [fetch],
+  );
+
+  return (
+    <div className="result-panel">
+      {error && (
+        <div className="sql-error">
+          <div className="codes">
+            SQLCODE {error.sqlCode} · GDSCODE {error.gdsCode} · SQLSTATE {error.sqlState}
+          </div>
+          <pre>{error.message}</pre>
+        </div>
+      )}
+      {!error && result && result.columns.length > 0 && (
+        <QueryGrid
+          key={result.key}
+          columns={result.columns}
+          first={{ rows: result.rows, more: result.more }}
+          fetch={pageFetch}
+          onBlob={onBlob}
+          onError={setGridError}
+        />
+      )}
+      <div className="status-line">
+        {running && 'Выполняется…'}
+        {!running && result && !error && summary(result)}
+        {message && <span className="message">{message}</span>}
+        {gridError && <span className="message">{gridError}</span>}
+        <span className="grow" />
+        <span className="muted">План запроса: драйвер пока не отдаёт</span>
+      </div>
+      {blob && (
+        <BlobViewer
+          connId={connId}
+          docId={docId}
+          row={blob.row}
+          col={blob.col}
+          blob={blob.ref}
+          onClose={() => {
+            setBlob(undefined);
+          }}
+        />
+      )}
+    </div>
+  );
+}

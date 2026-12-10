@@ -7,7 +7,7 @@ import type { ExplorerActions } from '../explorer/ExplorerTree';
 
 interface Docs {
   openObject: (kind: string, name: string) => void;
-  openSql: (title: string, text: string) => void;
+  openSql: (title: string, text: string, autorun?: boolean) => void;
 }
 
 // useExplorerActions turns explorer commands into tabs of the workspace.
@@ -26,7 +26,7 @@ export function useExplorerActions(connId: string, docs: Docs) {
       openData: (_kind, name) => {
         run(
           SelectQuery(name).then((sql) => {
-            docs.openSql(name, sql);
+            docs.openSql(name, sql, true);
           }),
         );
       },

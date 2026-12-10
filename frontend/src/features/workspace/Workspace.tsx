@@ -2,9 +2,11 @@ import type { api } from '../../wailsjs/go/models';
 import { asEnv } from '../connections/env';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { ObjectView } from '../object-editor/ObjectView';
-import { SqlEditor } from '../sql-editor/SqlEditor';
+import { SqlDocView } from '../sql-editor/SqlDocView';
+import { CloseTxDialog } from './CloseTxDialog';
 import { DocTabs } from './DocTabs';
-import { useDocs } from './useDocs';
+import { docTitle, useDocs } from './useDocs';
+import { useDocClose } from './useDocClose';
 import { useExplorerActions } from './useExplorerActions';
 
 interface WorkspaceProps {
@@ -15,9 +17,11 @@ interface WorkspaceProps {
 export function Workspace({ connection, hidden }: WorkspaceProps) {
   const env = asEnv(connection.env);
   const { server } = connection;
-  const docs = useDocs();
+  const docs = useDocs(connection.profileId);
+  const closing = useDocClose(connection.id, docs.docs, docs.close);
   const { actions, error, clearError } = useExplorerActions(connection.id, docs);
   const active = docs.active;
+  const asking = docs.docs.find((d) => d.id === closing.asking);
 
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
@@ -41,36 +45,43 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
           <DocTabs
             docs={docs.docs}
             activeId={active?.id}
+            dirty={closing.dirty}
             onSelect={docs.setActiveId}
-            onClose={docs.close}
+            onClose={closing.request}
             onNewSql={() => {
               docs.openSql('SQL', '');
             }}
           />
-          <div className="doc-body">
-            {active?.type === 'sql' && (
-              <SqlEditor
-                key={active.id}
-                value={active.text}
-                onChange={(text) => {
-                  docs.setText(active.id, text);
-                }}
-              />
-            )}
-            {active?.type === 'object' && (
-              <ObjectView
-                key={active.id}
-                connId={connection.id}
-                kind={active.kind}
-                name={active.name}
-              />
-            )}
-            {!active && (
-              <div className="empty muted">Откройте объект из дерева или новый SQL-редактор</div>
-            )}
-          </div>
+          {docs.docs.map((d) => (
+            <div key={d.id} className="doc-body" hidden={d.id !== active?.id}>
+              {d.type === 'sql' ? (
+                <SqlDocView
+                  connId={connection.id}
+                  profileId={connection.profileId}
+                  doc={d}
+                  onText={docs.setText}
+                  onTx={closing.onTx}
+                  onAutorunDone={docs.clearAutorun}
+                />
+              ) : (
+                <ObjectView connId={connection.id} kind={d.kind} name={d.name} />
+              )}
+            </div>
+          ))}
+          {!active && (
+            <div className="empty muted">Откройте объект из дерева или новый SQL-редактор</div>
+          )}
         </div>
       </div>
+      {asking && (
+        <CloseTxDialog
+          title={docTitle(asking)}
+          error={closing.error}
+          onCommit={closing.commit}
+          onRollback={closing.rollback}
+          onCancel={closing.cancel}
+        />
+      )}
     </div>
   );
 }

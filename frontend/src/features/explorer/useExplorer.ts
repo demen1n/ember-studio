@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Explorer, RefreshMetadata } from '../../wailsjs/go/api/App';
+import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { fuzzyMatch } from './fuzzy';
@@ -32,6 +33,26 @@ export function useExplorer(connId: string) {
       },
     );
   }, [connId]);
+
+  // Committed DDL reloads the cache on the Go side; pick up the new tree.
+  useEffect(
+    () =>
+      EventsOn('meta:changed', (id: string) => {
+        if (id !== connId) {
+          return;
+        }
+        Explorer(connId).then(
+          (t) => {
+            setTree(t);
+            setRevision((r) => r + 1);
+          },
+          (e: unknown) => {
+            setError(errorText(e));
+          },
+        );
+      }),
+    [connId],
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);

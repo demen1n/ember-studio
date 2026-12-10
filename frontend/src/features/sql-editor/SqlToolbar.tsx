@@ -1,0 +1,67 @@
+import type { TxView } from './useSqlRunner';
+
+interface SqlToolbarProps {
+  running: boolean;
+  tx: TxView;
+  canExport: boolean;
+  historyOpen: boolean;
+  onRun: () => void;
+  onCancel: () => void;
+  onCommit: () => void;
+  onRollback: () => void;
+  onExport: (format: 'csv' | 'xlsx') => void;
+  onHistory: () => void;
+}
+
+export function SqlToolbar(p: SqlToolbarProps) {
+  return (
+    <div className="sql-toolbar">
+      <button
+        type="button"
+        className="primary"
+        disabled={p.running}
+        onClick={p.onRun}
+        title="Ctrl+Enter"
+      >
+        ▶ Выполнить
+      </button>
+      <button type="button" disabled={!p.running} onClick={p.onCancel}>
+        ■ Прервать
+      </button>
+      <span className="sep" />
+      <button type="button" disabled={!p.tx.active || p.running} onClick={p.onCommit}>
+        Commit
+      </button>
+      <button type="button" disabled={!p.tx.active || p.running} onClick={p.onRollback}>
+        Rollback
+      </button>
+      <span className={`tx-state${p.tx.dirty ? ' dirty' : ''}`}>
+        {!p.tx.active && 'нет транзакции'}
+        {p.tx.active && !p.tx.dirty && 'транзакция открыта'}
+        {p.tx.dirty && '● есть незакоммиченные изменения'}
+      </span>
+      <span className="grow" />
+      <button
+        type="button"
+        disabled={!p.canExport}
+        onClick={() => {
+          p.onExport('csv');
+        }}
+      >
+        CSV
+      </button>
+      <button
+        type="button"
+        disabled={!p.canExport}
+        onClick={() => {
+          p.onExport('xlsx');
+        }}
+      >
+        XLSX
+      </button>
+      <button type="button" className={p.historyOpen ? 'active' : ''} onClick={p.onHistory}>
+        История
+      </button>
+    </div>
+  );
+}

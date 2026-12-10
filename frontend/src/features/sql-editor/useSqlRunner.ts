@@ -1,0 +1,144 @@
+import { useCallback, useRef, useState } from 'react';
+
+import {
+  Cancel,
+  Commit,
+  Execute,
+  Export,
+  Fetch,
+  PlanRun,
+  Rollback,
+} from '../../wailsjs/go/api/App';
+import type { api, query } from '../../wailsjs/go/models';
+import { errorText } from '../../shared/errors';
+import { clearMarkers, markError, selectionOffsets } from './markers';
+import type { CodeEditor } from './SqlEditor';
+
+export type ParamValues = Record<string, string | null>;
+export type AskParams = (names: string[], last: ParamValues) => Promise<ParamValues | null>;
+
+export interface ShownResult {
+  key: number; // new grid per result
+  columns: query.Column[];
+  rows: unknown[][];
+  more: boolean;
+  affected: number;
+  elapsedMs: number;
+  verb: string;
+}
+
+export interface TxView {
+  active: boolean;
+  dirty: boolean;
+}
+
+const noTx: TxView = { active: false, dirty: false };
+
+// useSqlRunner runs statements of one SQL tab in its transaction.
+export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) => void) {
+  const [running, setRunning] = useState(false);
+  const [result, setResult] = useState<ShownResult>();
+  const [error, setError] = useState<api.SQLError>();
+  const [message, setMessage] = useState('');
+  const [tx, setTxState] = useState<TxView>(noTx);
+  const last = useRef<{ sql: string; params: ParamValues }>(undefined);
+  const paramValues = useRef<ParamValues>({});
+  const seq = useRef(0);
+
+  const setTx = useCallback(
+    (t: TxView) => {
+      const v = { active: t.active, dirty: t.dirty };
+      setTxState(v);
+      onTx(v);
+    },
+    [onTx],
+  );
+
+  const run = useCallback(
+    async (editor: CodeEditor, ask: AskParams) => {
+      const sel = selectionOffsets(editor);
+      const plan = await PlanRun(sel.text, sel.cursor, sel.start, sel.end);
+      if (plan.error) {
+        setMessage(plan.error);
+        return;
+      }
+      let params: ParamValues = {};
+      if (plan.params.length > 0) {
+        const values = await ask(plan.params, paramValues.current);
+        if (!values) {
+          return;
+        }
+        params = values;
+        paramValues.current = { ...paramValues.current, ...values };
+      }
+
+      clearMarkers(editor);
+      setRunning(true);
+      setError(undefined);
+      setMessage('');
+      try {
+        const res = await Execute(connId, docId, plan.sql, params);
+        setTx(res.result.tx);
+        if (res.error) {
+          setError(res.error);
+          if (res.error.offset >= 0) {
+            markError(editor, plan.start + res.error.offset, res.error.message);
+          }
+          return;
+        }
+        last.current = { sql: plan.sql, params };
+        const r = res.result;
+        setResult({
+          key: ++seq.current,
+          columns: r.columns,
+          rows: r.rows,
+          more: r.more,
+          affected: r.affected,
+          elapsedMs: r.elapsedMs,
+          verb: r.verb,
+        });
+      } catch (e) {
+        setMessage(errorText(e));
+      } finally {
+        setRunning(false);
+      }
+    },
+    [connId, docId, setTx],
+  );
+
+  const endTx = useCallback(
+    async (commit: boolean) => {
+      try {
+        setTx(await (commit ? Commit(connId, docId) : Rollback(connId, docId)));
+        setMessage(commit ? 'Транзакция подтверждена' : 'Транзакция откачена');
+      } catch (e) {
+        setMessage(errorText(e));
+      }
+    },
+    [connId, docId, setTx],
+  );
+
+  const fetch = useCallback((n: number) => Fetch(connId, docId, n), [connId, docId]);
+
+  const cancel = useCallback(() => {
+    Cancel(connId, docId).catch(() => undefined);
+  }, [connId, docId]);
+
+  const exportAs = useCallback(
+    async (format: 'csv' | 'xlsx') => {
+      if (!last.current) {
+        return;
+      }
+      setMessage('Экспорт…');
+      try {
+        const out = await Export(connId, docId, last.current.sql, last.current.params, format);
+        setMessage(out.path ? `Сохранено строк: ${String(out.rows)} → ${out.path}` : '');
+      } catch (e) {
+        setMessage(errorText(e));
+      }
+    },
+    [connId, docId],
+  );
+
+  return { running, result, error, message, tx, run, endTx, fetch, cancel, exportAs };
+}

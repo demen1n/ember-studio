@@ -1,22 +1,62 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type Doc =
-  | { id: string; type: 'sql'; title: string; text: string }
-  | { id: string; type: 'object'; kind: string; name: string };
+import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
+import { config } from '../../wailsjs/go/models';
 
-let seq = 0;
-const nextId = () => `d${String(++seq)}`;
+export type SqlDoc = { id: string; type: 'sql'; title: string; text: string; autorun?: boolean };
+export type ObjectDoc = { id: string; type: 'object'; kind: string; name: string };
+export type Doc = SqlDoc | ObjectDoc;
+
+// Doc IDs also name the tab transaction on the Go side: unique per session.
+const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
+
+const blankSql = (): SqlDoc => ({ id: nextId(), type: 'sql', title: 'SQL', text: '' });
 
 export function docTitle(d: Doc): string {
   return d.type === 'sql' ? d.title : d.name;
 }
 
+const saveDelay = 800;
+
 // useDocs keeps the tabs of one connection: SQL editors and object cards.
-export function useDocs() {
-  const [docs, setDocs] = useState<Doc[]>(() => [
-    { id: nextId(), type: 'sql', title: 'SQL', text: '' },
-  ]);
-  const [activeId, setActiveId] = useState(() => docs[0]?.id);
+// SQL tabs of the profile survive a restart.
+export function useDocs(profileId: string) {
+  const [docs, setDocs] = useState<Doc[]>([]);
+  const [activeId, setActiveId] = useState<string>();
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    const restore = (saved: config.Draft[]) => {
+      const list: Doc[] = saved.map((d) => ({
+        id: nextId(),
+        type: 'sql',
+        title: d.title,
+        text: d.text,
+      }));
+      const first = list[0] ?? blankSql();
+      setDocs(list.length > 0 ? list : [first]);
+      setActiveId(first.id);
+      setLoaded(true);
+    };
+    Drafts(profileId).then(restore, () => {
+      restore([]);
+    });
+  }, [profileId]);
+
+  // Save SQL tabs a moment after the last change.
+  const timer = useRef<number>(undefined);
+  useEffect(() => {
+    if (!loaded) {
+      return;
+    }
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const drafts = docs
+        .filter((d) => d.type === 'sql')
+        .map((d) => config.Draft.createFrom({ id: d.id, title: d.title, text: d.text }));
+      SaveDrafts(profileId, drafts).catch(() => undefined);
+    }, saveDelay);
+  }, [docs, loaded, profileId]);
 
   const openObject = useCallback(
     (kind: string, name: string) => {
@@ -32,8 +72,8 @@ export function useDocs() {
     [docs],
   );
 
-  const openSql = useCallback((title: string, text: string) => {
-    const doc: Doc = { id: nextId(), type: 'sql', title, text };
+  const openSql = useCallback((title: string, text: string, autorun = false) => {
+    const doc: SqlDoc = { id: nextId(), type: 'sql', title, text, autorun };
     setDocs((list) => [...list, doc]);
     setActiveId(doc.id);
   }, []);
@@ -42,11 +82,17 @@ export function useDocs() {
     setDocs((list) => list.map((d) => (d.id === id && d.type === 'sql' ? { ...d, text } : d)));
   }, []);
 
+  const clearAutorun = useCallback((id: string) => {
+    setDocs((list) =>
+      list.map((d) => (d.id === id && d.type === 'sql' ? { ...d, autorun: false } : d)),
+    );
+  }, []);
+
   const close = useCallback((id: string) => {
     setDocs((list) => list.filter((d) => d.id !== id));
   }, []);
 
   const active = docs.find((d) => d.id === activeId) ?? docs.at(-1);
 
-  return { docs, active, setActiveId, openObject, openSql, setText, close };
+  return { docs, active, setActiveId, openObject, openSql, setText, clearAutorun, close };
 }
