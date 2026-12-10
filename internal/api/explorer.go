@@ -18,6 +18,15 @@ type ExplorerItem struct {
 	System   bool   `json:"system"`
 	Inactive bool   `json:"inactive"`
 	Detail   string `json:"detail"` // e.g. the table of a trigger
+	// Members are the procedures and functions of a package.
+	Members []ExplorerMember `json:"members,omitempty"`
+}
+
+// ExplorerMember is a routine of a package.
+type ExplorerMember struct {
+	Kind    string `json:"kind"` // procedure or function
+	Name    string `json:"name"`
+	Private bool   `json:"private"` // only in the body
 }
 
 // ExplorerGroup is a tree node such as Tables or Procedures.
@@ -89,7 +98,7 @@ func buildExplorer(s *meta.Schema) Explorer {
 			return ExplorerItem{Name: f.Name, System: f.System, Detail: detail}
 		})),
 		g(meta.KindPackage, "Пакеты", items(s.Packages, func(p *meta.Package) ExplorerItem {
-			return ExplorerItem{Name: p.Name, System: p.System}
+			return ExplorerItem{Name: p.Name, System: p.System, Members: packageMembers(p)}
 		})),
 		g(meta.KindTrigger, "Триггеры", items(s.Triggers, func(t *meta.Trigger) ExplorerItem {
 			detail := t.Table
@@ -164,4 +173,15 @@ func (a *App) DropDDL(connID, kind, name string) (string, error) {
 // SelectQuery returns the query that opens the data of a table or view.
 func (a *App) SelectQuery(name string) string {
 	return "SELECT * FROM " + fbtypes.QuoteIdent(name)
+}
+
+func packageMembers(p *meta.Package) []ExplorerMember {
+	out := make([]ExplorerMember, 0, len(p.Procedures)+len(p.Functions))
+	for _, x := range p.Procedures {
+		out = append(out, ExplorerMember{Kind: string(meta.KindProcedure), Name: x.Name, Private: x.Private})
+	}
+	for _, x := range p.Functions {
+		out = append(out, ExplorerMember{Kind: string(meta.KindFunction), Name: x.Name, Private: x.Private})
+	}
+	return out
 }

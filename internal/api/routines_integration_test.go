@@ -125,6 +125,26 @@ func TestRoutinePackage(t *testing.T) {
 	p := res.Routine
 	require.Len(t, p.Parts, 2)
 
+	// The tree shows the package members.
+	x, err := app.Explorer(conn.ID)
+	require.NoError(t, err)
+	var members []ExplorerMember
+	for _, g := range x.Groups {
+		for _, it := range g.Items {
+			if g.Kind == "package" && it.Name == "NEW_PACKAGE" {
+				members = it.Members
+			}
+		}
+	}
+	assert.Equal(t, []ExplorerMember{{Kind: "function", Name: "ANSWER"}}, members)
+
+	// System packages are shown, not compiled.
+	sys, err := app.OpenRoutine(conn.ID, "package", "RDB$TIME_ZONE_UTIL")
+	require.NoError(t, err)
+	assert.True(t, sys.ReadOnly)
+	_, err = app.CompileRoutine(conn.ID, *sys)
+	require.ErrorIs(t, err, meta.ErrNotEditable)
+
 	// A function declared in the header but missing from the body fails in
 	// the body part, and the header change is rolled back with it.
 	p.Parts[0].SQL = strings.Replace(p.Parts[0].SQL, "END", "  FUNCTION MISSING RETURNS INTEGER;\nEND", 1)

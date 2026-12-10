@@ -95,6 +95,9 @@ func (a *App) CompileRoutine(connID string, r meta.Routine) (CompileResult, erro
 	if sess.conn.ReadOnly() {
 		return CompileResult{}, ErrReadOnlyProfile
 	}
+	if r.ReadOnly {
+		return CompileResult{}, fmt.Errorf("%w: %s %s", meta.ErrNotEditable, r.Kind, r.Name)
+	}
 	stmts, heads, name, err := compileStatements(&r)
 	if err != nil {
 		return CompileResult{}, err

@@ -9,8 +9,7 @@ import (
 	"strings"
 )
 
-// ErrNotEditable is returned for objects without an editable source: legacy
-// UDFs, system objects, triggers of unknown type.
+// ErrNotEditable is returned for kinds without an editable source.
 var ErrNotEditable = errors.New("object has no editable source")
 
 // SourcePart is one compilable statement of a routine. A package has two:
@@ -40,6 +39,9 @@ type Routine struct {
 	// Stamp identifies the server version the source was built from; see
 	// Stamp.
 	Stamp string `json:"stamp"`
+	// ReadOnly is set for system objects, legacy UDFs and triggers of an
+	// unknown type: they are shown, not compiled.
+	ReadOnly bool `json:"readOnly"`
 }
 
 // Routine returns the editable source of an object.
@@ -51,30 +53,35 @@ func (s *Schema) Routine(kind Kind, name string) (*Routine, error) {
 	switch kind {
 	case KindProcedure:
 		p := s.procedure(name)
-		if p.System {
-			return nil, fmt.Errorf("%w: %s is a system procedure", ErrNotEditable, name)
-		}
+		r.ReadOnly = p.System
 		r.Parts = []SourcePart{{Title: "Процедура", SQL: s.procedureScript(p)[0].SQL}}
 	case KindFunction:
 		f := s.function(name)
-		if f.Module != "" || f.System {
-			return nil, fmt.Errorf("%w: %s is a legacy UDF or a system function", ErrNotEditable, name)
-		}
+		r.ReadOnly = f.System || f.Module != ""
 		r.Parts = []SourcePart{{Title: "Функция", SQL: s.functionScript(f)[0].SQL}}
 	case KindPackage:
-		r.Parts = packageParts(s.pkg(name))
+		p := s.pkg(name)
+		r.ReadOnly = p.System
+		r.Parts = packageParts(p)
 	case KindTrigger:
-		t := s.trigger(name)
-		if t.System || len(t.Type.Events) == 0 && !t.Type.Any {
-			return nil, fmt.Errorf("%w: %s", ErrNotEditable, name)
-		}
-		r.Parts = []SourcePart{{Title: "Тело", SQL: t.Source}}
-		r.Trigger = &TriggerForm{Name: t.Name, Table: t.Table, Active: !t.Inactive, Type: t.Type, Position: t.Position}
+		r.Parts, r.Trigger, r.ReadOnly = s.triggerSource(s.trigger(name))
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrNotEditable, kind)
 	}
 	r.Stamp = s.stamp(kind, name)
 	return r, nil
+}
+
+func (s *Schema) triggerSource(t *Trigger) ([]SourcePart, *TriggerForm, bool) {
+	if len(t.Type.Events) == 0 && !t.Type.Any {
+		return []SourcePart{{Title: "Тело", SQL: s.triggerScript(t)[0].SQL}}, nil, true
+	}
+	typ := t.Type
+	if typ.Events == nil {
+		typ.Events = []string{} // JSON [] for the frontend
+	}
+	form := &TriggerForm{Name: t.Name, Table: t.Table, Active: !t.Inactive, Type: typ, Position: t.Position}
+	return []SourcePart{{Title: "Тело", SQL: t.Source}}, form, t.System
 }
 
 func packageParts(p *Package) []SourcePart {
