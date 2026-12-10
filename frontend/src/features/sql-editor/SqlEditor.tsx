@@ -2,27 +2,45 @@ import Editor from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor';
 import { useEffect, useRef } from 'react';
 
+import { bindModel, definitionAt } from './providers';
+
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor;
 
 interface SqlEditorProps {
   value: string;
+  // path names the model; with connId the editor gets completion and hover.
+  path?: string;
+  connId?: string;
   onChange?: (value: string) => void;
   onRun?: (editor: CodeEditor) => void;
   onMount?: (editor: CodeEditor) => void;
+  onOpenObject?: (kind: string, name: string) => void;
   readOnly?: boolean;
 }
 
-export function SqlEditor({ value, onChange, onRun, onMount, readOnly = false }: SqlEditorProps) {
-  // Monaco keeps the first callbacks it is given; route them through a ref.
-  const runRef = useRef(onRun);
+export function SqlEditor(props: SqlEditorProps) {
+  const { value, path, connId, onChange, onMount, readOnly = false } = props;
+  // Monaco keeps the first callbacks it is given; route them through refs.
+  const runRef = useRef(props.onRun);
+  const openRef = useRef(props.onOpenObject);
   useEffect(() => {
-    runRef.current = onRun;
-  }, [onRun]);
+    runRef.current = props.onRun;
+    openRef.current = props.onOpenObject;
+  }, [props.onRun, props.onOpenObject]);
+
+  const unbind = useRef<() => void>(undefined);
+  useEffect(
+    () => () => {
+      unbind.current?.();
+    },
+    [],
+  );
 
   return (
     <Editor
       language="sql"
       theme="vs-dark"
+      path={path}
       value={value}
       onChange={(v) => {
         onChange?.(v ?? '');
@@ -36,9 +54,34 @@ export function SqlEditor({ value, onChange, onRun, onMount, readOnly = false }:
             runRef.current?.(e as CodeEditor);
           },
         });
+        const model = ed.getModel();
+        if (model && connId) {
+          unbind.current = bindModel(model, connId);
+        }
+        // Ctrl+click (Cmd+click) opens the object under the mouse.
+        ed.onMouseDown((e) => {
+          const pos = e.target.position;
+          const m = ed.getModel();
+          if (!pos || !m || !(e.event.ctrlKey || e.event.metaKey)) {
+            return;
+          }
+          void definitionAt(m, pos).then((d) => {
+            if (d) {
+              openRef.current?.(d.kind, d.name);
+            }
+          });
+        });
         onMount?.(ed);
       }}
-      options={{ minimap: { enabled: false }, fontSize: 14, automaticLayout: true, readOnly }}
+      options={{
+        minimap: { enabled: false },
+        fontSize: 14,
+        automaticLayout: true,
+        readOnly,
+        wordBasedSuggestions: 'off',
+        suggest: { showWords: false },
+        quickSuggestions: { other: true, comments: false, strings: false },
+      }}
     />
   );
 }

@@ -62,6 +62,7 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
                   onText={docs.setText}
                   onTx={closing.onTx}
                   onAutorunDone={docs.clearAutorun}
+                  onOpenObject={docs.openObject}
                 />
               ) : (
                 <ObjectView connId={connection.id} kind={d.kind} name={d.name} />
