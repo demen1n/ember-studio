@@ -3,6 +3,7 @@ module github.com/demen1n/fbstudio
 go 1.26.0
 
 require (
+	github.com/d1n-go/dbf v1.5.1
 	github.com/nakagami/firebirdsql v0.9.24
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v2 v2.17.2

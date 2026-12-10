@@ -9,6 +9,7 @@ export interface ExplorerActions {
   open: (kind: string, name: string) => void;
   create: (kind: string) => void; // a new object from a template
   openData: (kind: string, name: string) => void;
+  importData: (kind: string, name: string) => void; // load a file into a table
   createScript: (kind: string, name: string) => void;
   dropScript: (kind: string, name: string) => void;
   copyName: (name: string) => void;
@@ -75,6 +76,16 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
         },
         disabled: !relationKinds.has(m.kind),
       },
+      ...(m.kind === 'table'
+        ? [
+            {
+              label: 'Импорт данных…',
+              onClick: () => {
+                actions.importData(m.kind, it.name);
+              },
+            },
+          ]
+        : []),
       {
         label: 'Скрипт CREATE',
         onClick: () => {

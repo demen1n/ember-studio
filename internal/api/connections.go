@@ -52,7 +52,8 @@ type session struct {
 	docs    map[string]*query.Doc // editor tabs by doc ID
 	index   *complete.Index       // completion index of indexOf
 	indexOf *meta.Schema
-	runs    map[string]context.CancelFunc // running scripts by run ID
+	runs    map[string]context.CancelFunc // running scripts and loads by run ID
+	imports map[string]*importReport      // failed rows of finished loads
 }
 
 // doc returns the execution state of an editor tab, creating it.

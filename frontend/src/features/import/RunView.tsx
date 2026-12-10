@@ -1,0 +1,96 @@
+import { formatMs } from './model';
+import type { Run } from './useImport';
+
+interface RunViewProps {
+  run: Run;
+  columns: string[];
+  onCancel: () => void;
+  onSaveReport: () => void;
+  onClose: () => void;
+}
+
+// RunView follows a load and shows its result and failed rows.
+export function RunView({ run, columns, onCancel, onSaveReport, onClose }: RunViewProps) {
+  const { counts, done } = run;
+  return (
+    <div className="te-columns">
+      <div className="import-step">
+        <strong>{run.dryRun ? 'Пробный прогон' : 'Загрузка'}</strong>
+        <span>прочитано {counts.read}</span>
+        <span className="status-ok">загружено {counts.loaded}</span>
+        <span className={counts.failed > 0 ? 'status-error' : ''}>ошибок {counts.failed}</span>
+        {run.running && (
+          <button type="button" onClick={onCancel}>
+            Остановить
+          </button>
+        )}
+        {!run.running && (
+          <button type="button" onClick={onClose}>
+            Назад к настройкам
+          </button>
+        )}
+      </div>
+      {run.error !== '' && <div className="error-banner">{run.error}</div>}
+      {done && <Summary run={run} />}
+      {done && done.kept > 0 && (
+        <>
+          <div className="import-step">
+            <button type="button" onClick={onSaveReport}>
+              Сохранить отчёт CSV…
+            </button>
+            {run.report !== '' && <span className="muted">сохранён: {run.report}</span>}
+            {done.kept > done.errors.length && (
+              <span className="muted">
+                показаны первые {done.errors.length} из {done.kept}
+              </span>
+            )}
+          </div>
+          <div className="te-scroll">
+            <table className="te-grid">
+              <thead>
+                <tr>
+                  <th>Строка</th>
+                  <th>Ошибка</th>
+                  {columns.map((c, i) => (
+                    <th key={i}>{c}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {done.errors.map((e) => (
+                  <tr key={e.line}>
+                    <td>{e.line}</td>
+                    <td className="status-error">{e.error}</td>
+                    {columns.map((_, i) => (
+                      <td key={i}>{e.values[i] ?? ''}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Summary({ run }: { run: Run }) {
+  const d = run.done;
+  if (!d) return null;
+  let text: string;
+  if (d.canceled) {
+    text = `Остановлено. Зафиксировано строк: ${String(d.committed)}, незафиксированная пачка отменена.`;
+  } else if (d.error !== '') {
+    text = `Загрузка прервана: ${d.error}. Зафиксировано строк: ${String(d.committed)}.`;
+  } else if (d.dryRun) {
+    text = `Пробный прогон завершён, всё откачено: прошли бы ${String(d.loaded)} строк.`;
+  } else {
+    text = `Готово: загружено и зафиксировано ${String(d.committed)} строк.`;
+  }
+  return (
+    <div className={d.error !== '' ? 'error-banner' : 'warn-banner'}>
+      {text} Время: {formatMs(d.elapsedMs)}.
+    </div>
+  );
+}
