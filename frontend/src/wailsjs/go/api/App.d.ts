@@ -72,7 +72,7 @@ export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api
 
 export function Rollback(arg1:string,arg2:string):Promise<query.TxState>;
 
-export function RunScript(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptPlan>;
+export function RunScript(arg1:string,arg2:string,arg3:string,arg4:boolean,arg5:boolean):Promise<api.ScriptPlan>;
 
 export function SaveBlob(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 

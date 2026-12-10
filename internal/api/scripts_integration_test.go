@@ -9,16 +9,21 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/fbstudio/internal/script"
 )
 
 // runScript runs a script through the API and waits for its end. It
 // returns the last status of each item, the events and the end.
-func runScript(t *testing.T, app testApp, ui *recordUI, connID, text string, cont bool) (
+func runScript(t *testing.T, app testApp, ui *recordUI, connID, text string, opt script.Options) (
 	ScriptPlan, []ScriptEvent, ScriptDone,
 ) {
 	t.Helper()
 	const runID = "r1"
-	plan, err := app.RunScript(connID, runID, text, cont)
+	ui.mu.Lock()
+	from := len(ui.events) // earlier runs of the test reuse the run ID
+	ui.mu.Unlock()
+	plan, err := app.RunScript(connID, runID, text, opt.ContinueOnError, opt.AutoDDL)
 	require.NoError(t, err)
 
 	deadline := time.Now().Add(time.Minute)
@@ -28,7 +33,8 @@ func runScript(t *testing.T, app testApp, ui *recordUI, connID, text string, con
 			events []ScriptEvent
 			done   *ScriptDone
 		)
-		for i, e := range ui.events {
+		for i := from; i < len(ui.events); i++ {
+			e := ui.events[i]
 			switch p := ui.data[i][0].(type) {
 			case ScriptProgress:
 				if p.RunID == runID {
@@ -84,7 +90,7 @@ func TestScriptStopOnError(t *testing.T) {
 	ui := &recordUI{}
 	app.ui = ui
 
-	_, ev, done := runScript(t, app, ui, conn.ID, modesScript, false)
+	_, ev, done := runScript(t, app, ui, conn.ID, modesScript, script.Options{})
 	assert.Equal(t, []string{"ok", "ok", "rolled-back", "error", "skipped"}, statuses(ev))
 	assert.Equal(t, 1, done.Failed)
 	require.NotNil(t, ev[3].Error)
@@ -99,7 +105,7 @@ func TestScriptContinue(t *testing.T) {
 	ui := &recordUI{}
 	app.ui = ui
 
-	_, ev, done := runScript(t, app, ui, conn.ID, modesScript, true)
+	_, ev, done := runScript(t, app, ui, conn.ID, modesScript, script.Options{ContinueOnError: true})
 	assert.Equal(t, []string{"ok", "ok", "ok", "error", "ok"}, statuses(ev))
 	assert.Equal(t, 4, done.OK)
 	assert.EqualValues(t, 2, countRows(t, app, conn.ID, "s1"))
@@ -114,7 +120,7 @@ func TestScriptSetTerm(t *testing.T) {
 	text := "SET SQL DIALECT 3;\nSET TERM ^ ;\n" +
 		"CREATE PROCEDURE sp1 RETURNS (x INT) AS BEGIN x = 1; SUSPEND; END^\n" +
 		"SET TERM ; ^\nCOMMIT;\nSELECT x FROM sp1;"
-	plan, ev, done := runScript(t, app, ui, conn.ID, text, false)
+	plan, ev, done := runScript(t, app, ui, conn.ID, text, script.Options{AutoDDL: true})
 	assert.Equal(t, []string{"skipped", "ok", "ok", "ok", "ok", "ok"}, statuses(ev))
 	assert.Zero(t, done.Failed)
 	assert.Equal(t, 1, plan.Summary.Statements-1, "one DDL statement")
@@ -138,9 +144,17 @@ func TestScriptDDLHint(t *testing.T) {
 	ui := &recordUI{}
 	app.ui = ui
 
-	_, ev, _ := runScript(t, app, ui, conn.ID, "create table s3 (id int);\ninsert into s3 values (1);", false)
+	// Without AUTODDL the new table is unknown to DML of the same transaction.
+	text := "create table s3 (id int);\ninsert into s3 values (1);"
+	_, ev, _ := runScript(t, app, ui, conn.ID, text, script.Options{})
 	assert.Equal(t, []string{"rolled-back", "error"}, statuses(ev))
 	assert.Contains(t, ev[1].Note, "COMMIT")
+
+	// With it, as in isql, the script works.
+	_, ev, done := runScript(t, app, ui, conn.ID, text, script.Options{AutoDDL: true})
+	assert.Equal(t, []string{"ok", "ok"}, statuses(ev))
+	assert.Zero(t, done.Failed)
+	assert.EqualValues(t, 1, countRows(t, app, conn.ID, "s3"))
 }
 
 func TestScriptCancel(t *testing.T) {
@@ -157,7 +171,7 @@ func TestScriptCancel(t *testing.T) {
 		assert.NoError(t, app.CancelScript(conn.ID, "r1")) // the run ID of runScript
 	}()
 	start := time.Now()
-	_, ev, done := runScript(t, app, ui, conn.ID, text, false)
+	_, ev, done := runScript(t, app, ui, conn.ID, text, script.Options{})
 	assert.Less(t, time.Since(start), 20*time.Second)
 	assert.True(t, done.Canceled || done.Failed == 1, "%+v", done)
 	assert.Equal(t, []string{"ok", "ok", "rolled-back"}, statuses(ev)[:3])

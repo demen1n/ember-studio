@@ -72,7 +72,7 @@ export function SqlDocView({
     if (!ed) return;
     clearMarkers(ed);
     setTab('script');
-    script.run(ed.getValue(), false);
+    script.run(ed.getValue(), { continueOnError: false, autoDDL: true });
   }, [script]);
 
   // The plan tab follows the last executed statement.

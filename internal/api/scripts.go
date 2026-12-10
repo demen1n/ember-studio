@@ -97,7 +97,8 @@ func scriptItems(text string, items []script.Item) []ScriptItem {
 // RunScript starts a script on a connection of its own and returns its
 // statements at once; progress comes in script:progress events and the
 // end in script:done. runID names the run for the events and CancelScript.
-func (a *App) RunScript(connID, runID, text string, continueOnError bool) (ScriptPlan, error) {
+// autoDDL commits each DDL statement at once, as isql does by default.
+func (a *App) RunScript(connID, runID, text string, continueOnError, autoDDL bool) (ScriptPlan, error) {
 	sess, err := a.session(connID)
 	if err != nil {
 		return ScriptPlan{}, err
@@ -121,7 +122,7 @@ func (a *App) RunScript(connID, runID, text string, continueOnError bool) (Scrip
 			delete(sess.runs, runID)
 			sess.mu.Unlock()
 		}()
-		r.run(ctx, script.Options{ContinueOnError: continueOnError})
+		r.run(ctx, script.Options{ContinueOnError: continueOnError, AutoDDL: autoDDL})
 	}()
 	return plan, nil
 }

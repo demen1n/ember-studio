@@ -134,8 +134,8 @@ export function Rollback(arg1, arg2) {
   return window['go']['api']['App']['Rollback'](arg1, arg2);
 }
 
-export function RunScript(arg1, arg2, arg3, arg4) {
-  return window['go']['api']['App']['RunScript'](arg1, arg2, arg3, arg4);
+export function RunScript(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['RunScript'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function SaveBlob(arg1, arg2, arg3, arg4) {

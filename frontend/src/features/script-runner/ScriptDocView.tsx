@@ -27,6 +27,7 @@ export function ScriptDocView(props: ScriptDocViewProps) {
   const { connId, prod, doc, onChange, onOpenScript, onDirty, onOpenObject } = props;
   const editor = useRef<CodeEditor>(undefined);
   const [cont, setCont] = useState(false);
+  const [autoDDL, setAutoDDL] = useState(true);
   const [fileError, setFileError] = useState('');
 
   const events = useMemo(
@@ -50,8 +51,8 @@ export function ScriptDocView(props: ScriptDocViewProps) {
   }, [doc.id, dirty, onDirty]);
 
   const run = useCallback(() => {
-    runner.run(doc.text, cont);
-  }, [runner, doc.text, cont]);
+    runner.run(doc.text, { continueOnError: cont, autoDDL });
+  }, [runner, doc.text, cont, autoDDL]);
 
   const file = (p: Promise<api.ScriptFile | null>, apply: (f: api.ScriptFile) => void) => {
     setFileError('');
@@ -123,6 +124,19 @@ export function ScriptDocView(props: ScriptDocViewProps) {
             }}
           />
           продолжать при ошибках
+        </label>
+        <label
+          className="check"
+          title="Коммитить каждый DDL сразу, как isql: иначе созданные в скрипте объекты не видны DML до COMMIT"
+        >
+          <input
+            type="checkbox"
+            checked={autoDDL}
+            onChange={(e) => {
+              setAutoDDL(e.target.checked);
+            }}
+          />
+          AUTODDL
         </label>
         <span className="grow" />
         <span className="muted" title={doc.path}>

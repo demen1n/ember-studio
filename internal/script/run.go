@@ -52,6 +52,10 @@ type Options struct {
 	// and commits what succeeded. By default the script stops at the first
 	// error and its transaction is rolled back.
 	ContinueOnError bool
+	// AutoDDL commits after each DDL statement, as isql does by default:
+	// Firebird shows new objects to DML only after a commit. SET AUTODDL
+	// in the script switches it.
+	AutoDDL bool
 }
 
 // Result sums up a run.
@@ -66,11 +70,11 @@ type Result struct {
 }
 
 // Run executes the items in order. COMMIT and ROLLBACK end the script
-// transaction, the next statement starts a new one; SET AUTODDL ON commits
-// after each DDL statement. What is left uncommitted at the end is
+// transaction, the next statement starts a new one; with AutoDDL (the
+// option or SET AUTODDL ON) each DDL statement is committed at once. What is left uncommitted at the end is
 // committed unless the script stopped on an error or was canceled.
 func Run(ctx context.Context, b Beginner, items []Item, opt Options, report func(Event)) Result {
-	r := &runner{ctx: ctx, b: b, items: items, opt: opt, report: report}
+	r := &runner{ctx: ctx, b: b, items: items, opt: opt, report: report, autoDDL: opt.AutoDDL}
 	start := time.Now()
 	r.run()
 	r.res.Elapsed = time.Since(start)

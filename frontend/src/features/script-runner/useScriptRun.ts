@@ -8,6 +8,12 @@ import type { ScriptDone, ScriptEvent, ScriptProgress } from './events';
 
 const newRunId = () => `s${crypto.randomUUID().slice(0, 8)}`;
 
+// RunOptions of a script run.
+export interface RunOptions {
+  continueOnError: boolean;
+  autoDDL: boolean; // commit each DDL at once, as isql does by default
+}
+
 // Confirm is a run that waits for the production summary to be accepted.
 export interface Confirm {
   plan: api.ScriptPlan;
@@ -59,7 +65,7 @@ export function useScriptRun(connId: string, prod: boolean, on: ScriptRunEvents 
   }, []);
 
   const start = useCallback(
-    (text: string, continueOnError: boolean) => {
+    (text: string, opt: RunOptions) => {
       const id = newRunId();
       runId.current = id;
       latest.current = [];
@@ -67,7 +73,7 @@ export function useScriptRun(connId: string, prod: boolean, on: ScriptRunEvents 
       setDone(undefined);
       setError('');
       setRunning(true);
-      RunScript(connId, id, text, continueOnError).then(setPlan, (e: unknown) => {
+      RunScript(connId, id, text, opt.continueOnError, opt.autoDDL).then(setPlan, (e: unknown) => {
         setRunning(false);
         setError(errorText(e));
       });
@@ -76,10 +82,10 @@ export function useScriptRun(connId: string, prod: boolean, on: ScriptRunEvents 
   );
 
   const run = useCallback(
-    (text: string, continueOnError: boolean) => {
+    (text: string, opt: RunOptions) => {
       if (running) return;
       if (!prod) {
-        start(text, continueOnError);
+        start(text, opt);
         return;
       }
       PrepareScript(text).then(
@@ -88,7 +94,7 @@ export function useScriptRun(connId: string, prod: boolean, on: ScriptRunEvents 
             plan: p,
             start: () => {
               setConfirm(undefined);
-              start(text, continueOnError);
+              start(text, opt);
             },
           });
         },
