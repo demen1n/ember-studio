@@ -92,12 +92,14 @@ type param struct {
 
 // SQL returns the statement a job runs for a source with n columns.
 func SQL(job Job, columns int) (string, error) {
-	sql, _, err := statement(job, columns)
+	sql, _, err := statement(job, columns, false)
 	return sql, err
 }
 
-// statement builds the statement of a job and its parameters.
-func statement(job Job, columns int) (string, []param, error) {
+// statement builds the statement of a job and its parameters. For a
+// batch, castText sends parameters of types the driver cannot put in a
+// batch message as text, for the server to convert.
+func statement(job Job, columns int, castText bool) (string, []param, error) {
 	fields := map[string]Field{}
 	for _, f := range job.Fields {
 		fields[f.Name] = f
@@ -112,6 +114,9 @@ func statement(job Job, columns int) (string, []param, error) {
 		value, p, err := source(m, f, job, columns)
 		if err != nil {
 			return "", nil, err
+		}
+		if p != nil && castText && !native(f.Type) {
+			value = "CAST(? AS VARCHAR(100))"
 		}
 		if value == "" {
 			continue
@@ -207,4 +212,19 @@ func convert(p param, s string, job Job) (any, error) {
 		}
 	}
 	return v, nil
+}
+
+// native says whether the driver encodes a value of the type in a batch
+// message itself. It does not scale NUMERIC and DECIMAL and has no binary
+// form for INT128, DECFLOAT and time zones: those go as text.
+func native(t fbtypes.Type) bool {
+	switch t.Code {
+	case fbtypes.CodeSmallint, fbtypes.CodeInteger, fbtypes.CodeInt64:
+		return t.Scale == 0 && t.SubType == 0
+	case fbtypes.CodeFloat, fbtypes.CodeDouble, fbtypes.CodeBoolean, fbtypes.CodeChar, fbtypes.CodeVarchar,
+		fbtypes.CodeDate, fbtypes.CodeTime, fbtypes.CodeTimestamp:
+		return true
+	default:
+		return false
+	}
 }

@@ -15,6 +15,7 @@ var ErrNoPlan = errors.New("the driver does not report plans")
 type Attachment struct {
 	conn     *sql.Conn
 	readOnly bool
+	major    int // server major version
 }
 
 // Attach takes a dedicated connection from the pool. Close returns it.
@@ -23,7 +24,7 @@ func (c *Conn) Attach(ctx context.Context) (*Attachment, error) {
 	if err != nil {
 		return nil, fmt.Errorf("attach to %s: %w", c.target, err)
 	}
-	return &Attachment{conn: conn, readOnly: c.readOnly}, nil
+	return &Attachment{conn: conn, readOnly: c.readOnly, major: c.info.Version.Major}, nil
 }
 
 // BeginTx starts a READ COMMITTED transaction, read-only for read-only
