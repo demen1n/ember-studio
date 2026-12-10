@@ -3,6 +3,7 @@ module github.com/demen1n/fbstudio
 go 1.26.0
 
 require (
+	github.com/d1n-go/dbf v1.5.1
 	github.com/nakagami/firebirdsql v0.9.24
 	github.com/stretchr/testify v1.12.1
 	github.com/wailsapp/wails/v2 v2.17.2
@@ -14,7 +15,6 @@ require (
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/bep/debounce v1.2.1 // indirect
-	github.com/d1n-go/dbf v1.5.1 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
