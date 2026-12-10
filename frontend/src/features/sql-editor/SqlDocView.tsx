@@ -191,6 +191,10 @@ export function SqlDocView({
             fetch={runner.fetch}
             tab={tab}
             onTab={setTab}
+            prod={prod}
+            lastSql={runner.lastSql}
+            again={runner.again}
+            onTx={runner.setTx}
             script={
               <ScriptProgressView
                 plan={script.plan}

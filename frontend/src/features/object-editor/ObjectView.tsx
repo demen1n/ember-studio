@@ -23,6 +23,7 @@ export function ObjectView(props: ObjectViewProps) {
     return (
       <TableEditor
         connId={connId}
+        docId={docId}
         name={name}
         prod={prod}
         onOpenObject={onOpenObject}

@@ -146,6 +146,10 @@ export function RelationDetails(arg1, arg2, arg3) {
   return window['go']['api']['App']['RelationDetails'](arg1, arg2, arg3);
 }
 
+export function ResultSource(arg1, arg2) {
+  return window['go']['api']['App']['ResultSource'](arg1, arg2);
+}
+
 export function Rollback(arg1, arg2) {
   return window['go']['api']['App']['Rollback'](arg1, arg2);
 }
@@ -166,12 +170,20 @@ export function SaveProfile(arg1) {
   return window['go']['api']['App']['SaveProfile'](arg1);
 }
 
+export function SaveRows(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['SaveRows'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function SaveScriptFile(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['SaveScriptFile'](arg1, arg2, arg3, arg4);
 }
 
 export function SelectQuery(arg1) {
   return window['go']['api']['App']['SelectQuery'](arg1);
+}
+
+export function TableData(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['TableData'](arg1, arg2, arg3, arg4);
 }
 
 export function TableEditorInfo(arg1) {

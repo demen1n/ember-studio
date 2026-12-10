@@ -79,6 +79,8 @@ export function RefreshMetadata(arg1:string):Promise<api.Explorer>;
 
 export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api.RelationDetails>;
 
+export function ResultSource(arg1:string,arg2:string):Promise<api.DataSource>;
+
 export function Rollback(arg1:string,arg2:string):Promise<query.TxState>;
 
 export function RunScript(arg1:string,arg2:string,arg3:string,arg4:boolean,arg5:boolean):Promise<api.ScriptPlan>;
@@ -89,9 +91,13 @@ export function SaveDrafts(arg1:string,arg2:Array<config.Draft>):Promise<void>;
 
 export function SaveProfile(arg1:api.ProfileInput):Promise<api.Profile>;
 
+export function SaveRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.RowEdit>,arg5:boolean):Promise<api.SaveResult>;
+
 export function SaveScriptFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptFile>;
 
 export function SelectQuery(arg1:string):Promise<string>;
+
+export function TableData(arg1:string,arg2:string,arg3:string,arg4:Array<api.SortKey>):Promise<api.DataSource>;
 
 export function TableEditorInfo(arg1:string):Promise<api.TableEditorInfo>;
 
