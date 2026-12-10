@@ -64,6 +64,17 @@ func (s *splitter) punct(p string) (ends bool) {
 	return false
 }
 
+// Splitter finds statement ends at semicolons token by token, the way
+// Split does, for callers that scan a text themselves.
+type Splitter struct{ s splitter }
+
+// Feed takes the next meaningful token (no spaces or comments) and reports
+// whether it is a semicolon that ends the statement.
+func (sp *Splitter) Feed(t Token) bool { return sp.s.feed(t) }
+
+// Reset starts a new statement.
+func (sp *Splitter) Reset() { sp.s.reset() }
+
 func isPSQLHeader(w []string) bool {
 	first := func(i int) string {
 		if i < len(w) {

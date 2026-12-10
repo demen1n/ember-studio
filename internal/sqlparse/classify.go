@@ -57,7 +57,7 @@ func Classify(stmt string) Class {
 	case "ROLLBACK":
 		c.Action = transactionEnd(stmt, Rollback)
 	case "SET":
-		c.Action, c.DDL = setStatement(w(1))
+		c.Action, c.DDL = setStatement(w(1), w(2))
 	default:
 		c.DDL = ddlVerbs[c.Verb]
 		if isqlCommands[c.Verb] {
@@ -80,7 +80,10 @@ func transactionEnd(stmt string, a Action) Action {
 	return Exec
 }
 
-func setStatement(second string) (Action, bool) {
+func setStatement(second, third string) (Action, bool) {
+	if second == "TIME" && third == "ZONE" {
+		return Exec, false // SET TIME ZONE is SQL, SET TIME is isql
+	}
 	switch second {
 	case "GENERATOR", "STATISTICS":
 		return Exec, true

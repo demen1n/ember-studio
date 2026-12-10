@@ -144,6 +144,8 @@ func TestClassify(t *testing.T) {
 		ddl    bool
 	}{
 		{"select 1 from t", Query, false},
+		{"set time zone 'Europe/Moscow'", Exec, false},
+		{"set time on", Rejected, false},
 		{"  -- c\n WITH x AS (select 1 a from t) select * from x", Query, false},
 		{"insert into t values (1)", Exec, false},
 		{"insert into t (a) values (1) returning id", Query, false},
