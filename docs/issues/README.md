@@ -12,4 +12,3 @@
 | [008](008-driver-drop-database.md) | Удаление тестовых баз через драйвер | — | техдолг |
 | [009](009-log-file.md) | Логи в файл | — | техдолг |
 | [010](010-npm-audit-dompurify.md) | npm audit: dompurify в monaco-editor | — | техдолг |
-| [012](012-script-autoddl.md) | Транзакция скрипта и DDL: AUTODDL по умолчанию | M6, M7 | вопрос |
