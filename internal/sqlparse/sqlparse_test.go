@@ -208,3 +208,19 @@ func TestPositionOffset(t *testing.T) {
 		})
 	}
 }
+
+func TestTokenName(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		src, want string
+		ok        bool
+	}{
+		{"customer", "CUSTOMER", true},
+		{`"Mixed ""q"""`, `Mixed "q"`, true},
+		{"'str'", "", false},
+	} {
+		got, ok := Lex(tt.src)[0].Name()
+		assert.Equal(t, tt.ok, ok, tt.src)
+		assert.Equal(t, tt.want, got, tt.src)
+	}
+}

@@ -4,6 +4,7 @@ import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { ObjectView } from '../object-editor/ObjectView';
 import { SqlDocView } from '../sql-editor/SqlDocView';
 import { CloseTxDialog } from './CloseTxDialog';
+import { DiscardDialog } from './DiscardDialog';
 import { DocTabs } from './DocTabs';
 import { docTitle, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
@@ -65,7 +66,15 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
                   onOpenObject={docs.openObject}
                 />
               ) : (
-                <ObjectView connId={connection.id} kind={d.kind} name={d.name} />
+                <ObjectView
+                  connId={connection.id}
+                  docId={d.id}
+                  kind={d.kind}
+                  name={d.name}
+                  onOpenObject={docs.openObject}
+                  onRenamed={docs.renameObject}
+                  onDirty={closing.onEdited}
+                />
               )}
             </div>
           ))}
@@ -74,7 +83,14 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
           )}
         </div>
       </div>
-      {asking && (
+      {asking?.type === 'object' && (
+        <DiscardDialog
+          title={docTitle(asking)}
+          onDiscard={closing.discard}
+          onCancel={closing.cancel}
+        />
+      )}
+      {asking?.type === 'sql' && (
         <CloseTxDialog
           title={docTitle(asking)}
           error={closing.error}

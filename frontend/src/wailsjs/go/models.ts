@@ -1,5 +1,59 @@
 export namespace api {
 	
+	export class SQLError {
+	    message: string;
+	    sqlCode: number;
+	    gdsCode: number;
+	    sqlState: string;
+	    offset: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SQLError(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.message = source["message"];
+	        this.sqlCode = source["sqlCode"];
+	        this.gdsCode = source["gdsCode"];
+	        this.sqlState = source["sqlState"];
+	        this.offset = source["offset"];
+	    }
+	}
+	export class CompileResult {
+	    error?: SQLError;
+	    part: number;
+	    routine?: meta.Routine;
+	
+	    static createFrom(source: any = {}) {
+	        return new CompileResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.error = this.convertValues(source["error"], SQLError);
+	        this.part = source["part"];
+	        this.routine = this.convertValues(source["routine"], meta.Routine);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Completion {
 	    from: number;
 	    items: complete.Item[];
@@ -88,26 +142,6 @@ export namespace api {
 		    return a;
 		}
 	}
-	export class SQLError {
-	    message: string;
-	    sqlCode: number;
-	    gdsCode: number;
-	    sqlState: string;
-	    offset: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new SQLError(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.message = source["message"];
-	        this.sqlCode = source["sqlCode"];
-	        this.gdsCode = source["gdsCode"];
-	        this.sqlState = source["sqlState"];
-	        this.offset = source["offset"];
-	    }
-	}
 	export class ExecResult {
 	    result: query.Result;
 	    error?: SQLError;
@@ -140,11 +174,28 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class ExplorerMember {
+	    kind: string;
+	    name: string;
+	    private: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExplorerMember(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.private = source["private"];
+	    }
+	}
 	export class ExplorerItem {
 	    name: string;
 	    system: boolean;
 	    inactive: boolean;
 	    detail: string;
+	    members?: ExplorerMember[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ExplorerItem(source);
@@ -156,7 +207,26 @@ export namespace api {
 	        this.system = source["system"];
 	        this.inactive = source["inactive"];
 	        this.detail = source["detail"];
+	        this.members = this.convertValues(source["members"], ExplorerMember);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class ExplorerGroup {
 	    kind: string;
@@ -222,6 +292,7 @@ export namespace api {
 		    return a;
 		}
 	}
+	
 	
 	
 	export class ExportResult {
@@ -494,6 +565,38 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class RoutineCheck {
+	    changed: boolean;
+	    server?: meta.Routine;
+	
+	    static createFrom(source: any = {}) {
+	        return new RoutineCheck(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.changed = source["changed"];
+	        this.server = this.convertValues(source["server"], meta.Routine);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class RunPlan {
 	    sql: string;
 	    start: number;
@@ -615,6 +718,172 @@ export namespace config {
 		    return a;
 		}
 	}
+
+}
+
+export namespace meta {
+	
+	export class Dependency {
+	    kind: string;
+	    name: string;
+	    fields?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Dependency(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.fields = source["fields"];
+	    }
+	}
+	export class Dependencies {
+	    usedBy: Dependency[];
+	    uses: Dependency[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Dependencies(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.usedBy = this.convertValues(source["usedBy"], Dependency);
+	        this.uses = this.convertValues(source["uses"], Dependency);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class TriggerType {
+	    kind: number;
+	    phase: string;
+	    events: string[];
+	    any: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new TriggerType(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.phase = source["phase"];
+	        this.events = source["events"];
+	        this.any = source["any"];
+	    }
+	}
+	export class TriggerForm {
+	    name: string;
+	    table: string;
+	    active: boolean;
+	    type: TriggerType;
+	    position: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new TriggerForm(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.table = source["table"];
+	        this.active = source["active"];
+	        this.type = this.convertValues(source["type"], TriggerType);
+	        this.position = source["position"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class SourcePart {
+	    title: string;
+	    sql: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SourcePart(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.sql = source["sql"];
+	    }
+	}
+	export class Routine {
+	    kind: string;
+	    name: string;
+	    parts: SourcePart[];
+	    trigger?: TriggerForm;
+	    stamp: string;
+	    readOnly: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Routine(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.parts = this.convertValues(source["parts"], SourcePart);
+	        this.trigger = this.convertValues(source["trigger"], TriggerForm);
+	        this.stamp = source["stamp"];
+	        this.readOnly = source["readOnly"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	
 
 }
 

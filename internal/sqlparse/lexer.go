@@ -45,6 +45,20 @@ func (t Token) Is(kw string) bool {
 	return t.Kind == Ident && strings.EqualFold(t.Text, kw)
 }
 
+// Name returns the object name a token stands for: upper case for a
+// regular identifier, as written for a quoted one.
+func (t Token) Name() (string, bool) {
+	switch t.Kind {
+	case Ident:
+		return strings.ToUpper(t.Text), true
+	case QuotedIdent:
+		s := strings.TrimSuffix(strings.TrimPrefix(t.Text, `"`), `"`)
+		return strings.ReplaceAll(s, `""`, `"`), true
+	default:
+		return "", false
+	}
+}
+
 // Lex splits src into tokens. It never fails: an unterminated string or
 // comment runs to the end of the source.
 func Lex(src string) []Token {

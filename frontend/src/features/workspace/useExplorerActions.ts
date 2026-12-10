@@ -23,6 +23,9 @@ export function useExplorerActions(connId: string, docs: Docs) {
     };
     return {
       open: docs.openObject,
+      create: (kind) => {
+        docs.openObject(kind, '');
+      },
       openData: (_kind, name) => {
         run(
           SelectQuery(name).then((sql) => {

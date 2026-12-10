@@ -1,15 +1,40 @@
+import { RoutineEditor } from '../routine-editor/RoutineEditor';
 import { DdlView } from './DdlView';
 import { RelationCard } from './RelationCard';
 
 interface ObjectViewProps {
   connId: string;
+  docId: string;
   kind: string;
   name: string;
+  onOpenObject: (kind: string, name: string) => void;
+  onRenamed: (docId: string, name: string) => void;
+  onDirty: (docId: string, dirty: boolean) => void;
 }
 
-export function ObjectView({ connId, kind, name }: ObjectViewProps) {
+const routineKinds = new Set(['procedure', 'function', 'package', 'trigger']);
+
+export function ObjectView(props: ObjectViewProps) {
+  const { connId, docId, kind, name, onOpenObject, onRenamed, onDirty } = props;
   if (kind === 'table' || kind === 'view') {
     return <RelationCard connId={connId} kind={kind} name={name} />;
+  }
+  if (routineKinds.has(kind)) {
+    return (
+      <RoutineEditor
+        connId={connId}
+        docId={docId}
+        kind={kind}
+        name={name}
+        onOpenObject={onOpenObject}
+        onRenamed={(n) => {
+          onRenamed(docId, n);
+        }}
+        onDirty={(d) => {
+          onDirty(docId, d);
+        }}
+      />
+    );
   }
   return (
     <div className="object-card">

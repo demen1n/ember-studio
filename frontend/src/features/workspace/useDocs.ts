@@ -12,8 +12,16 @@ const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
 
 const blankSql = (): SqlDoc => ({ id: nextId(), type: 'sql', title: 'SQL', text: '' });
 
+const newTitles: Record<string, string> = {
+  procedure: 'новая процедура',
+  function: 'новая функция',
+  package: 'новый пакет',
+  trigger: 'новый триггер',
+};
+
 export function docTitle(d: Doc): string {
-  return d.type === 'sql' ? d.title : d.name;
+  if (d.type === 'sql') return d.title;
+  return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
 
 const saveDelay = 800;
@@ -60,7 +68,9 @@ export function useDocs(profileId: string) {
 
   const openObject = useCallback(
     (kind: string, name: string) => {
-      const found = docs.find((d) => d.type === 'object' && d.kind === kind && d.name === name);
+      // An empty name is a new object: always a tab of its own.
+      const found =
+        name !== '' && docs.find((d) => d.type === 'object' && d.kind === kind && d.name === name);
       if (found) {
         setActiveId(found.id);
         return;
@@ -88,11 +98,26 @@ export function useDocs(profileId: string) {
     );
   }, []);
 
+  // renameObject follows an object tab to the name it was compiled under.
+  const renameObject = useCallback((id: string, name: string) => {
+    setDocs((list) => list.map((d) => (d.id === id && d.type === 'object' ? { ...d, name } : d)));
+  }, []);
+
   const close = useCallback((id: string) => {
     setDocs((list) => list.filter((d) => d.id !== id));
   }, []);
 
   const active = docs.find((d) => d.id === activeId) ?? docs.at(-1);
 
-  return { docs, active, setActiveId, openObject, openSql, setText, clearAutorun, close };
+  return {
+    docs,
+    active,
+    setActiveId,
+    openObject,
+    openSql,
+    setText,
+    clearAutorun,
+    renameObject,
+    close,
+  };
 }

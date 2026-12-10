@@ -13,6 +13,7 @@ interface SqlEditorProps {
   connId?: string;
   onChange?: (value: string) => void;
   onRun?: (editor: CodeEditor) => void;
+  onCompile?: () => void; // Ctrl+F9
   onMount?: (editor: CodeEditor) => void;
   onOpenObject?: (kind: string, name: string) => void;
   readOnly?: boolean;
@@ -22,11 +23,13 @@ export function SqlEditor(props: SqlEditorProps) {
   const { value, path, connId, onChange, onMount, readOnly = false } = props;
   // Monaco keeps the first callbacks it is given; route them through refs.
   const runRef = useRef(props.onRun);
+  const compileRef = useRef(props.onCompile);
   const openRef = useRef(props.onOpenObject);
   useEffect(() => {
     runRef.current = props.onRun;
+    compileRef.current = props.onCompile;
     openRef.current = props.onOpenObject;
-  }, [props.onRun, props.onOpenObject]);
+  }, [props.onRun, props.onCompile, props.onOpenObject]);
 
   const unbind = useRef<() => void>(undefined);
   useEffect(
@@ -54,6 +57,16 @@ export function SqlEditor(props: SqlEditorProps) {
             runRef.current?.(e as CodeEditor);
           },
         });
+        if (props.onCompile) {
+          ed.addAction({
+            id: 'fbstudio.compile',
+            label: 'Компилировать',
+            keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
+            run: () => {
+              compileRef.current?.();
+            },
+          });
+        }
         const model = ed.getModel();
         if (model && connId) {
           unbind.current = bindModel(model, connId);
