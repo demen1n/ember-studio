@@ -50,3 +50,5 @@ require (
 	golang.org/x/sys v0.49.0 // indirect
 	golang.org/x/text v0.43.0 // indirect
 )
+
+replace github.com/nakagami/firebirdsql => github.com/demen1n/firebirdsql v0.0.0-20261210112740-a38c30a3a940

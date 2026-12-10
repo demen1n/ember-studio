@@ -68,10 +68,15 @@ func CreateDB(ctx context.Context, t testing.TB, srv Server, charset string) fb.
 	port, err := strconv.Atoi(portStr)
 	require.NoError(t, err)
 
+	dir := envOr("FBSTUDIO_TEST_DBDIR", "/tmp")
+	// With a local server the directory is ours to create; on a docker
+	// stand it lives in the container and this does nothing useful.
+	_ = os.MkdirAll(dir, 0o755) //nolint:gosec // the server process must reach it
+
 	p := fb.Params{
 		Host:     host,
 		Port:     port,
-		Database: path.Join(envOr("FBSTUDIO_TEST_DBDIR", "/tmp"), "fbstudio-"+hex.EncodeToString(suffix)+".fdb"),
+		Database: path.Join(dir, "fbstudio-"+hex.EncodeToString(suffix)+".fdb"),
 		User:     "SYSDBA",
 		Password: envOr("FBSTUDIO_TEST_PASSWORD", "masterkey"),
 		Charset:  charset,
