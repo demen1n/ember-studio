@@ -12,6 +12,8 @@ type UI interface {
 	Emit(event string, data ...any)
 	// SaveFile asks for a file to write; "" when the user cancels.
 	SaveFile(title, name, pattern string) (string, error)
+	// OpenFile asks for a file to read; "" when the user cancels.
+	OpenFile(title, pattern string) (string, error)
 }
 
 // Events sent to the frontend.
@@ -38,9 +40,22 @@ func (u wailsUI) SaveFile(title, name, pattern string) (string, error) {
 	return path, nil
 }
 
+func (u wailsUI) OpenFile(title, pattern string) (string, error) {
+	path, err := runtime.OpenFileDialog(u.ctx, runtime.OpenDialogOptions{
+		Title:   title,
+		Filters: []runtime.FileFilter{{DisplayName: pattern, Pattern: pattern}},
+	})
+	if err != nil {
+		return "", fmt.Errorf("open dialog: %w", err)
+	}
+	return path, nil
+}
+
 // noUI is used before Startup and in tests.
 type noUI struct{}
 
 func (noUI) Emit(string, ...any) {}
 
 func (noUI) SaveFile(string, string, string) (string, error) { return "", nil }
+
+func (noUI) OpenFile(string, string) (string, error) { return "", nil }

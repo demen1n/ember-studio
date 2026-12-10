@@ -21,16 +21,20 @@ import (
 type recordUI struct {
 	mu     sync.Mutex
 	events []string
+	data   [][]any
 	path   string
 }
 
-func (u *recordUI) Emit(event string, _ ...any) {
+func (u *recordUI) Emit(event string, data ...any) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.events = append(u.events, event)
+	u.data = append(u.data, data)
 }
 
 func (u *recordUI) SaveFile(string, string, string) (string, error) { return u.path, nil }
+
+func (u *recordUI) OpenFile(string, string) (string, error) { return u.path, nil }
 
 func (u *recordUI) seen() []string {
 	u.mu.Lock()

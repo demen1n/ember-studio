@@ -62,3 +62,21 @@ func PositionOffset(stmt string, line, column int, utf8Conn bool) int {
 	}
 	return start + off
 }
+
+// UTF16Offsets converts ascending byte offsets of src to UTF-16 code units
+// in one pass.
+func UTF16Offsets(src string, byteOffsets []int) []int {
+	out := make([]int, len(byteOffsets))
+	n, k := 0, 0
+	for i, r := range src {
+		for k < len(byteOffsets) && byteOffsets[k] <= i {
+			out[k] = n
+			k++
+		}
+		n += utf16Len(r)
+	}
+	for ; k < len(byteOffsets); k++ {
+		out[k] = n
+	}
+	return out
+}

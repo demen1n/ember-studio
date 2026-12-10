@@ -226,3 +226,13 @@ func TestTokenName(t *testing.T) {
 		assert.Equal(t, tt.want, got, tt.src)
 	}
 }
+
+func TestUTF16Offsets(t *testing.T) {
+	t.Parallel()
+	src := "aё😀b"
+	offs := []int{0, 1, 3, 7, 8, 100}
+	got := UTF16Offsets(src, offs)
+	for i, o := range offs {
+		assert.Equal(t, UTF16Offset(src, o), got[i], "offset %d", o)
+	}
+}
