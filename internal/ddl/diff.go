@@ -5,6 +5,18 @@ import (
 	"strconv"
 )
 
+// Same reports whether two versions of a table give no script between them.
+func Same(a, b *Table) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	p := Diff(a, b, maxMajor)
+	return len(p.Statements) == 0 && a.Name == b.Name
+}
+
+// maxMajor is the newest Firebird version the generator knows.
+const maxMajor = 5
+
 // Diff builds the script that turns table from into table to on a server
 // of a major version; with from nil it creates the table.
 func Diff(from, to *Table, major int) Plan {
@@ -12,6 +24,10 @@ func Diff(from, to *Table, major int) Plan {
 	validate(to, major, &p)
 	if from == nil {
 		create(to, &p)
+		return p
+	}
+	if from.Name != to.Name {
+		p.block("Firebird не переименовывает таблицы")
 		return p
 	}
 	d := &differ{old: from, new: to, major: major, p: &p, t: q(to.Name), rename: map[string]string{}}

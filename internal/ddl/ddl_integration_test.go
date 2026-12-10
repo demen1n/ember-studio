@@ -141,6 +141,10 @@ func TestOperations(t *testing.T) {
 			col(t, "QTY").Type.Name = "BIGINT"
 			col(t, "PRICE").Type.Precision = 15
 		}},
+		{name: "lossy types", edit: func(t *Table) {
+			col(t, "PRICE").Type = TypeSpec{Name: "NUMERIC", Precision: 18, Scale: 1}
+			col(t, "CREATED").Type = TypeSpec{Name: "DATE"}
+		}},
 		{name: "column to domain", edit: func(t *Table) {
 			c := col(t, "TITLE")
 			c.Domain = "D_NAME"

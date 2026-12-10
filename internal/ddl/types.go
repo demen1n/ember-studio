@@ -204,23 +204,90 @@ func maxPrecision(code int) int {
 	}
 }
 
-// intRank orders the integer types by size.
-var intRank = map[string]int{"SMALLINT": 1, "INTEGER": 2, "BIGINT": 3, "INT128": 4}
-
-// narrowing tells why a type change may lose data, "" if it does not.
-func narrowing(from, to TypeSpec) string {
-	switch {
-	case from.Name == to.Name && from.Length > to.Length:
-		return "длина уменьшается с " + strconv.Itoa(from.Length) + " до " + strconv.Itoa(to.Length)
-	case from.Name == to.Name && (from.Precision > to.Precision || from.Scale != to.Scale):
-		return "точность или масштаб меняются: " + from.SQL() + " → " + to.SQL()
-	case from.Name == to.Name:
-		return ""
-	case intRank[from.Name] > 0 && intRank[to.Name] > intRank[from.Name]:
-		return ""
-	case from.Name == "CHAR" && to.Name == "VARCHAR" && to.Length >= from.Length:
-		return ""
+// exactDigits gives the digits before the point and after it of the
+// integer and fixed point types.
+func exactDigits(t TypeSpec) (whole, scale int, ok bool) {
+	switch t.Name {
+	case "SMALLINT":
+		return 4, 0, true
+	case "INTEGER":
+		return 9, 0, true
+	case "BIGINT":
+		return 18, 0, true
+	case "INT128":
+		return 38, 0, true
+	case "NUMERIC", "DECIMAL":
+		return t.Precision - t.Scale, t.Scale, true
 	default:
-		return "тип меняется: " + from.SQL() + " → " + to.SQL()
+		return 0, 0, false
+	}
+}
+
+// fixedKind: BLOB and BOOLEAN columns keep their type.
+func fixedKind(t TypeSpec) bool { return t.Name == "BLOB" || t.Name == "BOOLEAN" }
+
+func isString(t TypeSpec) bool {
+	switch t.Name {
+	case "CHAR", "VARCHAR", "BINARY", "VARBINARY":
+		return true
+	default:
+		return false
+	}
+}
+
+// typeChange tells what Firebird does with ALTER COLUMN ... TYPE: block
+// is why it refuses the change, danger why the change may lose data.
+func typeChange(from, to TypeSpec) (block, danger string) {
+	if from == to {
+		return "", ""
+	}
+	if from.Name != to.Name && (fixedKind(from) || fixedKind(to)) {
+		return "Firebird не меняет тип " + from.SQL() + " на " + to.SQL() + " — добавьте новый столбец и перенесите данные", ""
+	}
+	if isString(from) {
+		return stringChange(from, to)
+	}
+	if block, danger, ok := exactChange(from, to); ok {
+		return block, danger
+	}
+	switch {
+	case isString(to):
+		return "", ""
+	case from.Name == "TIMESTAMP" && (to.Name == "DATE" || to.Name == "TIME"):
+		return "", "отбрасывается часть значения: " + from.SQL() + " → " + to.SQL()
+	case from.Name == to.Name || from.Name == "DATE" && to.Name == "TIMESTAMP":
+		return "", ""
+	default:
+		return "", "тип меняется: " + from.SQL() + " → " + to.SQL() + "; сервер может отказать или потерять данные"
+	}
+}
+
+// exactChange handles a change between integer and fixed point types; ok
+// is false for other types.
+func exactChange(from, to TypeSpec) (block, danger string, ok bool) {
+	fw, fs, fromExact := exactDigits(from)
+	tw, ts, toExact := exactDigits(to)
+	switch {
+	case !fromExact || !toExact:
+		return "", "", false
+	case tw < fw:
+		return "Firebird не уменьшает целую часть числа: " + from.SQL() + " → " + to.SQL(), "", true
+	case ts < fs:
+		return "", "дробная часть округлится: " + from.SQL() + " → " + to.SQL(), true
+	default:
+		return "", "", true
+	}
+}
+
+func stringChange(from, to TypeSpec) (block, danger string) {
+	switch {
+	case !isString(to):
+		return "Firebird не меняет строковый тип на " + to.SQL() + " — добавьте новый столбец и перенесите данные", ""
+	case to.Length < from.Length:
+		return "Firebird не уменьшает длину строки: " + from.SQL() + " → " + to.SQL(), ""
+	case from.Charset != to.Charset:
+		return "Firebird не меняет кодировку существующего столбца — добавьте новый столбец и перенесите данные", ""
+	default:
+		return "", ""
 	}
 }

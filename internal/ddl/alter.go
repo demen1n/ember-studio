@@ -58,11 +58,15 @@ func (d *differ) alterType(o, n *Column, col string) {
 		d.p.add(sql)
 		return
 	}
-	if why := narrowing(o.Type, n.Type); why != "" {
-		d.p.danger(sql, n.Name+": "+why)
-		return
+	block, danger := typeChange(o.Type, n.Type)
+	switch {
+	case block != "":
+		d.p.block(n.Name + ": " + block)
+	case danger != "":
+		d.p.danger(sql, n.Name+": "+danger)
+	default:
+		d.p.add(sql)
 	}
-	d.p.add(sql)
 }
 
 func (d *differ) alterIdentity(o, n *Column, col string) {

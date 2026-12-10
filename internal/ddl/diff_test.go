@@ -85,10 +85,9 @@ func TestDiff(t *testing.T) {
 			want: []string{"ALTER TABLE ORDERS ALTER COLUMN NAME TYPE VARCHAR(80)"},
 		},
 		{
-			name:   "narrow varchar is dangerous",
-			edit:   func(t *Table) { t.Columns[1].Type.Length = 20 },
-			want:   []string{"ALTER TABLE ORDERS ALTER COLUMN NAME TYPE VARCHAR(20)"},
-			danger: []string{"длина уменьшается с 40 до 20"},
+			name:    "narrow varchar is impossible",
+			edit:    func(t *Table) { t.Columns[1].Type.Length = 20 },
+			blocked: "Firebird не уменьшает длину строки",
 		},
 		{
 			name: "integer to bigint is safe",
@@ -96,10 +95,30 @@ func TestDiff(t *testing.T) {
 			want: []string{"ALTER TABLE ORDERS ALTER COLUMN QTY TYPE BIGINT"},
 		},
 		{
-			name:   "integer to varchar is a type change",
-			edit:   func(t *Table) { t.Columns[2].Type = TypeSpec{Name: "VARCHAR", Length: 10} },
-			want:   []string{"ALTER TABLE ORDERS ALTER COLUMN QTY TYPE VARCHAR(10)"},
-			danger: []string{"тип меняется: INTEGER → VARCHAR(10)"},
+			name:    "integer to smallint is impossible",
+			edit:    func(t *Table) { t.Columns[2].Type.Name = "SMALLINT" },
+			blocked: "не уменьшает целую часть",
+		},
+		{
+			name: "integer to varchar",
+			edit: func(t *Table) { t.Columns[2].Type = TypeSpec{Name: "VARCHAR", Length: 20} },
+			want: []string{"ALTER TABLE ORDERS ALTER COLUMN QTY TYPE VARCHAR(20)"},
+		},
+		{
+			name:    "varchar to integer is impossible",
+			edit:    func(t *Table) { t.Columns[1].Type = TypeSpec{Name: "INTEGER"} },
+			blocked: "не меняет строковый тип на INTEGER",
+		},
+		{
+			name:   "integer to numeric is safe",
+			edit:   func(t *Table) { t.Columns[2].Type = TypeSpec{Name: "NUMERIC", Precision: 18, Scale: 0} },
+			want:   []string{"ALTER TABLE ORDERS ALTER COLUMN QTY TYPE NUMERIC(18,0)"},
+			danger: []string{""},
+		},
+		{
+			name:    "charset change is impossible",
+			edit:    func(t *Table) { t.Columns[1].Type.Charset = "WIN1251" },
+			blocked: "не меняет кодировку",
 		},
 		{
 			name: "domain",
@@ -304,6 +323,22 @@ func TestCreate(t *testing.T) {
 	p = Diff(nil, &Table{}, 5)
 	assert.Contains(t, p.Blocked, "у таблицы нет имени")
 	assert.Contains(t, p.Blocked, "в таблице нет ни одного столбца")
+}
+
+func TestSame(t *testing.T) {
+	t.Parallel()
+	a := base()
+	b := clonedTable(a)
+	assert.True(t, Same(a, b))
+	b.Columns[1].Type.Length = 41
+	assert.False(t, Same(a, b))
+	assert.False(t, Same(a, nil))
+	assert.True(t, Same(nil, nil))
+
+	b = clonedTable(a)
+	b.Name = "OTHER"
+	assert.False(t, Same(a, b))
+	assert.Contains(t, Diff(a, b, 5).Blocked, "Firebird не переименовывает таблицы")
 }
 
 func TestScript(t *testing.T) {
