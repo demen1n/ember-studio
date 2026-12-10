@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
 import { BlobViewer } from '../results/BlobViewer';
@@ -15,7 +15,12 @@ interface ResultPanelProps {
   message: string;
   running: boolean;
   fetch: (n: number) => Promise<{ rows: unknown[][]; more: boolean }>;
+  tab: ResultTab;
+  onTab: (tab: ResultTab) => void;
+  plan: ReactNode;
 }
+
+export type ResultTab = 'result' | 'plan';
 
 function summary(r: ShownResult): string {
   const time = `${String(r.elapsedMs)} мс`;
@@ -36,6 +41,9 @@ export function ResultPanel({
   message,
   running,
   fetch,
+  tab,
+  onTab,
+  plan,
 }: ResultPanelProps) {
   const [blob, setBlob] = useState<{ row: number; col: number; ref: BlobRef }>();
   const [gridError, setGridError] = useState('');
@@ -53,31 +61,48 @@ export function ResultPanel({
 
   return (
     <div className="result-panel">
-      {error && (
-        <div className="sql-error">
-          <div className="codes">
-            SQLCODE {error.sqlCode} · GDSCODE {error.gdsCode} · SQLSTATE {error.sqlState}
+      <div className="sub-tabs">
+        {(['result', 'plan'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={t === tab ? 'active' : ''}
+            onClick={() => {
+              onTab(t);
+            }}
+          >
+            {t === 'result' ? 'Результат' : 'План'}
+          </button>
+        ))}
+      </div>
+      <div className="result-body" hidden={tab !== 'result'}>
+        {error && (
+          <div className="sql-error">
+            <div className="codes">
+              SQLCODE {error.sqlCode} · GDSCODE {error.gdsCode} · SQLSTATE {error.sqlState}
+            </div>
+            <pre>{error.message}</pre>
           </div>
-          <pre>{error.message}</pre>
-        </div>
-      )}
-      {!error && result && result.columns.length > 0 && (
-        <QueryGrid
-          key={result.key}
-          columns={result.columns}
-          first={{ rows: result.rows, more: result.more }}
-          fetch={pageFetch}
-          onBlob={onBlob}
-          onError={setGridError}
-        />
-      )}
+        )}
+        {!error && result && result.columns.length > 0 && (
+          <QueryGrid
+            key={result.key}
+            columns={result.columns}
+            first={{ rows: result.rows, more: result.more }}
+            fetch={pageFetch}
+            onBlob={onBlob}
+            onError={setGridError}
+          />
+        )}
+      </div>
+      <div className="result-body" hidden={tab !== 'plan'}>
+        {plan}
+      </div>
       <div className="status-line">
         {running && 'Выполняется…'}
         {!running && result && !error && summary(result)}
         {message && <span className="message">{message}</span>}
         {gridError && <span className="message">{gridError}</span>}
-        <span className="grow" />
-        <span className="muted">План запроса: драйвер пока не отдаёт</span>
       </div>
       {blob && (
         <BlobViewer

@@ -41,6 +41,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   const [error, setError] = useState<api.SQLError>();
   const [message, setMessage] = useState('');
   const [tx, setTxState] = useState<TxView>(noTx);
+  const [lastSql, setLastSql] = useState('');
   const last = useRef<{ sql: string; params: ParamValues }>(undefined);
   const paramValues = useRef<ParamValues>({});
   const seq = useRef(0);
@@ -87,6 +88,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
           return;
         }
         last.current = { sql: plan.sql, params };
+        setLastSql(plan.sql);
         const r = res.result;
         setResult({
           key: ++seq.current,
@@ -140,5 +142,18 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     [connId, docId],
   );
 
-  return { running, result, error, message, tx, run, endTx, fetch, cancel, exportAs };
+  return {
+    running,
+    result,
+    error,
+    message,
+    tx,
+    setTx,
+    lastSql,
+    run,
+    endTx,
+    fetch,
+    cancel,
+    exportAs,
+  };
 }

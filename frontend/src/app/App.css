@@ -728,3 +728,34 @@ button:disabled {
   overflow: hidden;
   white-space: pre-wrap;
 }
+
+.result-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.result-body[hidden] {
+  display: none;
+}
+
+.plan-panel {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 12px;
+}
+
+.plan-mode {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+.plan-text {
+  margin: 0;
+  font-family: monospace;
+  white-space: pre;
+}

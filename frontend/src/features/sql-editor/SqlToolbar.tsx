@@ -11,6 +11,7 @@ interface SqlToolbarProps {
   onRollback: () => void;
   onExport: (format: 'csv' | 'xlsx') => void;
   onHistory: () => void;
+  onPlan: () => void;
 }
 
 export function SqlToolbar(p: SqlToolbarProps) {
@@ -27,6 +28,14 @@ export function SqlToolbar(p: SqlToolbarProps) {
       </button>
       <button type="button" disabled={!p.running} onClick={p.onCancel}>
         ■ Прервать
+      </button>
+      <button
+        type="button"
+        disabled={p.running}
+        onClick={p.onPlan}
+        title="План оператора под курсором без выполнения"
+      >
+        План
       </button>
       <span className="sep" />
       <button type="button" disabled={!p.tx.active || p.running} onClick={p.onCommit}>

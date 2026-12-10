@@ -66,6 +66,10 @@ export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
 }
 
+export function Plan(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['Plan'](arg1, arg2, arg3, arg4);
+}
+
 export function PlanRun(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['PlanRun'](arg1, arg2, arg3, arg4);
 }

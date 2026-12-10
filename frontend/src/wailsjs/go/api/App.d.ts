@@ -36,6 +36,8 @@ export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEnt
 
 export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function Plan(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.PlanResult>;
+
 export function PlanRun(arg1:string,arg2:number,arg3:number,arg4:number):Promise<api.RunPlan>;
 
 export function Profiles():Promise<Array<api.Profile>>;

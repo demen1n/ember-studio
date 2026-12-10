@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SqlDoc } from '../workspace/useDocs';
 import { HistoryPanel } from './HistoryPanel';
 import { ParamsDialog } from './ParamsDialog';
-import { ResultPanel } from './ResultPanel';
+import { PlanPanel } from './PlanPanel';
+import { ResultPanel, type ResultTab } from './ResultPanel';
 import { SqlEditor, type CodeEditor } from './SqlEditor';
 import { SqlToolbar } from './SqlToolbar';
+import { usePlan } from './usePlan';
 import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './useSqlRunner';
 
 interface SqlDocViewProps {
@@ -42,6 +44,20 @@ export function SqlDocView({
     [doc.id, onTx],
   );
   const runner = useSqlRunner(connId, doc.id, reportTx);
+  const plan = usePlan(connId, doc.id, runner.setTx);
+  const [tab, setTab] = useState<ResultTab>('result');
+
+  // The plan tab follows the last executed statement.
+  const { view: planView, load: loadPlan, detailed } = plan;
+  useEffect(() => {
+    if (tab !== 'plan' || !runner.lastSql) {
+      return;
+    }
+    if (planView?.sql === runner.lastSql && planView.detailed === detailed) {
+      return;
+    }
+    void loadPlan(runner.lastSql, detailed);
+  }, [tab, runner.lastSql, planView, detailed, loadPlan]);
 
   const askParams = useCallback<AskParams>(
     (names, initial) =>
@@ -106,6 +122,12 @@ export function SqlDocView({
         onExport={(f) => {
           void runner.exportAs(f);
         }}
+        onPlan={() => {
+          if (editor.current) {
+            setTab('plan');
+            void plan.atCursor(editor.current);
+          }
+        }}
         onHistory={() => {
           setHistoryOpen((v) => !v);
         }}
@@ -133,6 +155,20 @@ export function SqlDocView({
             message={runner.message}
             running={runner.running}
             fetch={runner.fetch}
+            tab={tab}
+            onTab={setTab}
+            plan={
+              <PlanPanel
+                view={plan.view}
+                detailed={plan.detailed}
+                onDetailed={(v) => {
+                  plan.setDetailed(v);
+                  if (plan.view?.sql) {
+                    void plan.load(plan.view.sql, v);
+                  }
+                }}
+              />
+            }
           />
         </div>
         {historyOpen && <HistoryPanel profileId={profileId} revision={runs} onPick={insert} />}
