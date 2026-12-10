@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/demen1n/fbstudio/internal/complete"
 	"github.com/demen1n/fbstudio/internal/config"
 	"github.com/demen1n/fbstudio/internal/fb"
 	"github.com/demen1n/fbstudio/internal/meta"
@@ -47,8 +48,10 @@ type session struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	mu   sync.Mutex
-	docs map[string]*query.Doc // editor tabs by doc ID
+	mu      sync.Mutex
+	docs    map[string]*query.Doc // editor tabs by doc ID
+	index   *complete.Index       // completion index of indexOf
+	indexOf *meta.Schema
 }
 
 // doc returns the execution state of an editor tab, creating it.
