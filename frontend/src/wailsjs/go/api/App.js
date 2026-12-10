@@ -94,6 +94,10 @@ export function NewRoutine(arg1) {
   return window['go']['api']['App']['NewRoutine'](arg1);
 }
 
+export function NewTable() {
+  return window['go']['api']['App']['NewTable']();
+}
+
 export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
 }
@@ -106,12 +110,24 @@ export function OpenScriptFile() {
   return window['go']['api']['App']['OpenScriptFile']();
 }
 
+export function OpenTable(arg1, arg2) {
+  return window['go']['api']['App']['OpenTable'](arg1, arg2);
+}
+
 export function Plan(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['Plan'](arg1, arg2, arg3, arg4);
 }
 
+export function PlanDropTable(arg1, arg2) {
+  return window['go']['api']['App']['PlanDropTable'](arg1, arg2);
+}
+
 export function PlanRun(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['PlanRun'](arg1, arg2, arg3, arg4);
+}
+
+export function PlanTable(arg1, arg2, arg3) {
+  return window['go']['api']['App']['PlanTable'](arg1, arg2, arg3);
 }
 
 export function PrepareScript(arg1) {
@@ -156,6 +172,10 @@ export function SaveScriptFile(arg1, arg2, arg3, arg4) {
 
 export function SelectQuery(arg1) {
   return window['go']['api']['App']['SelectQuery'](arg1);
+}
+
+export function TableEditorInfo(arg1) {
+  return window['go']['api']['App']['TableEditorInfo'](arg1);
 }
 
 export function TestConnection(arg1) {

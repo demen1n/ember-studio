@@ -5,6 +5,7 @@ import {query} from '../models';
 import {meta} from '../models';
 import {complete} from '../models';
 import {config} from '../models';
+import {ddl} from '../models';
 
 export function BlobText(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
@@ -52,15 +53,23 @@ export function Hover(arg1:string,arg2:string,arg3:number):Promise<string>;
 
 export function NewRoutine(arg1:string):Promise<meta.Routine>;
 
+export function NewTable():Promise<ddl.Table>;
+
 export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function OpenRoutine(arg1:string,arg2:string,arg3:string):Promise<meta.Routine>;
 
 export function OpenScriptFile():Promise<api.ScriptFile>;
 
+export function OpenTable(arg1:string,arg2:string):Promise<ddl.Table>;
+
 export function Plan(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.PlanResult>;
 
+export function PlanDropTable(arg1:string,arg2:string):Promise<api.TablePlan>;
+
 export function PlanRun(arg1:string,arg2:number,arg3:number,arg4:number):Promise<api.RunPlan>;
+
+export function PlanTable(arg1:string,arg2:ddl.Table,arg3:ddl.Table):Promise<api.TablePlan>;
 
 export function PrepareScript(arg1:string):Promise<api.ScriptPlan>;
 
@@ -83,6 +92,8 @@ export function SaveProfile(arg1:api.ProfileInput):Promise<api.Profile>;
 export function SaveScriptFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptFile>;
 
 export function SelectQuery(arg1:string):Promise<string>;
+
+export function TableEditorInfo(arg1:string):Promise<api.TableEditorInfo>;
 
 export function TestConnection(arg1:api.ProfileInput):Promise<api.ServerInfo>;
 
