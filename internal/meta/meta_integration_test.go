@@ -143,6 +143,21 @@ func TestLoadedSchema(t *testing.T) {
 
 	cust, ok := s.Table("CUSTOMER")
 	require.True(t, ok)
+
+	var util *Package
+	for _, p := range s.Packages {
+		if p.Name == "PK_UTIL" {
+			util = p
+		}
+	}
+	require.NotNil(t, util)
+	require.Len(t, util.Procedures, 1)
+	assert.Equal(t, "LOG_IT", util.Procedures[0].Name)
+	assert.Equal(t, "MSG", util.Procedures[0].Inputs[0].Name)
+	require.Len(t, util.Functions, 2)
+	assert.Equal(t, "ANSWER", util.Functions[0].Name)
+	assert.False(t, util.Functions[0].Private)
+	assert.True(t, util.Functions[1].Private, "SECRET is declared only in the body")
 	assert.Equal(t, "Покупатели", cust.Description)
 
 	fields := map[string]*Field{}

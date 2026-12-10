@@ -164,6 +164,7 @@ type Procedure struct {
 	Name        string
 	Package     string
 	Kind        ProcedureKind
+	Private     bool // packaged, declared only in the body
 	Inputs      []*Param
 	Outputs     []*Param
 	Source      string // body after AS
@@ -175,6 +176,7 @@ type Procedure struct {
 type Function struct {
 	Name          string
 	Package       string
+	Private       bool // packaged, declared only in the body
 	Inputs        []*Param
 	Returns       *Param
 	Deterministic bool
@@ -190,6 +192,8 @@ type Package struct {
 	Name        string
 	Header      string // after AS
 	Body        string // after AS, empty when no body exists
+	Procedures  []*Procedure
+	Functions   []*Function
 	Description string
 	System      bool
 }

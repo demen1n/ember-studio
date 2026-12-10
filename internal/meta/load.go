@@ -25,6 +25,8 @@ type loader struct {
 	collations map[[2]int64]string
 	fields     map[string]*fieldSource // RDB$FIELDS by name
 	checkTrigs map[string]bool         // triggers that implement CHECK constraints
+	pkgProcs   []*Procedure            // packaged routines, attached after packages
+	pkgFuncs   []*Function
 }
 
 type charset struct {
@@ -65,6 +67,7 @@ func Load(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
 		{"procedures", l.loadProcedures},
 		{"functions", l.loadFunctions},
 		{"packages", l.loadPackages},
+		{"package members", l.attachPackageMembers},
 		{"triggers", l.loadTriggers},
 		{"generators", l.loadGenerators},
 		{"exceptions", l.loadExceptions},
@@ -234,6 +237,10 @@ func (s *Schema) sort() {
 	slices.SortFunc(s.Procedures, func(a, b *Procedure) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortFunc(s.Functions, func(a, b *Function) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortFunc(s.Packages, func(a, b *Package) int { return strings.Compare(a.Name, b.Name) })
+	for _, p := range s.Packages {
+		slices.SortFunc(p.Procedures, func(a, b *Procedure) int { return strings.Compare(a.Name, b.Name) })
+		slices.SortFunc(p.Functions, func(a, b *Function) int { return strings.Compare(a.Name, b.Name) })
+	}
 	slices.SortFunc(s.Triggers, func(a, b *Trigger) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortFunc(s.Generators, func(a, b *Generator) int { return strings.Compare(a.Name, b.Name) })
 	slices.SortFunc(s.Exceptions, func(a, b *Exception) int { return strings.Compare(a.Name, b.Name) })
