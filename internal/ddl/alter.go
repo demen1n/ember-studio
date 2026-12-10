@@ -29,8 +29,8 @@ func (d *differ) alterColumn(o, n *Column) {
 			d.p.add(col + " SET DEFAULT " + n.Default)
 		}
 	}
-	if o.NotNull != n.NotNull {
-		if n.NotNull {
+	if notNull(o) != notNull(n) && (o.Identity == nil) == (n.Identity == nil) {
+		if notNull(n) {
 			d.p.add(col + " SET NOT NULL")
 			d.p.warn(n.Name + ": SET NOT NULL не пройдёт, если в столбце уже есть NULL")
 		} else {
@@ -45,14 +45,15 @@ func (d *differ) alterType(o, n *Column, col string) {
 	if o.Domain == n.Domain && o.Type == n.Type && o.Collation == n.Collation {
 		return
 	}
+	if o.Collation != n.Collation {
+		d.p.block(n.Name + ": Firebird не меняет COLLATE существующего столбца — добавьте новый столбец и перенесите данные")
+		return
+	}
 	if n.Domain != "" {
 		d.p.add(col + " TYPE " + q(n.Domain))
 		return
 	}
 	sql := col + " TYPE " + n.Type.SQL()
-	if n.Collation != "" {
-		sql += " COLLATE " + q(n.Collation)
-	}
 	if o.Domain != "" {
 		d.p.add(sql)
 		return
@@ -88,10 +89,16 @@ func (d *differ) alterIdentity(o, n *Column, col string) {
 			d.p.add(col + " SET INCREMENT BY " + strconv.FormatInt(inc(ni.Increment), 10))
 		}
 		if oi.Start != ni.Start {
-			d.p.add(col + " RESTART WITH " + strconv.FormatInt(ni.Start, 10))
+			d.p.block(n.Name + ": начальное значение IDENTITY задаётся при создании столбца — используйте «перезапустить с»")
+		}
+		if ni.Restart != nil {
+			d.p.add(col + " RESTART WITH " + strconv.FormatInt(*ni.Restart, 10))
 		}
 	}
 }
+
+// notNull: an identity column is NOT NULL whatever the flag says.
+func notNull(c *Column) bool { return c.NotNull || c.Identity != nil }
 
 func inc(n int64) int64 {
 	if n == 0 {

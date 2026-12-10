@@ -25,7 +25,7 @@ type Column struct {
 	// Collation of the column; for a domain column, only one that differs
 	// from the domain's.
 	Collation   string    `json:"collation"`
-	NotNull     bool      `json:"notNull"`
+	NotNull     bool      `json:"notNull"`  // identity columns are always NOT NULL
 	Default     string    `json:"default"`  // source after DEFAULT
 	Computed    string    `json:"computed"` // COMPUTED BY expression
 	Identity    *Identity `json:"identity"`
@@ -34,9 +34,14 @@ type Column struct {
 
 // Identity makes a column GENERATED ... AS IDENTITY (FB3+).
 type Identity struct {
-	Always    bool  `json:"always"` // GENERATED ALWAYS (FB4+), else BY DEFAULT
+	Always bool `json:"always"` // GENERATED ALWAYS (FB4+), else BY DEFAULT
+	// Start is the START WITH of a new column; the server keeps it and it
+	// is not changed afterwards.
 	Start     int64 `json:"start"`
 	Increment int64 `json:"increment"` // 0 or 1 for the default; other values FB4+
+	// Restart, when set, restarts the sequence of an existing column; it
+	// is an action, the server does not store it.
+	Restart *int64 `json:"restart"`
 }
 
 // Key is a PRIMARY KEY or UNIQUE constraint. An empty name lets the server

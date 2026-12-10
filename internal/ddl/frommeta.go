@@ -54,6 +54,7 @@ func columnOf(f *meta.Field, dbCharset string) Column {
 	}
 	if f.Identity != nil {
 		c.Identity = &Identity{Always: f.Identity.Always, Start: f.Identity.Start, Increment: f.Identity.Increment}
+		c.NotNull = true
 	}
 	return c
 }
@@ -111,5 +112,8 @@ func closesAtEnd(s string) bool {
 }
 
 func clone(s []string) []string {
+	if len(s) == 0 {
+		return nil
+	}
 	return append([]string{}, s...)
 }

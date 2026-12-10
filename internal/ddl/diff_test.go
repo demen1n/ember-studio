@@ -199,6 +199,11 @@ func TestDiff(t *testing.T) {
 			want:    []string{"ALTER TABLE ORDERS ADD CONSTRAINT UQ UNIQUE (NOPE)"},
 		},
 		{
+			name:    "collation of an existing column",
+			edit:    func(t *Table) { t.Columns[1].Collation = "UNICODE_CI" },
+			blocked: "не меняет COLLATE",
+		},
+		{
 			name: "descriptions",
 			edit: func(t *Table) {
 				t.Description = "заказы"
@@ -247,13 +252,18 @@ func TestDiffIdentity(t *testing.T) {
 	t.Parallel()
 	from := &Table{Name: "T", Columns: []Column{{Name: "ID", OrigName: "ID", Type: TypeSpec{Name: "BIGINT"}, Identity: &Identity{Start: 1}}}}
 	to := clonedTable(from)
-	to.Columns[0].Identity = &Identity{Always: true, Start: 100, Increment: 5}
+	restart := int64(100)
+	to.Columns[0].Identity = &Identity{Always: true, Start: 1, Increment: 5, Restart: &restart}
 	p := Diff(from, to, 5)
+	require.Empty(t, p.Blocked)
 	assert.Equal(t, []Statement{
 		{SQL: "ALTER TABLE T ALTER COLUMN ID SET GENERATED ALWAYS"},
 		{SQL: "ALTER TABLE T ALTER COLUMN ID SET INCREMENT BY 5"},
 		{SQL: "ALTER TABLE T ALTER COLUMN ID RESTART WITH 100"},
 	}, p.Statements)
+
+	to.Columns[0].Identity = &Identity{Start: 7}
+	assert.Contains(t, Diff(from, to, 5).Blocked[0], "начальное значение IDENTITY")
 
 	to.Columns[0].Identity = nil
 	assert.Equal(t, "ALTER TABLE T ALTER COLUMN ID DROP IDENTITY", Diff(from, to, 4).Statements[0].SQL)

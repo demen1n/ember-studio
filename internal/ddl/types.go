@@ -168,6 +168,9 @@ func stringSpec(t fbtypes.Type) TypeSpec {
 
 func blobSpec(t fbtypes.Type) TypeSpec {
 	s := TypeSpec{Name: "BLOB", Segment: t.SegmentSize}
+	if s.Segment == fbtypes.DefaultSegmentSize {
+		s.Segment = 0
+	}
 	switch t.SubType {
 	case fbtypes.SubTypeBinary:
 		s.SubType = "BINARY"
