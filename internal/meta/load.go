@@ -98,7 +98,7 @@ func (l *loader) each(ctx context.Context, query string, scan func(*sql.Rows) er
 	return rows.Err()
 }
 
-func (l *loader) loadCharsets(ctx context.Context, _ *Schema) error {
+func (l *loader) loadCharsets(ctx context.Context, s *Schema) error {
 	l.charsets = map[int64]charset{}
 	err := l.each(ctx, `select rdb$character_set_id, trim(rdb$character_set_name), coalesce(rdb$bytes_per_character, 1)
   from rdb$character_sets`, func(r *sql.Rows) error {
@@ -117,7 +117,7 @@ func (l *loader) loadCharsets(ctx context.Context, _ *Schema) error {
 	}
 
 	l.collations = map[[2]int64]string{}
-	return l.each(ctx, `select rdb$character_set_id, rdb$collation_id, trim(rdb$collation_name) from rdb$collations`,
+	err = l.each(ctx, `select rdb$character_set_id, rdb$collation_id, trim(rdb$collation_name) from rdb$collations`,
 		func(r *sql.Rows) error {
 			var (
 				csID, collID int64
@@ -129,6 +129,35 @@ func (l *loader) loadCharsets(ctx context.Context, _ *Schema) error {
 			l.collations[[2]int64{csID, collID}] = name
 			return nil
 		})
+	if err != nil {
+		return err
+	}
+	s.Charsets = l.charsetList()
+	return nil
+}
+
+// charsetList lists the character sets by name, each with its default
+// collation (id 0) first.
+func (l *loader) charsetList() []Charset {
+	byID := map[int64]*Charset{}
+	for id, cs := range l.charsets {
+		byID[id] = &Charset{Name: cs.name}
+	}
+	for k, name := range l.collations {
+		if c := byID[k[0]]; c != nil && k[1] != 0 {
+			c.Collations = append(c.Collations, name)
+		}
+	}
+	out := make([]Charset, 0, len(byID))
+	for id, c := range byID {
+		slices.Sort(c.Collations)
+		if def, ok := l.collations[[2]int64{id, 0}]; ok {
+			c.Collations = append([]string{def}, c.Collations...)
+		}
+		out = append(out, *c)
+	}
+	slices.SortFunc(out, func(a, b Charset) int { return strings.Compare(a.Name, b.Name) })
+	return out
 }
 
 func (l *loader) loadDatabase(ctx context.Context, s *Schema) error {
