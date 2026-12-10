@@ -7,6 +7,7 @@ import type { VisibleGroup } from './useExplorer';
 
 export interface ExplorerActions {
   open: (kind: string, name: string) => void;
+  create: (kind: string) => void; // a new object from a template
   openData: (kind: string, name: string) => void;
   createScript: (kind: string, name: string) => void;
   dropScript: (kind: string, name: string) => void;
@@ -26,10 +27,18 @@ interface Menu {
   x: number;
   y: number;
   kind: string;
-  item: api.ExplorerItem;
+  item?: api.ExplorerItem; // undefined for a group
 }
 
 const relationKinds = new Set(['table', 'view']);
+
+// creatable are the kinds with a template, and the menu label.
+const creatable: Record<string, string> = {
+  procedure: 'Создать процедуру',
+  function: 'Создать функцию',
+  package: 'Создать пакет',
+  trigger: 'Создать триггер',
+};
 
 export function ExplorerTree({ connId, revision, groups, filtering, actions }: ExplorerTreeProps) {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(['table']));
@@ -42,34 +51,51 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
     return next;
   };
 
-  const menuItems = (m: Menu): MenuItem[] => [
-    {
-      label: 'Открыть данные',
-      onClick: () => {
-        actions.openData(m.kind, m.item.name);
+  const createItem = (kind: string): MenuItem[] =>
+    creatable[kind]
+      ? [
+          {
+            label: creatable[kind],
+            onClick: () => {
+              actions.create(kind);
+            },
+          },
+        ]
+      : [];
+
+  const menuItems = (m: Menu): MenuItem[] => {
+    const it = m.item;
+    if (!it) return [...createItem(m.kind), { label: 'Обновить', onClick: actions.refresh }];
+    return [
+      {
+        label: 'Открыть данные',
+        onClick: () => {
+          actions.openData(m.kind, it.name);
+        },
+        disabled: !relationKinds.has(m.kind),
       },
-      disabled: !relationKinds.has(m.kind),
-    },
-    {
-      label: 'Скрипт CREATE',
-      onClick: () => {
-        actions.createScript(m.kind, m.item.name);
+      {
+        label: 'Скрипт CREATE',
+        onClick: () => {
+          actions.createScript(m.kind, it.name);
+        },
       },
-    },
-    {
-      label: 'Скрипт DROP',
-      onClick: () => {
-        actions.dropScript(m.kind, m.item.name);
+      {
+        label: 'Скрипт DROP',
+        onClick: () => {
+          actions.dropScript(m.kind, it.name);
+        },
       },
-    },
-    {
-      label: 'Скопировать имя',
-      onClick: () => {
-        actions.copyName(m.item.name);
+      {
+        label: 'Скопировать имя',
+        onClick: () => {
+          actions.copyName(it.name);
+        },
       },
-    },
-    { label: 'Обновить', onClick: actions.refresh },
-  ];
+      ...createItem(m.kind),
+      { label: 'Обновить', onClick: actions.refresh },
+    ];
+  };
 
   return (
     <div className="tree">
@@ -82,6 +108,10 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
               onClick={() => {
                 setOpenGroups((s) => toggle(s, g.kind));
               }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setMenu({ x: e.clientX, y: e.clientY, kind: g.kind });
+              }}
             >
               <span className="twisty">{groupOpen ? '▾' : '▸'}</span>
               {g.title} <span className="muted">({g.items.length})</span>
@@ -90,7 +120,8 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
               <div className="tree-children">
                 {g.items.map((it) => {
                   const key = `${g.kind}:${it.name}`;
-                  const expandable = relationKinds.has(g.kind);
+                  const members = it.members ?? [];
+                  const expandable = relationKinds.has(g.kind) || members.length > 0;
                   const expanded = openItems.has(key);
                   return (
                     <div key={key}>
@@ -111,7 +142,27 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                         {it.name}
                         {it.detail && <span className="muted"> {it.detail}</span>}
                       </div>
-                      {expanded && (
+                      {expanded && members.length > 0 && (
+                        <div className="tree-children">
+                          {members.map((m) => (
+                            <div
+                              key={`${m.kind}:${m.name}`}
+                              className="tree-leaf"
+                              title="Открыть пакет"
+                              onDoubleClick={() => {
+                                actions.open(g.kind, it.name);
+                              }}
+                            >
+                              {m.name}{' '}
+                              <span className="muted">
+                                {m.kind === 'procedure' ? 'процедура' : 'функция'}
+                                {m.private && ', только в теле'}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {expanded && relationKinds.has(g.kind) && (
                         <RelationChildren
                           connId={connId}
                           revision={revision}

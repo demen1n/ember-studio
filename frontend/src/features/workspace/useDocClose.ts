@@ -6,15 +6,29 @@ import type { TxView } from '../sql-editor/useSqlRunner';
 import type { Doc } from './useDocs';
 
 // useDocClose ends the transaction of a closed tab, asking first when it
-// has uncommitted changes.
+// has uncommitted changes. Object editors with edits not compiled ask too.
 export function useDocClose(connId: string, docs: Doc[], close: (id: string) => void) {
   const [tx, setTx] = useState<Record<string, TxView>>({});
+  const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [asking, setAsking] = useState<string>();
   const [error, setError] = useState('');
 
   const onTx = useCallback((id: string, t: TxView) => {
     setTx((m) => ({ ...m, [id]: t }));
   }, []);
+
+  const onEdited = useCallback((id: string, dirty: boolean) => {
+    setEdited((m) => (m[id] === dirty ? m : { ...m, [id]: dirty }));
+  }, []);
+
+  const drop = useCallback(
+    (id: string) => {
+      setAsking(undefined);
+      setEdited((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
+      close(id);
+    },
+    [close],
+  );
 
   const finish = useCallback(
     (id: string, commit: boolean) => {
@@ -37,7 +51,8 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     (id: string) => {
       const doc = docs.find((d) => d.id === id);
       if (doc?.type !== 'sql') {
-        close(id);
+        if (edited[id]) setAsking(id);
+        else drop(id);
         return;
       }
       if (tx[id]?.dirty) {
@@ -46,13 +61,20 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
       }
       finish(id, false);
     },
-    [docs, tx, close, finish],
+    [docs, tx, edited, drop, finish],
   );
 
-  const dirty = useCallback((id: string) => tx[id]?.dirty ?? false, [tx]);
+  const dirty = useCallback(
+    (id: string) => (tx[id]?.dirty ?? false) || (edited[id] ?? false),
+    [tx, edited],
+  );
 
   return {
     onTx,
+    onEdited,
+    discard: () => {
+      if (asking) drop(asking);
+    },
     request,
     dirty,
     asking,

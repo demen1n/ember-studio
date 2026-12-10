@@ -10,12 +10,20 @@ export function Cancel(arg1, arg2) {
   return window['go']['api']['App']['Cancel'](arg1, arg2);
 }
 
+export function CheckRoutine(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['CheckRoutine'](arg1, arg2, arg3, arg4);
+}
+
 export function CloseDoc(arg1, arg2, arg3) {
   return window['go']['api']['App']['CloseDoc'](arg1, arg2, arg3);
 }
 
 export function Commit(arg1, arg2) {
   return window['go']['api']['App']['Commit'](arg1, arg2);
+}
+
+export function CompileRoutine(arg1, arg2) {
+  return window['go']['api']['App']['CompileRoutine'](arg1, arg2);
 }
 
 export function Complete(arg1, arg2, arg3, arg4) {
@@ -36,6 +44,10 @@ export function Definition(arg1, arg2, arg3) {
 
 export function DeleteProfile(arg1) {
   return window['go']['api']['App']['DeleteProfile'](arg1);
+}
+
+export function Dependencies(arg1, arg2, arg3) {
+  return window['go']['api']['App']['Dependencies'](arg1, arg2, arg3);
 }
 
 export function Disconnect(arg1) {
@@ -74,8 +86,16 @@ export function Hover(arg1, arg2, arg3) {
   return window['go']['api']['App']['Hover'](arg1, arg2, arg3);
 }
 
+export function NewRoutine(arg1) {
+  return window['go']['api']['App']['NewRoutine'](arg1);
+}
+
 export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
+}
+
+export function OpenRoutine(arg1, arg2, arg3) {
+  return window['go']['api']['App']['OpenRoutine'](arg1, arg2, arg3);
 }
 
 export function Plan(arg1, arg2, arg3, arg4) {
