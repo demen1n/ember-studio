@@ -1,0 +1,117 @@
+// Completion and hover for every SQL editor. Monaco providers are global
+// per language, so each editor model is bound to its connection here.
+import * as monaco from 'monaco-editor/editor';
+
+import { Complete, Definition, Hover } from '../../wailsjs/go/api/App';
+import type { complete } from '../../wailsjs/go/models';
+
+const connOf = new Map<string, string>();
+
+// bindModel makes completion of a model use a connection; the returned
+// function unbinds it.
+export function bindModel(model: monaco.editor.ITextModel, connId: string): () => void {
+  const key = model.uri.toString();
+  connOf.set(key, connId);
+  return () => {
+    connOf.delete(key);
+  };
+}
+
+const kinds: Record<string, monaco.languages.CompletionItemKind> = {
+  table: monaco.languages.CompletionItemKind.Class,
+  view: monaco.languages.CompletionItemKind.Interface,
+  procedure: monaco.languages.CompletionItemKind.Method,
+  function: monaco.languages.CompletionItemKind.Function,
+  builtin: monaco.languages.CompletionItemKind.Function,
+  package: monaco.languages.CompletionItemKind.Module,
+  generator: monaco.languages.CompletionItemKind.Constant,
+  exception: monaco.languages.CompletionItemKind.Event,
+  field: monaco.languages.CompletionItemKind.Field,
+  alias: monaco.languages.CompletionItemKind.Variable,
+  keyword: monaco.languages.CompletionItemKind.Keyword,
+};
+
+const maxItems = 300; // the Go side caps its answer
+
+let registered = false;
+
+export function registerSqlProviders() {
+  if (registered) {
+    return;
+  }
+  registered = true;
+
+  monaco.languages.registerCompletionItemProvider('sql', {
+    triggerCharacters: ['.', ' '],
+    provideCompletionItems: async (model, position, context) => {
+      const connId = connOf.get(model.uri.toString());
+      if (!connId) {
+        return { suggestions: [] };
+      }
+      const trigger =
+        context.triggerKind === monaco.languages.CompletionTriggerKind.TriggerCharacter
+          ? (context.triggerCharacter ?? '')
+          : '';
+      const res = await Complete(connId, model.getValue(), model.getOffsetAt(position), trigger);
+      const start = model.getPositionAt(res.from);
+      const range = new monaco.Range(
+        start.lineNumber,
+        start.column,
+        position.lineNumber,
+        position.column,
+      );
+      return {
+        incomplete: res.items.length >= maxItems,
+        suggestions: res.items.map((it, i) => ({
+          label: { label: it.label, description: it.detail },
+          kind: kinds[it.kind] ?? monaco.languages.CompletionItemKind.Text,
+          detail: it.detail,
+          insertText: it.insert,
+          insertTextRules: it.snippet
+            ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+            : undefined,
+          filterText: it.label,
+          sortText: String(i).padStart(4, '0'),
+          range,
+        })),
+      };
+    },
+  });
+
+  monaco.languages.registerHoverProvider('sql', {
+    provideHover: async (model, position) => {
+      const connId = connOf.get(model.uri.toString());
+      if (!connId) {
+        return null;
+      }
+      const md = await Hover(connId, model.getValue(), model.getOffsetAt(position));
+      if (!md) {
+        return null;
+      }
+      const word = model.getWordAtPosition(position);
+      return {
+        contents: [{ value: md }],
+        range: word
+          ? new monaco.Range(
+              position.lineNumber,
+              word.startColumn,
+              position.lineNumber,
+              word.endColumn,
+            )
+          : undefined,
+      };
+    },
+  });
+}
+
+// definitionAt returns the object under a position, or null.
+export async function definitionAt(
+  model: monaco.editor.ITextModel,
+  position: monaco.IPosition,
+): Promise<complete.Definition | null> {
+  const connId = connOf.get(model.uri.toString());
+  if (!connId) {
+    return null;
+  }
+  return Definition(connId, model.getValue(), model.getOffsetAt(position));
+}

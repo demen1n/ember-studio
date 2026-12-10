@@ -153,3 +153,46 @@ func TestEditorPlan(t *testing.T) {
 	require.NotNil(t, p.Error)
 	assert.Equal(t, 13, p.Error.Offset)
 }
+
+func TestEditorCompletion(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+
+	res, err := app.Execute(conn.ID, "d", `create table "Клиенты" (id int, "Имя" varchar(10))`, nil)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	_, err = app.Commit(conn.ID, "d")
+	require.NoError(t, err)
+
+	// Offsets are UTF-16: the Cyrillic text before the cursor counts by characters.
+	text := `select 'ё', k. from "Клиенты" k`
+	cursor := len([]rune("select 'ё', k."))
+	c, err := app.Complete(conn.ID, text, cursor, ".")
+	require.NoError(t, err)
+	assert.Equal(t, cursor, c.From)
+	names := make([]string, 0, len(c.Items))
+	for _, it := range c.Items {
+		names = append(names, it.Label)
+	}
+	assert.Equal(t, []string{"id", `"Имя"`}, names, "lower case like the statement; quoted names as they are")
+
+	h, err := app.Hover(conn.ID, text, len([]rune(`select 'ё', k. from "Клие`)))
+	require.NoError(t, err)
+	assert.Contains(t, h, "таблица **Клиенты**")
+
+	d, err := app.Definition(conn.ID, text, len([]rune("select 'ё', k")))
+	require.NoError(t, err)
+	require.NotNil(t, d)
+	assert.Equal(t, "Клиенты", d.Name)
+
+	// A table created later shows up once its DDL is committed.
+	res, err = app.Execute(conn.ID, "d", "create table later_t (x int)", nil)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	_, err = app.Commit(conn.ID, "d")
+	require.NoError(t, err)
+	c, err = app.Complete(conn.ID, "select * from later", len("select * from later"), "")
+	require.NoError(t, err)
+	require.NotEmpty(t, c.Items)
+	assert.Equal(t, "later_t", c.Items[0].Label)
+}

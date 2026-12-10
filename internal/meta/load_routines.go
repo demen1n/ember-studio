@@ -46,17 +46,18 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 	all := map[routineKey]*Procedure{}
 
 	err := l.each(ctx, `select trim(rdb$procedure_name), trim(rdb$package_name), coalesce(rdb$procedure_type, 0),
-       rdb$procedure_source, rdb$description, coalesce(rdb$system_flag, 0)
+       rdb$procedure_source, rdb$description, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
   from rdb$procedures`, func(r *sql.Rows) error {
 		var (
-			p         Procedure
-			pkg       sql.NullString
-			kind, sys int64
-			src, desc sql.NullString
+			p                  Procedure
+			pkg                sql.NullString
+			kind, sys, private int64
+			src, desc          sql.NullString
 		)
-		if err := r.Scan(&p.Name, &pkg, &kind, &src, &desc, &sys); err != nil {
+		if err := r.Scan(&p.Name, &pkg, &kind, &src, &desc, &sys, &private); err != nil {
 			return err
 		}
+		p.Private = private != 0
 		p.Package = pkg.String
 		p.Kind = ProcedureKind(kind)
 		p.Source = strings.TrimSpace(src.String)
@@ -66,6 +67,8 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 		all[routineKey{p.Package, p.Name}] = &p
 		if p.Package == "" {
 			s.Procedures = append(s.Procedures, &p)
+		} else {
+			l.pkgProcs = append(l.pkgProcs, &p)
 		}
 		return nil
 	})
@@ -108,17 +111,18 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 
 	err := l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name), rdb$function_source,
        coalesce(rdb$return_argument, 0), coalesce(rdb$deterministic_flag, 0), trim(rdb$module_name),
-       trim(rdb$entrypoint), rdb$description, coalesce(rdb$system_flag, 0)
+       trim(rdb$entrypoint), rdb$description, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
   from rdb$functions`, func(r *sql.Rows) error {
 		var (
-			f                     Function
-			pkg, src, mod, entry  sql.NullString
-			desc                  sql.NullString
-			ret, deterministic, s int64
+			f                              Function
+			pkg, src, mod, entry           sql.NullString
+			desc                           sql.NullString
+			ret, deterministic, s, private int64
 		)
-		if err := r.Scan(&f.Name, &pkg, &src, &ret, &deterministic, &mod, &entry, &desc, &s); err != nil {
+		if err := r.Scan(&f.Name, &pkg, &src, &ret, &deterministic, &mod, &entry, &desc, &s, &private); err != nil {
 			return err
 		}
+		f.Private = private != 0
 		f.Package = pkg.String
 		f.Source = strings.TrimSpace(src.String)
 		f.Deterministic = deterministic == 1
@@ -138,6 +142,8 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 	for key, f := range all {
 		if key.pkg == "" {
 			s.Functions = append(s.Functions, f)
+		} else {
+			l.pkgFuncs = append(l.pkgFuncs, f)
 		}
 	}
 
@@ -190,4 +196,23 @@ func (l *loader) loadPackages(ctx context.Context, s *Schema) error {
 		s.Packages = append(s.Packages, &p)
 		return nil
 	})
+}
+
+// attachPackageMembers gives each package its procedures and functions.
+func (l *loader) attachPackageMembers(_ context.Context, s *Schema) error {
+	byName := make(map[string]*Package, len(s.Packages))
+	for _, p := range s.Packages {
+		byName[p.Name] = p
+	}
+	for _, p := range l.pkgProcs {
+		if pkg, ok := byName[p.Package]; ok {
+			pkg.Procedures = append(pkg.Procedures, p)
+		}
+	}
+	for _, f := range l.pkgFuncs {
+		if pkg, ok := byName[f.Package]; ok {
+			pkg.Functions = append(pkg.Functions, f)
+		}
+	}
+	return nil
 }

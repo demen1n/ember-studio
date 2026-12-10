@@ -18,12 +18,20 @@ export function Commit(arg1, arg2) {
   return window['go']['api']['App']['Commit'](arg1, arg2);
 }
 
+export function Complete(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['Complete'](arg1, arg2, arg3, arg4);
+}
+
 export function Connect(arg1, arg2) {
   return window['go']['api']['App']['Connect'](arg1, arg2);
 }
 
 export function Connections() {
   return window['go']['api']['App']['Connections']();
+}
+
+export function Definition(arg1, arg2, arg3) {
+  return window['go']['api']['App']['Definition'](arg1, arg2, arg3);
 }
 
 export function DeleteProfile(arg1) {
@@ -60,6 +68,10 @@ export function Fetch(arg1, arg2, arg3) {
 
 export function History(arg1, arg2) {
   return window['go']['api']['App']['History'](arg1, arg2);
+}
+
+export function Hover(arg1, arg2, arg3) {
+  return window['go']['api']['App']['Hover'](arg1, arg2, arg3);
 }
 
 export function ObjectDDL(arg1, arg2, arg3) {

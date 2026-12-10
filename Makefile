@@ -13,6 +13,7 @@ check: lint test frontend-check
 ## test: unit tests, no database
 test:
 	go test -race $(PKGS)
+	go test -count=1 -run TestCompleteSpeed ./internal/complete # timing, without -race
 
 ## test-int: start local Firebird 5 ($(FB_HOME)), run integration tests, stop it
 test-int:

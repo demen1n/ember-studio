@@ -35,3 +35,9 @@ func isRegular(name string) bool {
 func QuoteString(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
+
+// IsReserved reports whether word (any case) is a reserved word of Firebird.
+func IsReserved(word string) bool {
+	_, ok := reserved[strings.ToUpper(word)]
+	return ok
+}

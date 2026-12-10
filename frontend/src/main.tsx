@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 
 import './monaco/setup';
 import { App } from './app/App';
+import { registerSqlProviders } from './features/sql-editor/providers';
+
+registerSqlProviders();
 
 const container = document.getElementById('root');
 if (!container) {

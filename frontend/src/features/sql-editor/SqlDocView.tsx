@@ -17,6 +17,7 @@ interface SqlDocViewProps {
   onText: (id: string, text: string) => void;
   onTx: (id: string, tx: TxView) => void;
   onAutorunDone: (id: string) => void;
+  onOpenObject: (kind: string, name: string) => void;
 }
 
 interface ParamsRequest {
@@ -32,6 +33,7 @@ export function SqlDocView({
   onText,
   onTx,
   onAutorunDone,
+  onOpenObject,
 }: SqlDocViewProps) {
   const editor = useRef<CodeEditor>(undefined);
   const [ask, setAsk] = useState<ParamsRequest>();
@@ -136,6 +138,9 @@ export function SqlDocView({
         <div className="sql-doc-main">
           <div className="sql-doc-editor">
             <SqlEditor
+              path={`${connId}/${doc.id}.sql`}
+              connId={connId}
+              onOpenObject={onOpenObject}
               value={doc.text}
               onChange={(t) => {
                 onText(doc.id, t);
