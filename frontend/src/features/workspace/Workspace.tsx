@@ -1,7 +1,12 @@
+import { useState } from 'react';
+
+import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
+import { errorText } from '../../shared/errors';
 import { asEnv } from '../connections/env';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { ObjectView } from '../object-editor/ObjectView';
+import { ScriptDocView } from '../script-runner/ScriptDocView';
 import { SqlDocView } from '../sql-editor/SqlDocView';
 import { CloseTxDialog } from './CloseTxDialog';
 import { DiscardDialog } from './DiscardDialog';
@@ -23,6 +28,7 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
   const { actions, error, clearError } = useExplorerActions(connection.id, docs);
   const active = docs.active;
   const asking = docs.docs.find((d) => d.id === closing.asking);
+  const [fileError, setFileError] = useState('');
 
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
@@ -35,9 +41,15 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
         Firebird {server.version} · ODS {server.ods} · кодировка базы {server.charset}
         {connection.readOnly && ' · только чтение'}
       </div>
-      {error && (
-        <div className="error-banner" onClick={clearError}>
-          {error}
+      {(error || fileError) && (
+        <div
+          className="error-banner"
+          onClick={() => {
+            clearError();
+            setFileError('');
+          }}
+        >
+          {error || fileError}
         </div>
       )}
       <div className="workspace-body">
@@ -52,20 +64,46 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
             onNewSql={() => {
               docs.openSql('SQL', '');
             }}
+            onNewScript={() => {
+              docs.openScript();
+            }}
+            onOpenScript={() => {
+              OpenScriptFile().then(
+                (f: api.ScriptFile | null) => {
+                  if (f) docs.openScript(f);
+                },
+                (e: unknown) => {
+                  setFileError(errorText(e));
+                },
+              );
+            }}
           />
           {docs.docs.map((d) => (
             <div key={d.id} className="doc-body" hidden={d.id !== active?.id}>
-              {d.type === 'sql' ? (
+              {d.type === 'sql' && (
                 <SqlDocView
                   connId={connection.id}
                   profileId={connection.profileId}
+                  prod={env === 'prod'}
                   doc={d}
                   onText={docs.setText}
                   onTx={closing.onTx}
                   onAutorunDone={docs.clearAutorun}
                   onOpenObject={docs.openObject}
                 />
-              ) : (
+              )}
+              {d.type === 'script' && (
+                <ScriptDocView
+                  connId={connection.id}
+                  prod={env === 'prod'}
+                  doc={d}
+                  onChange={docs.patchScript}
+                  onOpenScript={docs.openScript}
+                  onDirty={closing.onEdited}
+                  onOpenObject={docs.openObject}
+                />
+              )}
+              {d.type === 'object' && (
                 <ObjectView
                   connId={connection.id}
                   docId={d.id}
@@ -83,9 +121,14 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
           )}
         </div>
       </div>
-      {asking?.type === 'object' && (
+      {(asking?.type === 'object' || asking?.type === 'script') && (
         <DiscardDialog
           title={docTitle(asking)}
+          message={
+            asking.type === 'script'
+              ? 'Скрипт не сохранён в файл, изменения пропадут.'
+              : 'Изменения не скомпилированы и пропадут.'
+          }
           onDiscard={closing.discard}
           onCancel={closing.cancel}
         />

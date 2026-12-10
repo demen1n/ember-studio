@@ -10,6 +10,10 @@ export function Cancel(arg1, arg2) {
   return window['go']['api']['App']['Cancel'](arg1, arg2);
 }
 
+export function CancelScript(arg1, arg2) {
+  return window['go']['api']['App']['CancelScript'](arg1, arg2);
+}
+
 export function CheckRoutine(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CheckRoutine'](arg1, arg2, arg3, arg4);
 }
@@ -98,12 +102,20 @@ export function OpenRoutine(arg1, arg2, arg3) {
   return window['go']['api']['App']['OpenRoutine'](arg1, arg2, arg3);
 }
 
+export function OpenScriptFile() {
+  return window['go']['api']['App']['OpenScriptFile']();
+}
+
 export function Plan(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['Plan'](arg1, arg2, arg3, arg4);
 }
 
 export function PlanRun(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['PlanRun'](arg1, arg2, arg3, arg4);
+}
+
+export function PrepareScript(arg1) {
+  return window['go']['api']['App']['PrepareScript'](arg1);
 }
 
 export function Profiles() {
@@ -122,6 +134,10 @@ export function Rollback(arg1, arg2) {
   return window['go']['api']['App']['Rollback'](arg1, arg2);
 }
 
+export function RunScript(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['RunScript'](arg1, arg2, arg3, arg4);
+}
+
 export function SaveBlob(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['SaveBlob'](arg1, arg2, arg3, arg4);
 }
@@ -132,6 +148,10 @@ export function SaveDrafts(arg1, arg2) {
 
 export function SaveProfile(arg1) {
   return window['go']['api']['App']['SaveProfile'](arg1);
+}
+
+export function SaveScriptFile(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['SaveScriptFile'](arg1, arg2, arg3, arg4);
 }
 
 export function SelectQuery(arg1) {

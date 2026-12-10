@@ -3,9 +3,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
 import { config } from '../../wailsjs/go/models';
 
+// ScriptFile is the part of api.ScriptFile a script tab starts from.
+interface ScriptFile {
+  name: string;
+  path: string;
+  encoding: string;
+  text: string;
+}
+
 export type SqlDoc = { id: string; type: 'sql'; title: string; text: string; autorun?: boolean };
 export type ObjectDoc = { id: string; type: 'object'; kind: string; name: string };
-export type Doc = SqlDoc | ObjectDoc;
+// ScriptDoc is a script file; saved is the text as it is on disk.
+export type ScriptDoc = {
+  id: string;
+  type: 'script';
+  title: string;
+  path: string;
+  encoding: string;
+  text: string;
+  saved: string;
+};
+export type Doc = SqlDoc | ObjectDoc | ScriptDoc;
 
 // Doc IDs also name the tab transaction on the Go side: unique per session.
 const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
@@ -20,7 +38,7 @@ const newTitles: Record<string, string> = {
 };
 
 export function docTitle(d: Doc): string {
-  if (d.type === 'sql') return d.title;
+  if (d.type === 'sql' || d.type === 'script') return d.title;
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
 
@@ -88,6 +106,27 @@ export function useDocs(profileId: string) {
     setActiveId(doc.id);
   }, []);
 
+  // openScript opens a script file in a tab, or a new empty script.
+  const openScript = useCallback((f?: ScriptFile) => {
+    const doc: ScriptDoc = {
+      id: nextId(),
+      type: 'script',
+      title: f?.name ?? 'скрипт',
+      path: f?.path ?? '',
+      encoding: f?.encoding ?? 'UTF-8',
+      text: f?.text ?? '',
+      saved: f?.text ?? '',
+    };
+    setDocs((list) => [...list, doc]);
+    setActiveId(doc.id);
+  }, []);
+
+  const patchScript = useCallback((id: string, patch: Partial<ScriptDoc>) => {
+    setDocs((list) =>
+      list.map((d) => (d.id === id && d.type === 'script' ? { ...d, ...patch } : d)),
+    );
+  }, []);
+
   const setText = useCallback((id: string, text: string) => {
     setDocs((list) => list.map((d) => (d.id === id && d.type === 'sql' ? { ...d, text } : d)));
   }, []);
@@ -118,6 +157,8 @@ export function useDocs(profileId: string) {
     setText,
     clearAutorun,
     renameObject,
+    openScript,
+    patchScript,
     close,
   };
 }
