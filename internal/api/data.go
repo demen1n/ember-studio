@@ -139,13 +139,19 @@ func quoteNames(names []string) string {
 	return strings.Join(q, ", ")
 }
 
+// ColumnValue is a value of a column; nil is NULL.
+type ColumnValue struct {
+	Column string  `json:"column"`
+	Value  *string `json:"value"`
+}
+
 // RowEdit is a change of one row. Key holds the primary key of the row as
 // it was read; Values the changed columns, or every given column of a new
-// row. A nil value is NULL.
+// row.
 type RowEdit struct {
-	Op     string             `json:"op"` // update, insert, delete
-	Key    map[string]*string `json:"key"`
-	Values map[string]*string `json:"values"`
+	Op     string        `json:"op"` // update, insert, delete
+	Key    []ColumnValue `json:"key"`
+	Values []ColumnValue `json:"values"`
 }
 
 // SaveResult is the outcome of SaveRows. On a failure nothing of the
@@ -235,12 +241,12 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 		if len(e.Key) == 0 {
 			return "", fmt.Errorf("no key: %w", ErrBadEdit)
 		}
-		var conds []string
-		for _, k := range sortedKeys(e.Key) {
-			if e.Key[k] == nil {
-				return "", fmt.Errorf("NULL in key %s: %w", k, ErrBadEdit)
+		conds := make([]string, 0, len(e.Key))
+		for _, k := range e.Key {
+			if k.Value == nil {
+				return "", fmt.Errorf("NULL in key %s: %w", k.Column, ErrBadEdit)
 			}
-			conds = append(conds, fbtypes.QuoteIdent(k)+" = "+arg(e.Key[k]))
+			conds = append(conds, fbtypes.QuoteIdent(k.Column)+" = "+arg(k.Value))
 		}
 		return " WHERE " + strings.Join(conds, " AND "), nil
 	}
@@ -250,9 +256,9 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 		if len(e.Values) == 0 {
 			return st, fmt.Errorf("nothing to update: %w", ErrBadEdit)
 		}
-		var sets []string
-		for _, c := range sortedKeys(e.Values) {
-			sets = append(sets, fbtypes.QuoteIdent(c)+" = "+arg(e.Values[c]))
+		sets := make([]string, 0, len(e.Values))
+		for _, c := range e.Values {
+			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+arg(c.Value))
 		}
 		w, err := where()
 		st.sql, st.one = "UPDATE "+t+" SET "+strings.Join(sets, ", ")+w, true
@@ -266,10 +272,10 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 			st.sql = "INSERT INTO " + t + " DEFAULT VALUES"
 			return st, nil
 		}
-		cols := sortedKeys(e.Values)
-		marks := make([]string, len(cols))
-		for i, c := range cols {
-			marks[i] = arg(e.Values[c])
+		cols := make([]string, len(e.Values))
+		marks := make([]string, len(e.Values))
+		for i, c := range e.Values {
+			cols[i], marks[i] = c.Column, arg(c.Value)
 		}
 		st.sql = "INSERT INTO " + t + " (" + quoteNames(cols) + ") VALUES (" + strings.Join(marks, ", ") + ")"
 		return st, nil
@@ -302,12 +308,10 @@ func checkParams(charset string, params map[string]*string) error {
 
 // checkValues is checkParams for the columns of a row edit.
 func checkValues(charset string, e RowEdit) error {
-	for _, m := range []map[string]*string{e.Values, e.Key} {
-		for _, k := range sortedKeys(m) {
-			if v := m[k]; v != nil {
-				if err := fb.CheckText(charset, *v); err != nil {
-					return fmt.Errorf("%s: %w", k, err)
-				}
+	for _, c := range slices.Concat(e.Values, e.Key) {
+		if c.Value != nil {
+			if err := fb.CheckText(charset, *c.Value); err != nil {
+				return fmt.Errorf("%s: %w", c.Column, err)
 			}
 		}
 	}

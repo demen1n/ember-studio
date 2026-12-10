@@ -50,15 +50,15 @@ func ptr(s string) *string { return &s }
 func TestEditSQL(t *testing.T) {
 	t.Parallel()
 	st, err := editSQL("Orders", RowEdit{
-		Op: "update", Key: map[string]*string{"ID": ptr("5"), "A": ptr("x")},
-		Values: map[string]*string{"NAME": ptr("new"), "NOTE": nil},
+		Op: "update", Key: []ColumnValue{{"A", ptr("x")}, {"ID", ptr("5")}},
+		Values: []ColumnValue{{"NAME", ptr("new")}, {"NOTE", nil}},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, `UPDATE "Orders" SET NAME = ?, NOTE = ? WHERE A = ? AND ID = ?`, st.sql)
 	assert.Equal(t, map[string]*string{"1": ptr("new"), "2": nil, "3": ptr("x"), "4": ptr("5")}, st.params)
 	assert.True(t, st.one)
 
-	st, err = editSQL("T", RowEdit{Op: "insert", Values: map[string]*string{"B": ptr("2"), "A": ptr("1")}})
+	st, err = editSQL("T", RowEdit{Op: "insert", Values: []ColumnValue{{"A", ptr("1")}, {"B", ptr("2")}}})
 	require.NoError(t, err)
 	assert.Equal(t, "INSERT INTO T (A, B) VALUES (?, ?)", st.sql)
 	assert.False(t, st.one)
@@ -67,14 +67,14 @@ func TestEditSQL(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "INSERT INTO T DEFAULT VALUES", st.sql)
 
-	st, err = editSQL("T", RowEdit{Op: "delete", Key: map[string]*string{"ID": ptr("1")}})
+	st, err = editSQL("T", RowEdit{Op: "delete", Key: []ColumnValue{{"ID", ptr("1")}}})
 	require.NoError(t, err)
 	assert.Equal(t, "DELETE FROM T WHERE ID = ?", st.sql)
 
 	for _, e := range []RowEdit{
 		{Op: "delete"},
-		{Op: "delete", Key: map[string]*string{"ID": nil}},
-		{Op: "update", Key: map[string]*string{"ID": ptr("1")}},
+		{Op: "delete", Key: []ColumnValue{{"ID", nil}}},
+		{Op: "update", Key: []ColumnValue{{"ID", ptr("1")}}},
 		{Op: "merge"},
 	} {
 		_, err := editSQL("T", e)

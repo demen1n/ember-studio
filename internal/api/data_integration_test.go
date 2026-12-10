@@ -48,11 +48,9 @@ func TestSaveRows(t *testing.T) {
 			assert.Equal(t, "кофе", rows[0][1])
 
 			res, err := app.SaveRows(conn.ID, "data", "GOODS", []RowEdit{
-				{Op: "update", Key: map[string]*string{"ID": ptr("1")}, Values: map[string]*string{
-					"NAME": ptr("чай «Ёж»"), "NOTE": ptr("длинный текст №1"), "MADE": nil,
-				}},
-				{Op: "insert", Values: map[string]*string{"ID": ptr("3"), "NAME": ptr("какао"), "PRICE": ptr("7.25")}},
-				{Op: "delete", Key: map[string]*string{"ID": ptr("2")}},
+				{Op: "update", Key: []ColumnValue{{"ID", ptr("1")}}, Values: []ColumnValue{{"NAME", ptr("чай «Ёж»")}, {"NOTE", ptr("длинный текст №1")}, {"MADE", nil}}},
+				{Op: "insert", Values: []ColumnValue{{"ID", ptr("3")}, {"NAME", ptr("какао")}, {"PRICE", ptr("7.25")}}},
+				{Op: "delete", Key: []ColumnValue{{"ID", ptr("2")}}},
 			}, true)
 			require.NoError(t, err)
 			require.Nil(t, res.Error)
@@ -69,8 +67,8 @@ func TestSaveRows(t *testing.T) {
 			_, err = app.Execute(conn.ID, "sql", "insert into nokey values (1)", nil)
 			require.NoError(t, err)
 			res, err = app.SaveRows(conn.ID, "sql", "GOODS", []RowEdit{
-				{Op: "update", Key: map[string]*string{"ID": ptr("1")}, Values: map[string]*string{"NAME": ptr("x")}},
-				{Op: "update", Key: map[string]*string{"ID": ptr("99")}, Values: map[string]*string{"NAME": ptr("y")}},
+				{Op: "update", Key: []ColumnValue{{"ID", ptr("1")}}, Values: []ColumnValue{{"NAME", ptr("x")}}},
+				{Op: "update", Key: []ColumnValue{{"ID", ptr("99")}}, Values: []ColumnValue{{"NAME", ptr("y")}}},
 			}, false)
 			require.NoError(t, err)
 			assert.Equal(t, 1, res.Failed)
@@ -84,7 +82,7 @@ func TestSaveRows(t *testing.T) {
 
 			// text the connection cannot hold is refused, not sent as ''
 			res, err = app.SaveRows(conn.ID, "sql", "GOODS", []RowEdit{
-				{Op: "update", Key: map[string]*string{"ID": ptr("1")}, Values: map[string]*string{"NAME": ptr("☕")}},
+				{Op: "update", Key: []ColumnValue{{"ID", ptr("1")}}, Values: []ColumnValue{{"NAME", ptr("☕")}}},
 			}, false)
 			require.NoError(t, err)
 			if cs == "WIN1251" {
