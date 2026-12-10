@@ -8,6 +8,7 @@ import type { ExplorerActions } from '../explorer/ExplorerTree';
 interface Docs {
   openObject: (kind: string, name: string) => void;
   openSql: (title: string, text: string, autorun?: boolean) => void;
+  openImport: (table: string) => void;
 }
 
 // useExplorerActions turns explorer commands into tabs of the workspace.
@@ -32,6 +33,9 @@ export function useExplorerActions(connId: string, docs: Docs) {
             docs.openSql(name, sql, true);
           }),
         );
+      },
+      importData: (_kind, name) => {
+        docs.openImport(name);
       },
       createScript: (kind, name) => {
         run(

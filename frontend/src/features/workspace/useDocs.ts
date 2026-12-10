@@ -23,7 +23,9 @@ export type ScriptDoc = {
   text: string;
   saved: string;
 };
-export type Doc = SqlDoc | ObjectDoc | ScriptDoc;
+// ImportDoc is the wizard that loads a file into a table.
+export type ImportDoc = { id: string; type: 'import'; table: string };
+export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc;
 
 // Doc IDs also name the tab transaction on the Go side: unique per session.
 const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
@@ -40,6 +42,7 @@ const newTitles: Record<string, string> = {
 
 export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
+  if (d.type === 'import') return d.table;
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
 
@@ -101,6 +104,21 @@ export function useDocs(profileId: string) {
     [docs],
   );
 
+  // openImport opens the import wizard of a table, one tab per table.
+  const openImport = useCallback(
+    (table: string) => {
+      const found = docs.find((d) => d.type === 'import' && d.table === table);
+      if (found) {
+        setActiveId(found.id);
+        return;
+      }
+      const doc: ImportDoc = { id: nextId(), type: 'import', table };
+      setDocs((list) => [...list, doc]);
+      setActiveId(doc.id);
+    },
+    [docs],
+  );
+
   const openSql = useCallback((title: string, text: string, autorun = false) => {
     const doc: SqlDoc = { id: nextId(), type: 'sql', title, text, autorun };
     setDocs((list) => [...list, doc]);
@@ -155,6 +173,7 @@ export function useDocs(profileId: string) {
     setActiveId,
     openObject,
     openSql,
+    openImport,
     setText,
     clearAutorun,
     renameObject,

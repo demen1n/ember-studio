@@ -5,6 +5,7 @@ import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { asEnv } from '../connections/env';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
+import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
 import { SqlDocView } from '../sql-editor/SqlDocView';
@@ -103,6 +104,16 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
                   onOpenObject={docs.openObject}
                 />
               )}
+              {d.type === 'import' && (
+                <ImportWizard
+                  connId={connection.id}
+                  table={d.table}
+                  prod={env === 'prod'}
+                  onDirty={(dirty) => {
+                    closing.onEdited(d.id, dirty);
+                  }}
+                />
+              )}
               {d.type === 'object' && (
                 <ObjectView
                   connId={connection.id}
@@ -123,15 +134,17 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
           )}
         </div>
       </div>
-      {(asking?.type === 'object' || asking?.type === 'script') && (
+      {(asking?.type === 'object' || asking?.type === 'script' || asking?.type === 'import') && (
         <DiscardDialog
           title={docTitle(asking)}
           message={
-            asking.type === 'script'
-              ? 'Скрипт не сохранён в файл, изменения пропадут.'
-              : asking.kind === 'table'
-                ? 'Изменения таблицы не применены и пропадут.'
-                : 'Изменения не скомпилированы и пропадут.'
+            asking.type === 'import'
+              ? 'Идёт загрузка: она будет остановлена, незафиксированная пачка отменена.'
+              : asking.type === 'script'
+                ? 'Скрипт не сохранён в файл, изменения пропадут.'
+                : asking.kind === 'table'
+                  ? 'Изменения таблицы не применены и пропадут.'
+                  : 'Изменения не скомпилированы и пропадут.'
           }
           onDiscard={closing.discard}
           onCancel={closing.cancel}

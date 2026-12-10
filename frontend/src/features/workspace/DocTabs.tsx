@@ -11,7 +11,7 @@ interface DocTabsProps {
   onOpenScript: () => void;
 }
 
-const icons = { sql: 'SQL', script: 'скрипт' };
+const icons = { sql: 'SQL', script: 'скрипт', import: 'импорт' };
 
 export function DocTabs(props: DocTabsProps) {
   const { docs, activeId, dirty, onSelect, onClose, onNewSql, onNewScript, onOpenScript } = props;
