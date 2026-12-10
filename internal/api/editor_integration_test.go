@@ -44,14 +44,23 @@ func (u *recordUI) seen() []string {
 
 func connectStand(t *testing.T) (testApp, Connection) {
 	t.Helper()
+	return connectCharset(t, "UTF8")
+}
+
+// connectCharset connects to a new database of a character set, with the
+// connection in the same character set.
+func connectCharset(t *testing.T, charset string) (testApp, Connection) {
+	t.Helper()
 	srv := fbtest.Servers(t)[0]
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
-	p := fbtest.CreateDB(ctx, t, srv, "UTF8")
+	p := fbtest.CreateDB(ctx, t, srv, charset)
 
 	app := newTestApp(t)
 	saved, err := app.SaveProfile(ProfileInput{
-		Profile:  Profile{Name: "stand", Host: p.Host, Port: p.Port, Database: p.Database, User: p.User},
+		Profile: Profile{
+			Name: "stand", Host: p.Host, Port: p.Port, Database: p.Database, User: p.User, Charset: charset,
+		},
 		Password: p.Password,
 	})
 	require.NoError(t, err)

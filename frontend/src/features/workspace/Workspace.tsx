@@ -109,9 +109,11 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
                   docId={d.id}
                   kind={d.kind}
                   name={d.name}
+                  prod={env === 'prod'}
                   onOpenObject={docs.openObject}
                   onRenamed={docs.renameObject}
                   onDirty={closing.onEdited}
+                  onClose={docs.close}
                 />
               )}
             </div>
@@ -127,7 +129,9 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
           message={
             asking.type === 'script'
               ? 'Скрипт не сохранён в файл, изменения пропадут.'
-              : 'Изменения не скомпилированы и пропадут.'
+              : asking.kind === 'table'
+                ? 'Изменения таблицы не применены и пропадут.'
+                : 'Изменения не скомпилированы и пропадут.'
           }
           onDiscard={closing.discard}
           onCancel={closing.cancel}

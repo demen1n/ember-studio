@@ -1,0 +1,78 @@
+//go:build integration
+
+package api
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/fbstudio/internal/ddl"
+	"github.com/demen1n/fbstudio/internal/script"
+)
+
+func TestTableEditor(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+	ui := &recordUI{}
+	app.ui = ui
+
+	info, err := app.TableEditorInfo(conn.ID)
+	require.NoError(t, err)
+	assert.GreaterOrEqual(t, info.Major, 3)
+	assert.NotEmpty(t, info.Charsets)
+	assert.Equal(t, "INTEGER", info.Types[1].Name)
+
+	// a new table
+	tb := app.NewTable()
+	tb.Name = "EDITED"
+	tb.Columns = append(tb.Columns, ddl.Column{Name: "NAME", Type: ddl.TypeSpec{Name: "VARCHAR", Length: 20}})
+	plan, err := app.PlanTable(conn.ID, nil, *tb)
+	require.NoError(t, err)
+	require.Empty(t, plan.Plan.Blocked)
+	_, _, done := runScript(t, app, ui, conn.ID, plan.Script, script.Options{AutoDDL: true})
+	require.Zero(t, done.Failed, done.Error)
+
+	again, err := app.PlanTable(conn.ID, nil, *tb)
+	require.NoError(t, err)
+	assert.Contains(t, again.Plan.Blocked, "таблица EDITED уже есть")
+
+	// an edit of it
+	orig, err := app.OpenTable(conn.ID, "EDITED")
+	require.NoError(t, err)
+	edited := *orig
+	edited.Columns = append([]ddl.Column{}, orig.Columns...)
+	edited.Columns[1].Type.Length = 10
+	plan, err = app.PlanTable(conn.ID, orig, edited)
+	require.NoError(t, err)
+	assert.NotEmpty(t, plan.Plan.Blocked, "Firebird does not narrow a column")
+
+	edited.Columns[1].Type.Length = 30
+	edited.Columns[1].Description = "имя"
+	plan, err = app.PlanTable(conn.ID, orig, edited)
+	require.NoError(t, err)
+	assert.False(t, plan.Changed)
+	require.Empty(t, plan.Plan.Blocked)
+	assert.False(t, plan.Plan.Dangerous())
+	_, _, done = runScript(t, app, ui, conn.ID, plan.Script, script.Options{AutoDDL: true})
+	require.Zero(t, done.Failed, done.Error)
+
+	now, err := app.OpenTable(conn.ID, "EDITED")
+	require.NoError(t, err)
+	assert.Equal(t, 30, now.Columns[1].Type.Length, "metadata were reloaded")
+	assert.Equal(t, "имя", now.Columns[1].Description)
+
+	// the opened version is stale now
+	plan, err = app.PlanTable(conn.ID, orig, edited)
+	require.NoError(t, err)
+	assert.True(t, plan.Changed)
+	assert.Equal(t, 30, plan.Server.Columns[1].Type.Length)
+
+	drop, err := app.PlanDropTable(conn.ID, "EDITED")
+	require.NoError(t, err)
+	_, _, done = runScript(t, app, ui, conn.ID, drop.Script, script.Options{AutoDDL: true})
+	require.Zero(t, done.Failed, done.Error)
+	_, err = app.OpenTable(conn.ID, "EDITED")
+	require.ErrorIs(t, err, ErrNotTable)
+}

@@ -1,0 +1,295 @@
+import type { ColDef, GridApi, RowClassRules } from 'ag-grid-community';
+import { AgGridReact } from 'ag-grid-react';
+import { useMemo, useRef, useState } from 'react';
+
+import { gridTheme } from '../../app/grid';
+import type { query } from '../../wailsjs/go/models';
+
+// SortKey is an order by a column of the result.
+export interface SortKey {
+  column: string;
+  desc: boolean;
+}
+import { isBlobRef } from '../results/blob';
+import { CellView } from '../results/CellView';
+import { cellChanged, type DataRow } from './model';
+import { TextDialog, type TextTarget } from './TextDialog';
+import type { useDataEditor } from './useDataEditor';
+
+export type DataEditor = ReturnType<typeof useDataEditor>;
+
+interface DataGridProps {
+  connId: string;
+  docId: string;
+  columns: query.Column[];
+  ed: DataEditor;
+  prod: boolean;
+  onSort?: (keys: SortKey[]) => void; // server-side order; none without it
+  onReload: () => void;
+}
+
+const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);
+
+// DataGrid shows a result and edits it: cells, new rows, deleted rows,
+// NULL and long text. Changes are marked until they are saved.
+export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }: DataGridProps) {
+  const gridApi = useRef<GridApi<DataRow>>(undefined);
+  const [text, setText] = useState<TextTarget>();
+  const [confirm, setConfirm] = useState(false);
+  const src = ed.src;
+  const readOnly = !src || src.readOnly !== '';
+
+  const editable = (r: DataRow | undefined, i: number) =>
+    !readOnly && !!r && !r.deleted && !!src.columns[i]?.editable && !isBlobRef(r.cur[i]);
+
+  const openText = (r: DataRow, i: number) => {
+    setText({
+      rowId: r.id,
+      row: rowIndex(r),
+      col: i,
+      title: `${columns[i]?.name ?? ''}, ${r.orig ? `строка ${String(rowIndex(r) + 1)}` : 'новая строка'}`,
+      value: r.cur[i],
+    });
+  };
+
+  const columnDefs = useMemo<ColDef<DataRow>[]>(
+    () => [
+      {
+        headerName: '#',
+        width: 70,
+        pinned: 'left',
+        sortable: false,
+        editable: false,
+        valueGetter: (p) => (p.data?.orig ? rowIndex(p.data) + 1 : '+'),
+        cellClass: 'cell-rownum',
+      },
+      ...columns.map((c, i): ColDef<DataRow> => ({
+        headerName: c.name,
+        headerTooltip: `${c.type}${src?.columns[i]?.key ? ', ключ' : ''}${src?.columns[i]?.editable === false ? ', не изменяется' : ''}`,
+        colId: String(i),
+        valueGetter: (p) => p.data?.cur[i],
+        valueSetter: (p) => {
+          ed.setCell(p.data.id, i, p.newValue ?? '');
+          return false;
+        },
+        editable: (p) => editable(p.data, i),
+        cellRenderer: CellView,
+        cellRendererParams: {
+          col: i,
+          onBlob: (row: number, col: number) => {
+            const data = gridApi.current?.getDisplayedRowAtIndex(row)?.data;
+            if (data) openText(data, col);
+          },
+        },
+        cellClassRules: { 'cell-changed': (p) => !!p.data && cellChanged(p.data, i) },
+        sortable: !!onSort && !isBlobType(c.type),
+        comparator: () => 0, // the server sorts
+      })),
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest state through refs of the grid
+    [columns, src, readOnly, onSort],
+  );
+
+  const rowClassRules = useMemo<RowClassRules<DataRow>>(
+    () => ({
+      'row-deleted': (p) => !!p.data?.deleted,
+      'row-new': (p) => p.data?.orig === null,
+      'row-failed': (p) => p.data?.id === ed.failed,
+    }),
+    [ed.failed],
+  );
+
+  const focused = (): [DataRow, number] | undefined => {
+    const f = gridApi.current?.getFocusedCell();
+    if (!f) return undefined;
+    const node = gridApi.current?.getDisplayedRowAtIndex(f.rowIndex);
+    const col = Number(f.column.getColId());
+    return node?.data && !Number.isNaN(col) ? [node.data, col] : undefined;
+  };
+
+  const selectedIds = () => {
+    const sel = gridApi.current?.getSelectedRows().map((r) => r.id) ?? [];
+    const f = focused();
+    return sel.length > 0 ? sel : f ? [f[0].id] : [];
+  };
+
+  const save = () => {
+    setConfirm(false);
+    ed.save(onReload);
+  };
+
+  return (
+    <div className="query-grid data-grid">
+      <div className="data-toolbar">
+        {readOnly ? (
+          <span className="muted">{src?.readOnly ? `только чтение: ${src.readOnly}` : ''}</span>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                const id = ed.addRow();
+                requestAnimationFrame(() => {
+                  const node = gridApi.current?.getRowNode(id);
+                  if (node?.rowIndex != null) gridApi.current?.ensureIndexVisible(node.rowIndex);
+                });
+              }}
+            >
+              + строка
+            </button>
+            <button
+              type="button"
+              title="Пометить выбранные строки на удаление (повторно — снять)"
+              onClick={() => {
+                ed.toggleDelete(selectedIds());
+              }}
+            >
+              Удалить
+            </button>
+            <button
+              type="button"
+              title="Записать NULL в текущую ячейку"
+              onClick={() => {
+                const f = focused();
+                if (f && editable(f[0], f[1])) ed.setCell(f[0].id, f[1], null);
+              }}
+            >
+              NULL
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          title="Открыть текущую ячейку в текстовом редакторе"
+          onClick={() => {
+            const f = focused();
+            if (f) openText(f[0], f[1]);
+          }}
+        >
+          Текст…
+        </button>
+        {!readOnly && (
+          <>
+            <button
+              type="button"
+              className="primary"
+              disabled={ed.pending === 0 || ed.busy}
+              onClick={() => {
+                if (prod) setConfirm(true);
+                else save();
+              }}
+            >
+              Сохранить{ed.pending > 0 ? ` (${String(ed.pending)})` : ''}
+            </button>
+            <button type="button" disabled={ed.pending === 0 || ed.busy} onClick={ed.revert}>
+              Отменить правки
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          disabled={ed.busy || ed.pending > 0}
+          onClick={onReload}
+          title="Перечитать"
+        >
+          ⟳
+        </button>
+        {ed.status && (
+          <span className={ed.status.ok ? 'status-ok' : 'status-error'} title={ed.status.text}>
+            {ed.status.text}
+          </span>
+        )}
+      </div>
+      <div className="query-grid-body">
+        <AgGridReact<DataRow>
+          theme={gridTheme}
+          columnDefs={columnDefs}
+          rowData={ed.rows}
+          getRowId={(p) => p.data.id}
+          defaultColDef={{ resizable: true, minWidth: 60 }}
+          rowClassRules={rowClassRules}
+          rowSelection={{
+            mode: 'multiRow',
+            checkboxes: false,
+            headerCheckbox: false,
+            enableClickSelection: true,
+          }}
+          singleClickEdit={false}
+          stopEditingWhenCellsLoseFocus
+          onGridReady={(e) => {
+            gridApi.current = e.api;
+          }}
+          onSortChanged={(e) => {
+            if (!onSort) return;
+            const keys = e.api
+              .getColumnState()
+              .filter((c) => c.sort)
+              .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0))
+              .map((c) => ({
+                column: columns[Number(c.colId)]?.name ?? '',
+                desc: c.sort === 'desc',
+              }));
+            onSort(keys);
+          }}
+        />
+      </div>
+      <div className="query-grid-footer">
+        Строк: {ed.rows.filter((r) => r.orig).length}
+        {ed.more && (
+          <button type="button" disabled={ed.busy} onClick={ed.fetchMore}>
+            Ещё 200
+          </button>
+        )}
+      </div>
+      {text && (
+        <TextDialog
+          connId={connId}
+          docId={docId}
+          target={text}
+          readOnly={
+            !editable(
+              ed.rows.find((r) => r.id === text.rowId),
+              text.col,
+            ) && !isBlobRef(text.value)
+              ? true
+              : readOnly || !src.columns[text.col]?.editable
+          }
+          onApply={(v) => {
+            ed.setCell(text.rowId, text.col, v);
+            setText(undefined);
+          }}
+          onClose={() => {
+            setText(undefined);
+          }}
+        />
+      )}
+      {confirm && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <h2>Сохранить изменения в PROD?</h2>
+            <div>Изменённых строк: {ed.pending}. Изменения будут закоммичены сразу.</div>
+            <div className="actions">
+              <span className="grow" />
+              <button type="button" className="danger" onClick={save}>
+                Сохранить
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setConfirm(false);
+                }}
+              >
+                Отмена
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function isBlobType(t: string) {
+  return t === 'BLOB';
+}

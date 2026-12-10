@@ -122,6 +122,12 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
 
   const fetch = useCallback((n: number) => Fetch(connId, docId, n), [connId, docId]);
 
+  // again runs the last statement once more, for the editable result.
+  const again = useCallback(() => {
+    const l = last.current;
+    return l ? Execute(connId, docId, l.sql, l.params) : Promise.reject(new Error('нет запроса'));
+  }, [connId, docId]);
+
   const cancel = useCallback(() => {
     Cancel(connId, docId).catch(() => undefined);
   }, [connId, docId]);
@@ -153,6 +159,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     run,
     endTx,
     fetch,
+    again,
     cancel,
     exportAs,
   };

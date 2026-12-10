@@ -1,6 +1,9 @@
 import { useCallback, useState, type ReactNode } from 'react';
 
-import type { api } from '../../wailsjs/go/models';
+import { ResultSource } from '../../wailsjs/go/api/App';
+import type { api, query } from '../../wailsjs/go/models';
+import { errorText } from '../../shared/errors';
+import { EditableResult } from '../data-editor/EditableResult';
 import { BlobViewer } from '../results/BlobViewer';
 import type { BlobRef } from '../results/blob';
 import { QueryGrid } from '../results/QueryGrid';
@@ -19,6 +22,10 @@ interface ResultPanelProps {
   onTab: (tab: ResultTab) => void;
   plan: ReactNode;
   script: ReactNode;
+  prod: boolean;
+  lastSql: string;
+  again: () => Promise<api.ExecResult>;
+  onTx: (tx: query.TxState) => void;
 }
 
 export type ResultTab = 'result' | 'plan' | 'script';
@@ -52,7 +59,13 @@ export function ResultPanel({
   onTab,
   plan,
   script,
+  prod,
+  lastSql,
+  again,
+  onTx,
 }: ResultPanelProps) {
+  const [editing, setEditing] = useState<{ key: number; src: api.DataSource }>();
+  const edit = editing && result && editing.key === result.key ? editing : undefined;
   const [blob, setBlob] = useState<{ row: number; col: number; ref: BlobRef }>();
   const [gridError, setGridError] = useState('');
 
@@ -92,7 +105,20 @@ export function ResultPanel({
             <pre>{error.message}</pre>
           </div>
         )}
-        {!error && result && result.columns.length > 0 && (
+        {!error && edit && (
+          <EditableResult
+            connId={connId}
+            docId={docId}
+            prod={prod}
+            src={edit.src}
+            execute={again}
+            onTx={onTx}
+            onClose={() => {
+              setEditing(undefined);
+            }}
+          />
+        )}
+        {!error && !edit && result && result.columns.length > 0 && (
           <QueryGrid
             key={result.key}
             columns={result.columns}
@@ -112,6 +138,28 @@ export function ResultPanel({
       <div className="status-line">
         {running && 'Выполняется…'}
         {!running && result && !error && summary(result)}
+        {!running && result && !error && !edit && result.columns.length > 0 && (
+          <button
+            type="button"
+            className="link"
+            title="Править строки результата (SELECT из одной таблицы с первичным ключом)"
+            onClick={() => {
+              setGridError('');
+              const key = result.key;
+              ResultSource(connId, lastSql).then(
+                (src) => {
+                  if (src.readOnly) setGridError(`правка недоступна: ${src.readOnly}`);
+                  else setEditing({ key, src });
+                },
+                (e: unknown) => {
+                  setGridError(errorText(e));
+                },
+              );
+            }}
+          >
+            ✎ править
+          </button>
+        )}
         {message && <span className="message">{message}</span>}
         {gridError && <span className="message">{gridError}</span>}
       </div>

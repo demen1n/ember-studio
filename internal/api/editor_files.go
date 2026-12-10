@@ -76,6 +76,9 @@ func (a *App) Export(connID, docID, sql string, params map[string]*string, forma
 	if err != nil {
 		return ExportResult{}, err
 	}
+	if err := checkParams(s.conn.Charset(), params); err != nil {
+		return ExportResult{}, err
+	}
 	path, err := a.ui.SaveFile("Экспорт результата", "result."+format, "*."+format)
 	if err != nil || path == "" {
 		return ExportResult{}, err

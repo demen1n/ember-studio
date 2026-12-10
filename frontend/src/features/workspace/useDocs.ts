@@ -35,6 +35,7 @@ const newTitles: Record<string, string> = {
   function: 'новая функция',
   package: 'новый пакет',
   trigger: 'новый триггер',
+  table: 'новая таблица',
 };
 
 export function docTitle(d: Doc): string {

@@ -9,6 +9,7 @@ import (
 // Schema is the metadata of one database. Every slice is sorted by name.
 type Schema struct {
 	Charset    string // default character set of the database
+	Charsets   []Charset
 	Domains    []*Domain
 	Tables     []*Table // tables and global temporary tables
 	Views      []*View
@@ -20,6 +21,12 @@ type Schema struct {
 	Exceptions []*Exception
 	Roles      []*Role
 	Indices    []*Index // all indices, including those of constraints
+}
+
+// Charset is a character set with its collations, the default one first.
+type Charset struct {
+	Name       string   `json:"name"`
+	Collations []string `json:"collations"`
 }
 
 // DataType is a column, domain or parameter type with its text attributes.

@@ -94,6 +94,10 @@ export function NewRoutine(arg1) {
   return window['go']['api']['App']['NewRoutine'](arg1);
 }
 
+export function NewTable() {
+  return window['go']['api']['App']['NewTable']();
+}
+
 export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
 }
@@ -106,12 +110,24 @@ export function OpenScriptFile() {
   return window['go']['api']['App']['OpenScriptFile']();
 }
 
+export function OpenTable(arg1, arg2) {
+  return window['go']['api']['App']['OpenTable'](arg1, arg2);
+}
+
 export function Plan(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['Plan'](arg1, arg2, arg3, arg4);
 }
 
+export function PlanDropTable(arg1, arg2) {
+  return window['go']['api']['App']['PlanDropTable'](arg1, arg2);
+}
+
 export function PlanRun(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['PlanRun'](arg1, arg2, arg3, arg4);
+}
+
+export function PlanTable(arg1, arg2, arg3) {
+  return window['go']['api']['App']['PlanTable'](arg1, arg2, arg3);
 }
 
 export function PrepareScript(arg1) {
@@ -128,6 +144,10 @@ export function RefreshMetadata(arg1) {
 
 export function RelationDetails(arg1, arg2, arg3) {
   return window['go']['api']['App']['RelationDetails'](arg1, arg2, arg3);
+}
+
+export function ResultSource(arg1, arg2) {
+  return window['go']['api']['App']['ResultSource'](arg1, arg2);
 }
 
 export function Rollback(arg1, arg2) {
@@ -150,12 +170,24 @@ export function SaveProfile(arg1) {
   return window['go']['api']['App']['SaveProfile'](arg1);
 }
 
+export function SaveRows(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['SaveRows'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function SaveScriptFile(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['SaveScriptFile'](arg1, arg2, arg3, arg4);
 }
 
 export function SelectQuery(arg1) {
   return window['go']['api']['App']['SelectQuery'](arg1);
+}
+
+export function TableData(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['TableData'](arg1, arg2, arg3, arg4);
+}
+
+export function TableEditorInfo(arg1) {
+  return window['go']['api']['App']['TableEditorInfo'](arg1);
 }
 
 export function TestConnection(arg1) {
