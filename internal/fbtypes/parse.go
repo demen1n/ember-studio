@@ -16,8 +16,8 @@ type ParseFormat struct {
 	// DateOrder is how numeric dates are ordered besides ISO and YYYYMMDD,
 	// which are always read: "DMY" (31.12.2024, 31/12/2024) or "MDY"
 	// (12/31/2024).
-	DateOrder    string
-	DecimalComma bool // 1234,5 instead of 1234.5
+	DateOrder    string `json:"dateOrder"`
+	DecimalComma bool   `json:"decimalComma"` // 1234,5 instead of 1234.5
 }
 
 // ErrValue is returned for text that does not fit a type.
@@ -201,7 +201,9 @@ func (t Type) parseTime(s string, f ParseFormat) (any, error) {
 		}
 	}
 	for _, l := range layouts {
-		v, err := time.ParseInLocation(l, s, time.Local)
+		// UTC keeps the clock as written: the driver sends the clock
+		// of the value, and local zones have gaps at historic midnights.
+		v, err := time.Parse(l, s)
 		if err != nil {
 			continue
 		}
@@ -210,7 +212,7 @@ func (t Type) parseTime(s string, f ParseFormat) (any, error) {
 		}
 		if t.Code == CodeTime {
 			// A time of day; the driver sends the clock of the value.
-			return time.Date(2000, 1, 1, v.Hour(), v.Minute(), v.Second(), v.Nanosecond(), time.Local), nil
+			return time.Date(2000, 1, 1, v.Hour(), v.Minute(), v.Second(), v.Nanosecond(), time.UTC), nil
 		}
 		return v, nil
 	}

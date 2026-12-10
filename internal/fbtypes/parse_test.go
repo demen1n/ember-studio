@@ -30,7 +30,7 @@ func TestParse(t *testing.T) {
 		comma    = ParseFormat{DecimalComma: true}
 		mdy      = ParseFormat{DateOrder: "MDY"}
 	)
-	day := func(y, m, d int) time.Time { return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.Local) }
+	day := func(y, m, d int) time.Time { return time.Date(y, time.Month(m), d, 0, 0, 0, 0, time.UTC) }
 	tests := []struct {
 		name string
 		t    Type
@@ -73,12 +73,13 @@ func TestParse(t *testing.T) {
 		{name: "date dmy", t: date, in: "1.2.2024", f: dmy, want: day(2024, 2, 1)},
 		{name: "date dmy slash", t: date, in: "01/02/2024", f: dmy, want: day(2024, 2, 1)},
 		{name: "date mdy", t: date, in: "01/02/2024", f: mdy, want: day(2024, 1, 2)},
+		{name: "date in a historic zone gap", t: date, in: "15.11.1922", f: dmy, want: day(1922, 11, 15)},
 		{name: "date dbf", t: date, in: "20240102", want: day(2024, 1, 2)},
 		{name: "date bad", t: date, in: "2024-02-30", bad: true},
 		{name: "date with time", t: date, in: "2024-01-02 10:00:00", bad: true},
-		{name: "timestamp", t: ts, in: "02.01.2024 10:20:30", f: dmy, want: time.Date(2024, 1, 2, 10, 20, 30, 0, time.Local)},
-		{name: "timestamp fraction", t: ts, in: "2024-01-02 10:20:30.125", want: time.Date(2024, 1, 2, 10, 20, 30, 125e6, time.Local)},
-		{name: "time", t: tm, in: "10:20", want: time.Date(2000, 1, 1, 10, 20, 0, 0, time.Local)},
+		{name: "timestamp", t: ts, in: "02.01.2024 10:20:30", f: dmy, want: time.Date(2024, 1, 2, 10, 20, 30, 0, time.UTC)},
+		{name: "timestamp fraction", t: ts, in: "2024-01-02 10:20:30.125", want: time.Date(2024, 1, 2, 10, 20, 30, 125e6, time.UTC)},
+		{name: "time", t: tm, in: "10:20", want: time.Date(2000, 1, 1, 10, 20, 0, 0, time.UTC)},
 	}
 	for _, tt := range tests {
 		got, err := tt.t.Parse(tt.in, tt.f)

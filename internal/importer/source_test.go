@@ -148,3 +148,25 @@ func TestDBF(t *testing.T) {
 		assert.Equal(t, [][]string{{"1", "Пётр", "20240102", "10.50"}, {"3", "Анна", "", "7.00"}}, got)
 	}
 }
+
+func TestGuess(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, data, delim string
+	}{
+		{"semicolon", "\na;b;c\n1,5;2;3\n", ";"},
+		{"tab", "a\tb\tc,d\n", `\t`},
+		{"comma", "a,b,c\n", ","},
+		{"pipe", "a|b\n", "|"},
+		{"empty", "", ";"},
+	}
+	for _, tt := range tests {
+		o, err := Guess(writeFile(t, "x.csv", []byte(tt.data)))
+		require.NoError(t, err, tt.name)
+		assert.Equal(t, FormatCSV, o.Format, tt.name)
+		assert.Equal(t, tt.delim, o.Delimiter, tt.name)
+	}
+	o, err := Guess("/nowhere/x.XLSX")
+	require.NoError(t, err)
+	assert.Equal(t, FormatXLSX, o.Format)
+}
