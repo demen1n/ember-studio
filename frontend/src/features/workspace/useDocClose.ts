@@ -69,7 +69,16 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     [tx, edited],
   );
 
+  // reset forgets the state of tabs whose views start afresh.
+  const reset = useCallback(() => {
+    setTx({});
+    setEdited({});
+    setAsking(undefined);
+    setError('');
+  }, []);
+
   return {
+    reset,
     onTx,
     onEdited,
     discard: () => {

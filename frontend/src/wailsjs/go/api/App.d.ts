@@ -94,6 +94,8 @@ export function PreviewImport(arg1:importer.FileOptions):Promise<importer.Previe
 
 export function Profiles():Promise<Array<api.Profile>>;
 
+export function Reconnect(arg1:string,arg2:string):Promise<api.Connection>;
+
 export function RefreshMetadata(arg1:string):Promise<api.Explorer>;
 
 export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api.RelationDetails>;

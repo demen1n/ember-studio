@@ -13,6 +13,7 @@ import (
 
 	"github.com/demen1n/fbstudio/internal/complete"
 	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/fbstudio/internal/diag"
 	"github.com/demen1n/fbstudio/internal/fb"
 	"github.com/demen1n/fbstudio/internal/meta"
 	"github.com/demen1n/fbstudio/internal/query"
@@ -116,50 +117,97 @@ func (a *App) Connect(profileID, password string) (_ Connection, err error) {
 	sp := a.op("conn.open", "", "profile", profileID)
 	defer func() { sp.End(err, errAttrs) }()
 
-	p, err := a.profiles.Get(profileID)
-	if err != nil {
-		return Connection{}, err
-	}
-
-	pw, err := a.password(profileID, password)
-	if err != nil {
-		return Connection{}, err
-	}
-
-	ctx, cancel := context.WithTimeout(a.ctx, connectTimeout)
-	defer cancel()
-
-	prm := params(p, pw)
-	conn, err := fb.Open(ctx, prm)
-	if err != nil {
-		return Connection{}, err
-	}
-
 	a.mu.Lock()
 	a.seq++
 	seq := a.seq
 	a.mu.Unlock()
 
+	s, charset, err := a.open(profileID, password, seq)
+	if err != nil {
+		return Connection{}, err
+	}
+	a.mu.Lock()
+	a.conns[s.view.ID] = s
+	a.mu.Unlock()
+
+	logOpened(sp, s.view, charset)
+	return s.view, nil
+}
+
+// Reconnect replaces an open connection with a new one to the same profile
+// under the same ID, so the tabs of the connection stay. Its transactions
+// are rolled back and its running statements stopped. An empty password
+// falls back to the saved one.
+func (a *App) Reconnect(connID, password string) (_ Connection, err error) {
+	sp := a.op("conn.reopen", connID)
+	defer func() { sp.End(err, errAttrs) }()
+
+	old, err := a.session(connID)
+	if err != nil {
+		return Connection{}, err
+	}
+	s, charset, err := a.open(old.view.ProfileID, password, old.seq)
+	if err != nil {
+		return Connection{}, err
+	}
+
+	a.mu.Lock()
+	_, open := a.conns[connID]
+	if open {
+		a.conns[connID] = s
+	}
+	a.mu.Unlock()
+	if !open { // disconnected meanwhile
+		_ = s.close()
+		return Connection{}, fmt.Errorf("%w: %s", ErrUnknownConnection, connID)
+	}
+
+	if err := old.close(); err != nil {
+		a.log.Warn("close replaced connection", append([]any{"conn", connID}, errAttrs(err)...)...)
+	}
+	logOpened(sp, s.view, charset)
+	return s.view, nil
+}
+
+// open connects to the profile and makes a session numbered seq; the
+// caller registers it. It also returns the connection character set.
+func (a *App) open(profileID, password string, seq uint64) (*session, string, error) {
+	p, err := a.profiles.Get(profileID)
+	if err != nil {
+		return nil, "", err
+	}
+	pw, err := a.password(profileID, password)
+	if err != nil {
+		return nil, "", err
+	}
+
+	ctx, cancel := context.WithTimeout(a.ctx, connectTimeout)
+	defer cancel()
+	prm := params(p, pw)
+	conn, err := fb.Open(ctx, prm)
+	if err != nil {
+		return nil, "", err
+	}
+
+	id := "c" + strconv.FormatUint(seq, 10)
 	view := Connection{
-		ID:        "c" + strconv.FormatUint(seq, 10),
+		ID:        id,
 		ProfileID: p.ID,
 		Name:      p.Name,
 		Env:       string(p.Env),
 		ReadOnly:  p.ReadOnly,
 		Server:    serverInfo(conn.Info()),
 	}
-
 	sctx, scancel := context.WithCancel(a.ctx)
-	a.mu.Lock()
-	a.conns[view.ID] = &session{
-		conn: conn, meta: meta.NewCache(conn, a.log.With("conn", "c"+strconv.FormatUint(seq, 10))), view: view, seq: seq,
+	return &session{
+		conn: conn, meta: meta.NewCache(conn, a.log.With("conn", id)), view: view, seq: seq,
 		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{},
-	}
-	a.mu.Unlock()
+	}, prm.Charset, nil
+}
 
-	sp.Add("conn", view.ID, "env", view.Env, "readOnly", view.ReadOnly, "server", view.Server.Version,
-		"ods", view.Server.ODS, "charset", prm.Charset)
-	return view, nil
+func logOpened(sp *diag.Span, v Connection, charset string) {
+	sp.Add("conn", v.ID, "env", v.Env, "readOnly", v.ReadOnly, "server", v.Server.Version,
+		"ods", v.Server.ODS, "charset", charset)
 }
 
 // session returns the open connection with the given ID.
