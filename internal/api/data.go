@@ -38,7 +38,9 @@ type SortKey struct {
 
 // TableData returns the query of the data tab of a table: every column,
 // the filter (a condition typed by the person) and the order.
-func (a *App) TableData(connID, table, where string, order []SortKey) (DataSource, error) {
+func (a *App) TableData(connID, table, where string, order []SortKey) (_ DataSource, err error) {
+	sp := a.op("data.open", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return DataSource{}, err
@@ -175,7 +177,9 @@ const editSavepoint = "FBSTUDIO_ROW_EDITS"
 // SaveRows applies row edits to a table in the transaction of a tab, all
 // or nothing: they run under a savepoint, so a failure leaves the rest of
 // the transaction as it was. With commit the transaction is committed.
-func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool) (SaveResult, error) {
+func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool) (_ SaveResult, err error) {
+	sp := a.op("data.save", connID, "edits", len(edits), "commit", commit)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return SaveResult{}, err

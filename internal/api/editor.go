@@ -2,11 +2,13 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/fbstudio/internal/diag"
 	"github.com/demen1n/fbstudio/internal/fb"
 	"github.com/demen1n/fbstudio/internal/query"
 	"github.com/demen1n/fbstudio/internal/sqlparse"
@@ -87,7 +89,10 @@ type ExecResult struct {
 
 // Execute runs a statement in the transaction of an editor tab. A nil
 // parameter value is NULL.
-func (a *App) Execute(connID, docID, sql string, params map[string]*string) (ExecResult, error) {
+func (a *App) Execute(connID, docID, sql string, params map[string]*string) (out ExecResult, err error) {
+	sp := a.op("sql.execute", connID, append(sqlAttrs(sql), "params", len(params))...)
+	defer func() { endExecute(sp, out, err) }()
+
 	s, err := a.session(connID)
 	if err != nil {
 		return ExecResult{}, err
@@ -107,6 +112,17 @@ func (a *App) Execute(connID, docID, sql string, params map[string]*string) (Exe
 		a.reloadMeta(s)
 	}
 	return ExecResult{Result: res}, nil
+}
+
+// endExecute logs a statement: errors of the statement itself come in the
+// result, not in err.
+func endExecute(sp *diag.Span, out ExecResult, err error) {
+	r := out.Result
+	sp.Add("rows", len(r.Rows), "affected", r.Affected, "more", r.More, "serverMs", r.Elapsed)
+	if err == nil && out.Error != nil {
+		sp.Add(slog.Group("sqlerr", "gds", out.Error.GDSCode, "sqlcode", out.Error.SQLCode))
+	}
+	sp.End(err, errAttrs)
 }
 
 func (a *App) remember(s *session, sql string, res query.Result, err error) {
@@ -142,8 +158,7 @@ func sqlError(err error, stmt string, utf8Conn bool) *SQLError {
 // the frontend.
 func (a *App) reloadMeta(s *session) {
 	if _, err := a.schema(s.view.ID, true); err != nil {
-		a.log.Warn("reload metadata", "conn", s.view.ID, "err", err)
-		return
+		return // logged by schema
 	}
 	a.ui.Emit(EventMetaChanged, s.view.ID)
 }
@@ -155,7 +170,9 @@ type Page struct {
 }
 
 // Fetch reads up to n more rows of the last result of an editor tab.
-func (a *App) Fetch(connID, docID string, n int) (Page, error) {
+func (a *App) Fetch(connID, docID string, n int) (_ Page, err error) {
+	sp := a.op("sql.fetch", connID, "n", n)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.session(connID)
 	if err != nil {
 		return Page{}, err
@@ -165,7 +182,9 @@ func (a *App) Fetch(connID, docID string, n int) (Page, error) {
 }
 
 // Commit commits the transaction of an editor tab.
-func (a *App) Commit(connID, docID string) (query.TxState, error) {
+func (a *App) Commit(connID, docID string) (_ query.TxState, err error) {
+	sp := a.op("tx.commit", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.session(connID)
 	if err != nil {
 		return query.TxState{}, err
@@ -182,7 +201,9 @@ func (a *App) Commit(connID, docID string) (query.TxState, error) {
 }
 
 // Rollback rolls back the transaction of an editor tab.
-func (a *App) Rollback(connID, docID string) (query.TxState, error) {
+func (a *App) Rollback(connID, docID string) (_ query.TxState, err error) {
+	sp := a.op("tx.rollback", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.session(connID)
 	if err != nil {
 		return query.TxState{}, err
@@ -203,7 +224,9 @@ func (a *App) Cancel(connID, docID string) error {
 }
 
 // CloseDoc ends the transaction of a closed editor tab: commit or rollback.
-func (a *App) CloseDoc(connID, docID string, commit bool) error {
+func (a *App) CloseDoc(connID, docID string, commit bool) (err error) {
+	sp := a.op("tx.close", connID, "commit", commit)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.session(connID)
 	if errors.Is(err, ErrUnknownConnection) {
 		return nil // already disconnected, everything rolled back
@@ -245,7 +268,9 @@ type PlanResult struct {
 // Plan returns the plan of a statement without executing it, prepared in
 // the tab transaction: the classic PLAN text or, with detailed, the
 // explained tree (Firebird 3+).
-func (a *App) Plan(connID, docID, sql string, detailed bool) (PlanResult, error) {
+func (a *App) Plan(connID, docID, sql string, detailed bool) (_ PlanResult, err error) {
+	sp := a.op("sql.plan", connID, sqlAttrs(sql)...)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.session(connID)
 	if err != nil {
 		return PlanResult{}, err

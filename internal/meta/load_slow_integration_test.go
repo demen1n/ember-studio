@@ -5,6 +5,7 @@ package meta
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"strconv"
@@ -61,7 +62,9 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 	for _, mode := range []struct {
 		name string
 		load func(context.Context, Querier, fb.Version) (*Schema, error)
-	}{{"with bodies", Load}, {"outline", LoadOutline}} {
+	}{{"with bodies", Load}, {"outline", func(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
+		return LoadOutline(ctx, q, v, slog.New(slog.DiscardHandler))
+	}}} {
 		tx, err := slow.BeginReadOnly(ctx)
 		require.NoError(t, err)
 		requests, received := proxy.Requests.Load(), proxy.Received.Load()

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/demen1n/fbstudio/internal/fb"
 	"github.com/demen1n/fbstudio/internal/fbtypes"
@@ -23,6 +24,8 @@ type loader struct {
 	version    fb.Version
 	plainBlobs bool // read text BLOBs as BLOBs, see text
 	bodies     bool // read routine, trigger and view bodies
+	log        *slog.Logger
+	rows       int // rows read by each, for the step log
 
 	charsets   map[int64]charset
 	collations map[[2]int64]string
@@ -54,28 +57,33 @@ type fieldSource struct {
 // Load reads the whole schema with a fixed set of queries, whatever the
 // number of objects. q should be a read-only transaction.
 func Load(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
-	return loadSchema(ctx, q, v, true)
+	return loadSchema(ctx, q, v, true, slog.New(slog.DiscardHandler))
 }
 
 // LoadOutline reads the schema without the bodies of procedures,
 // functions, packages, triggers and views: they can take megabytes. Get
 // them with WithBodies.
-func LoadOutline(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
-	return loadSchema(ctx, q, v, false)
+// Steps are logged at debug level.
+func LoadOutline(ctx context.Context, q Querier, v fb.Version, log *slog.Logger) (*Schema, error) {
+	return loadSchema(ctx, q, v, false, log)
 }
 
-func loadSchema(ctx context.Context, q Querier, v fb.Version, bodies bool) (*Schema, error) {
-	s, err := (&loader{q: q, version: v, bodies: bodies}).load(ctx)
+func loadSchema(ctx context.Context, q Querier, v fb.Version, bodies bool, log *slog.Logger) (*Schema, error) {
+	s, err := (&loader{q: q, version: v, bodies: bodies, log: log}).load(ctx)
 	if err == nil || ctx.Err() != nil {
 		return s, err
 	}
 	// Text that does not convert to UTF8 (old databases keep metadata in
 	// other character sets) fails the casts: read it as BLOBs, slowly.
-	slog.Warn("metadata text is read as BLOBs", "err", err)
-	return (&loader{q: q, version: v, bodies: bodies, plainBlobs: true}).load(ctx)
+	se, _ := fb.AsServerError(err)
+	log.Warn("metadata text is read as BLOBs", "gds", se.GDSCode)
+	return (&loader{q: q, version: v, bodies: bodies, plainBlobs: true, log: log}).load(ctx)
 }
 
 func (l *loader) load(ctx context.Context) (*Schema, error) {
+	if l.log == nil {
+		l.log = slog.New(slog.DiscardHandler)
+	}
 	s := &Schema{outline: !l.bodies}
 
 	steps := []struct {
@@ -98,9 +106,12 @@ func (l *loader) load(ctx context.Context) (*Schema, error) {
 		{"roles", l.loadRoles},
 	}
 	for _, step := range steps {
+		start := time.Now()
+		l.rows = 0
 		if err := step.run(ctx, s); err != nil {
 			return nil, fmt.Errorf("load %s: %w", step.name, err)
 		}
+		l.log.Debug("meta.load step", "step", step.name, "rows", l.rows, "took", time.Since(start))
 	}
 	s.sort()
 	return s, nil
@@ -115,6 +126,7 @@ func (l *loader) each(ctx context.Context, query string, scan func(*sql.Rows) er
 	defer func() { _ = rows.Close() }() // rows.Err reports what matters
 
 	for rows.Next() {
+		l.rows++
 		if err := scan(rows); err != nil {
 			return err
 		}

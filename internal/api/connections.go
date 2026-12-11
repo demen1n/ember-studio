@@ -84,7 +84,9 @@ func (s *session) close() error {
 
 // TestConnection connects with the form values, reads the server info and
 // disconnects. An empty password falls back to the saved one.
-func (a *App) TestConnection(in ProfileInput) (ServerInfo, error) {
+func (a *App) TestConnection(in ProfileInput) (_ ServerInfo, err error) {
+	sp := a.op("conn.test", "")
+	defer func() { sp.End(err, errAttrs) }()
 	p := fromProfile(in.Profile)
 	p.Normalize()
 	if err := p.Validate(); err != nil {
@@ -110,7 +112,10 @@ func (a *App) TestConnection(in ProfileInput) (ServerInfo, error) {
 
 // Connect opens a connection for the profile. An empty password falls back to
 // the saved one. Several connections, even to one profile, can be open.
-func (a *App) Connect(profileID, password string) (Connection, error) {
+func (a *App) Connect(profileID, password string) (_ Connection, err error) {
+	sp := a.op("conn.open", "", "profile", profileID)
+	defer func() { sp.End(err, errAttrs) }()
+
 	p, err := a.profiles.Get(profileID)
 	if err != nil {
 		return Connection{}, err
@@ -127,7 +132,6 @@ func (a *App) Connect(profileID, password string) (Connection, error) {
 	prm := params(p, pw)
 	conn, err := fb.Open(ctx, prm)
 	if err != nil {
-		a.log.Warn("connect failed", "profile", p.Name, "params", prm, "err", err)
 		return Connection{}, err
 	}
 
@@ -148,12 +152,13 @@ func (a *App) Connect(profileID, password string) (Connection, error) {
 	sctx, scancel := context.WithCancel(a.ctx)
 	a.mu.Lock()
 	a.conns[view.ID] = &session{
-		conn: conn, meta: meta.NewCache(conn), view: view, seq: seq,
+		conn: conn, meta: meta.NewCache(conn, a.log.With("conn", "c"+strconv.FormatUint(seq, 10))), view: view, seq: seq,
 		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{},
 	}
 	a.mu.Unlock()
 
-	a.log.Info("connected", "profile", p.Name, "params", prm, "server", view.Server.Version)
+	sp.Add("conn", view.ID, "env", view.Env, "readOnly", view.ReadOnly, "server", view.Server.Version,
+		"ods", view.Server.ODS, "charset", prm.Charset)
 	return view, nil
 }
 
@@ -170,7 +175,9 @@ func (a *App) session(connID string) (*session, error) {
 }
 
 // Disconnect closes an open connection.
-func (a *App) Disconnect(connID string) error {
+func (a *App) Disconnect(connID string) (err error) {
+	sp := a.op("conn.close", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	a.mu.Lock()
 	s, ok := a.conns[connID]
 	delete(a.conns, connID)

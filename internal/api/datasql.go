@@ -152,7 +152,9 @@ func words(sql string) []sqlparse.Token {
 
 // ResultSource tells whether the rows of a query result can be edited: a
 // select over one table that reads its whole primary key.
-func (a *App) ResultSource(connID, sql string) (DataSource, error) {
+func (a *App) ResultSource(connID, sql string) (_ DataSource, err error) {
+	sp := a.op("data.source", connID, sqlAttrs(sql)...)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return DataSource{}, err

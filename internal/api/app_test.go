@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"log/slog"
 	"maps"
 	"path/filepath"
@@ -54,7 +53,7 @@ type testApp struct {
 	*App
 	path      string
 	passwords *memPasswords
-	logs      *bytes.Buffer
+	logs      *syncBuffer
 }
 
 func newTestApp(t *testing.T) testApp {
@@ -65,7 +64,7 @@ func newTestApp(t *testing.T) testApp {
 	require.NoError(t, err)
 
 	pw := &memPasswords{m: map[string]string{}}
-	logs := &bytes.Buffer{}
+	logs := &syncBuffer{}
 	dir := t.TempDir()
 	app := New(Stores{
 		Profiles:  store,
@@ -139,8 +138,9 @@ func TestConnectFailureDoesNotLogPassword(t *testing.T) {
 	_, err = app.Connect(saved.ID, "")
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), secret)
-	assert.Contains(t, app.logs.String(), "connect failed")
+	assert.Contains(t, app.logs.String(), "op=conn.open")
 	assert.NotContains(t, app.logs.String(), secret)
+	assert.NotContains(t, app.logs.String(), "127.0.0.1", "no server address in the log")
 
 	_, err = app.TestConnection(ProfileInput{Profile: saved, Password: "typed-" + secret})
 	require.Error(t, err)

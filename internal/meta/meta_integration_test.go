@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"slices"
 	"strings"
@@ -310,7 +311,7 @@ func TestOutline(t *testing.T) {
 			conn := fbtest.Open(ctx, t, srv, "UTF8")
 			fbtest.Exec(ctx, t, conn, fixture(t, srv.Major)...)
 			full := load(ctx, t, conn)
-			cache := NewCache(conn)
+			cache := NewCache(conn, slog.New(slog.DiscardHandler))
 			outline, err := cache.Schema(ctx)
 			require.NoError(t, err)
 

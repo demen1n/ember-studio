@@ -66,7 +66,9 @@ type RelationDetails struct {
 }
 
 // RelationDetails returns the card of a table or view from the cache.
-func (a *App) RelationDetails(connID, kind, name string) (RelationDetails, error) {
+func (a *App) RelationDetails(connID, kind, name string) (_ RelationDetails, err error) {
+	sp := a.op("meta.details", connID, "kind", kind)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.schema(connID, false)
 	if err != nil {
 		return RelationDetails{}, err

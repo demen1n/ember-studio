@@ -24,7 +24,9 @@ type TableEditorInfo struct {
 }
 
 // TableEditorInfo returns the lists of the table editor for a connection.
-func (a *App) TableEditorInfo(connID string) (TableEditorInfo, error) {
+func (a *App) TableEditorInfo(connID string) (_ TableEditorInfo, err error) {
+	sp := a.op("table.info", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return TableEditorInfo{}, err
@@ -56,7 +58,9 @@ func (a *App) TableEditorInfo(connID string) (TableEditorInfo, error) {
 }
 
 // OpenTable returns the editor model of a user table.
-func (a *App) OpenTable(connID, name string) (*ddl.Table, error) {
+func (a *App) OpenTable(connID, name string) (_ *ddl.Table, err error) {
+	sp := a.op("table.open", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.schema(connID, false)
 	if err != nil {
 		return nil, err
@@ -94,7 +98,9 @@ type TablePlan struct {
 // PlanTable builds the script that turns the opened version of a table
 // (orig, nil for a new table) into the edited one. The metadata are
 // re-read first, so a change made elsewhere is noticed.
-func (a *App) PlanTable(connID string, orig *ddl.Table, edited ddl.Table) (TablePlan, error) {
+func (a *App) PlanTable(connID string, orig *ddl.Table, edited ddl.Table) (_ TablePlan, err error) {
+	sp := a.op("table.plan", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return TablePlan{}, err

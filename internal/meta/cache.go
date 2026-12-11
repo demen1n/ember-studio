@@ -2,7 +2,9 @@ package meta
 
 import (
 	"context"
+	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/demen1n/fbstudio/internal/fb"
@@ -15,6 +17,7 @@ const loadTimeout = 10 * time.Minute
 // it without going to the server; it is reloaded on demand and after DDL.
 type Cache struct {
 	conn *fb.Conn
+	log  *slog.Logger
 	read func(context.Context) (*Schema, error) // c.load; tests replace it
 
 	mu      sync.Mutex
@@ -24,14 +27,15 @@ type Cache struct {
 
 // pendingLoad is a load that callers wait for; done closes when it ends.
 type pendingLoad struct {
-	done   chan struct{}
-	schema *Schema
-	err    error
+	done    chan struct{}
+	schema  *Schema
+	err     error
+	waiters atomic.Int32 // callers that waited, for the log
 }
 
-// NewCache returns an empty cache for conn.
-func NewCache(conn *fb.Conn) *Cache {
-	c := &Cache{conn: conn}
+// NewCache returns an empty cache for conn; loads are logged to log.
+func NewCache(conn *fb.Conn, log *slog.Logger) *Cache {
+	c := &Cache{conn: conn, log: log}
 	c.read = c.load
 	return c
 }
@@ -70,7 +74,9 @@ func (c *Cache) start(ctx context.Context) *pendingLoad {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), loadTimeout)
 		defer cancel()
+		start := time.Now()
 		p.schema, p.err = c.read(ctx)
+		c.logLoad(p, time.Since(start))
 
 		c.mu.Lock()
 		if c.pending == p {
@@ -109,10 +115,28 @@ func (c *Cache) load(ctx context.Context) (*Schema, error) {
 	}
 	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
 
-	return LoadOutline(ctx, tx, c.conn.Info().Version)
+	return LoadOutline(ctx, tx, c.conn.Info().Version, c.log)
+}
+
+// logLoad reports a finished load: Info, as loads are rare and the first
+// thing to look at when the application is slow.
+func (c *Cache) logLoad(p *pendingLoad, took time.Duration) {
+	if c.log == nil {
+		return
+	}
+	if p.err != nil {
+		// The error goes to the callers, who log it without addresses.
+		c.log.Warn("meta.load failed", "took", took, "waiters", p.waiters.Load())
+		return
+	}
+	s := p.schema
+	c.log.Info("meta.load", "took", took, "waiters", p.waiters.Load(), "tables", len(s.Tables),
+		"views", len(s.Views), "procedures", len(s.Procedures), "functions", len(s.Functions),
+		"packages", len(s.Packages), "triggers", len(s.Triggers), "indices", len(s.Indices))
 }
 
 func (p *pendingLoad) wait(ctx context.Context) (*Schema, error) {
+	p.waiters.Add(1)
 	select {
 	case <-p.done:
 		return p.schema, p.err

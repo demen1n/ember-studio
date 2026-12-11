@@ -115,6 +115,8 @@ func (a *App) RunScript(connID, runID, text string, continueOnError, autoDDL boo
 	sess.mu.Unlock()
 
 	r := &scriptRun{a: a, sess: sess, runID: runID, items: items, starts: plan.Items}
+	sp := a.op("script.run", connID, "run", runID, "statements", len(items),
+		"continueOnError", continueOnError, "autoDDL", autoDDL)
 	go func() {
 		defer func() {
 			cancel()
@@ -122,7 +124,10 @@ func (a *App) RunScript(connID, runID, text string, continueOnError, autoDDL boo
 			delete(sess.runs, runID)
 			sess.mu.Unlock()
 		}()
-		r.run(ctx, script.Options{ContinueOnError: continueOnError, AutoDDL: autoDDL})
+		res := r.run(ctx, script.Options{ContinueOnError: continueOnError, AutoDDL: autoDDL})
+		sp.Add("ok", res.OK, "failed", res.Failed, "skipped", res.Skipped, "rolledBack", res.RolledBack,
+			"canceled", res.Canceled)
+		sp.End(res.Err, errAttrs)
 	}()
 	return plan, nil
 }
@@ -155,7 +160,7 @@ type scriptRun struct {
 	pending []ScriptEvent
 }
 
-func (r *scriptRun) run(ctx context.Context, opt script.Options) {
+func (r *scriptRun) run(ctx context.Context, opt script.Options) script.Result {
 	stop := make(chan struct{})
 	flushed := make(chan struct{})
 	go func() {
@@ -188,6 +193,7 @@ func (r *scriptRun) run(ctx context.Context, opt script.Options) {
 		done.Error = res.Err.Error()
 	}
 	r.a.ui.Emit(EventScriptDone, done)
+	return res
 }
 
 func (r *scriptRun) execute(ctx context.Context, opt script.Options) script.Result {
@@ -198,6 +204,11 @@ func (r *scriptRun) execute(ctx context.Context, opt script.Options) script.Resu
 	defer func() { _ = att.Close() }()
 	utf8Conn := isUTF8(r.sess.conn.Charset())
 	return script.Run(ctx, attBeginner{att}, r.items, opt, func(e script.Event) {
+		if e.Status == script.OK || e.Status == script.Failed {
+			attrs := append(sqlAttrs(r.items[e.Index].SQL), "conn", r.sess.view.ID, "run", r.runID,
+				"index", e.Index, "affected", e.Affected)
+			r.a.ops.Observe("script.statement", e.Elapsed, e.Err, errAttrs, attrs...)
+		}
 		ev := ScriptEvent{Index: e.Index, Status: string(e.Status), ElapsedMs: ms(e.Elapsed), Affected: e.Affected, Note: e.Note}
 		if e.Err != nil {
 			ev.Error = sqlError(e.Err, r.items[e.Index].SQL, utf8Conn)

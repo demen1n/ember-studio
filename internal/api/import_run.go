@@ -103,6 +103,12 @@ func (a *App) StartImport(connID, runID string, file importer.FileOptions, job i
 
 func (a *App) runImport(ctx context.Context, sess *session, runID string, job importer.Job, src importer.Source) {
 	var res importer.Result
+	sp := a.op("import.run", sess.view.ID, "run", runID)
+	defer func() {
+		sp.Add("read", res.Read, "loaded", res.Loaded, "failed", res.Failed, "committed", res.Committed,
+			"dryRun", res.DryRun, "canceled", res.Canceled)
+		sp.End(res.Err, errAttrs)
+	}()
 	att, err := sess.conn.Attach(ctx)
 	if err != nil {
 		res.Err = err

@@ -15,7 +15,9 @@ import (
 var ErrNotText = errors.New("binary blob")
 
 // BlobText returns the full text of a text BLOB cell of the last result.
-func (a *App) BlobText(connID, docID string, row, col int) (string, error) {
+func (a *App) BlobText(connID, docID string, row, col int) (_ string, err error) {
+	sp := a.op("sql.blob", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.session(connID)
 	if err != nil {
 		return "", err
@@ -68,7 +70,9 @@ type ExportResult struct {
 
 // Export runs a SELECT again in the tab transaction and writes all its rows
 // to a CSV or XLSX file the user picks.
-func (a *App) Export(connID, docID, sql string, params map[string]*string, format string) (ExportResult, error) {
+func (a *App) Export(connID, docID, sql string, params map[string]*string, format string) (_ ExportResult, err error) {
+	sp := a.op("sql.export", connID, "format", format)
+	defer func() { sp.End(err, errAttrs) }()
 	if format != "csv" && format != "xlsx" {
 		return ExportResult{}, fmt.Errorf("export format %q: %w", format, errors.ErrUnsupported)
 	}

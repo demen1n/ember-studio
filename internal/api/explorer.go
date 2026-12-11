@@ -43,12 +43,16 @@ type Explorer struct {
 }
 
 // Explorer returns the object tree, loading metadata on first use.
-func (a *App) Explorer(connID string) (Explorer, error) {
+func (a *App) Explorer(connID string) (_ Explorer, err error) {
+	sp := a.op("meta.explorer", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	return a.explorer(connID, false)
 }
 
 // RefreshMetadata reloads metadata from the server and returns the new tree.
-func (a *App) RefreshMetadata(connID string) (Explorer, error) {
+func (a *App) RefreshMetadata(connID string) (_ Explorer, err error) {
+	sp := a.op("meta.refresh", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	return a.explorer(connID, true)
 }
 
@@ -61,7 +65,10 @@ func (a *App) explorer(connID string, reload bool) (Explorer, error) {
 }
 
 // withBodies returns the cached schema with the bodies of one object.
-func (a *App) withBodies(connID, kind, name string) (*meta.Schema, error) {
+func (a *App) withBodies(connID, kind, name string) (_ *meta.Schema, err error) {
+	sp := a.op("meta.bodies", connID, "kind", kind)
+	defer func() { sp.End(err, errAttrs) }()
+
 	sess, err := a.session(connID)
 	if err != nil {
 		return nil, err
@@ -72,7 +79,10 @@ func (a *App) withBodies(connID, kind, name string) (*meta.Schema, error) {
 }
 
 // schema returns the cached schema of a connection.
-func (a *App) schema(connID string, reload bool) (*meta.Schema, error) {
+func (a *App) schema(connID string, reload bool) (_ *meta.Schema, err error) {
+	sp := a.op("meta.schema", connID, "reload", reload)
+	defer func() { sp.End(err, errAttrs) }()
+
 	sess, err := a.session(connID)
 	if err != nil {
 		return nil, err
@@ -156,7 +166,9 @@ func tableKind(k meta.TableKind) string {
 }
 
 // ObjectDDL returns the CREATE script of an object.
-func (a *App) ObjectDDL(connID, kind, name string) (string, error) {
+func (a *App) ObjectDDL(connID, kind, name string) (_ string, err error) {
+	sp := a.op("meta.ddl", connID, "kind", kind)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.withBodies(connID, kind, name)
 	if err != nil {
 		return "", err

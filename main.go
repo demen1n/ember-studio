@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -13,24 +14,32 @@ import (
 
 	"github.com/demen1n/fbstudio/internal/api"
 	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/fbstudio/internal/diag"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(log); err != nil {
-		log.Error("fbstudio", "err", err)
+	if err := run(); err != nil {
+		slog.Error("fbstudio", "err", err)
 		os.Exit(1)
 	}
 }
 
-func run(log *slog.Logger) error {
+func run() error {
 	path, err := config.DefaultPath()
 	if err != nil {
 		return err
 	}
+	logDir := filepath.Join(filepath.Dir(path), "logs")
+	log, logFile, err := diag.Open(logDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = logFile.Close() }()
+	log.Info("start", "version", api.BuildVersion(), "os", runtime.GOOS, "arch", runtime.GOARCH,
+		"go", runtime.Version())
 	profiles, err := config.Open(path)
 	if err != nil {
 		return err
@@ -42,6 +51,7 @@ func run(log *slog.Logger) error {
 		Passwords: config.Keyring{},
 		History:   config.NewHistory(filepath.Join(dir, "history"), config.DefaultHistoryLimit),
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
+		LogDir:    logDir,
 	}, log)
 
 	return wails.Run(&options.App{

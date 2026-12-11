@@ -7,8 +7,10 @@ import (
 	"log/slog"
 	"runtime/debug"
 	"sync"
+	"time"
 
 	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/fbstudio/internal/diag"
 )
 
 // PasswordStore keeps profile passwords outside the profiles file.
@@ -24,6 +26,7 @@ type Stores struct {
 	Passwords PasswordStore
 	History   *config.History
 	Drafts    *config.Drafts
+	LogDir    string // where the log files are, for "open logs"
 }
 
 // App holds the state shared by all bound methods.
@@ -34,6 +37,8 @@ type App struct {
 	history   *config.History
 	drafts    *config.Drafts
 	log       *slog.Logger
+	ops       *diag.Ops
+	logDir    string
 	ui        UI
 
 	mu    sync.Mutex
@@ -51,6 +56,8 @@ func New(st Stores, log *slog.Logger) *App {
 		history:   st.History,
 		drafts:    st.Drafts,
 		log:       log,
+		ops:       diag.NewOps(log, nil),
+		logDir:    st.LogDir,
 		ui:        noUI{},
 		conns:     make(map[string]*session),
 	}
@@ -61,15 +68,40 @@ func New(st Stores, log *slog.Logger) *App {
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	a.ui = wailsUI{ctx: ctx}
+	go a.summarize(ctx)
+}
+
+// summaryEvery is how often the operation statistics go to the log, so
+// that they survive a killed process.
+const summaryEvery = 15 * time.Minute
+
+func (a *App) summarize(ctx context.Context) {
+	t := time.NewTicker(summaryEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-t.C:
+			a.ops.LogSummary()
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // Shutdown is called by Wails when the window closes.
 func (a *App) Shutdown(context.Context) {
 	a.closeAll()
+	a.ops.LogSummary()
+	a.log.Info("stop")
 }
 
 // Version returns the module version of the running build, "dev" for local builds.
 func (a *App) Version() string {
+	return BuildVersion()
+}
+
+// BuildVersion returns the module version of the running build, "dev" for local builds.
+func BuildVersion() string {
 	info, ok := debug.ReadBuildInfo()
 	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
 		return "dev"

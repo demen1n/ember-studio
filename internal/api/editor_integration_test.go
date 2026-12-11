@@ -36,6 +36,8 @@ func (u *recordUI) SaveFile(string, string, string) (string, error) { return u.p
 
 func (u *recordUI) OpenFile(string, string) (string, error) { return u.path, nil }
 
+func (u *recordUI) OpenDir(string) error { return nil }
+
 func (u *recordUI) seen() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
