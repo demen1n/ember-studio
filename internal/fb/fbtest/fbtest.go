@@ -116,3 +116,25 @@ func envOr(key, def string) string {
 	}
 	return def
 }
+
+// ExecBatch runs statements in one transaction per hundred: faster than
+// Exec for generated schemas. DDL in Firebird runs at commit, so a failing
+// statement is reported with its batch.
+func ExecBatch(ctx context.Context, t testing.TB, conn *fb.Conn, stmts []string) {
+	t.Helper()
+
+	const size = 100
+	for len(stmts) > 0 {
+		n := min(size, len(stmts))
+		tx, err := conn.BeginTx(ctx)
+		require.NoError(t, err)
+		for _, st := range stmts[:n] {
+			if _, err := tx.ExecContext(ctx, st); err != nil {
+				_ = tx.Rollback()
+				require.NoError(t, err, "statement:\n%s", st)
+			}
+		}
+		require.NoError(t, tx.Commit(), "batch starting with:\n%s", stmts[0])
+		stmts = stmts[n:]
+	}
+}

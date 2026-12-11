@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -18,8 +19,9 @@ type Querier interface {
 
 // loader holds the lookup tables shared by the per-object loaders.
 type loader struct {
-	q       Querier
-	version fb.Version
+	q          Querier
+	version    fb.Version
+	plainBlobs bool // read text BLOBs as BLOBs, see text
 
 	charsets   map[int64]charset
 	collations map[[2]int64]string
@@ -51,7 +53,17 @@ type fieldSource struct {
 // Load reads the whole schema with a fixed set of queries, whatever the
 // number of objects. q should be a read-only transaction.
 func Load(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
-	l := &loader{q: q, version: v}
+	s, err := (&loader{q: q, version: v}).load(ctx)
+	if err == nil || ctx.Err() != nil {
+		return s, err
+	}
+	// Text that does not convert to UTF8 (old databases keep metadata in
+	// other character sets) fails the casts: read it as BLOBs, slowly.
+	slog.Warn("metadata text is read as BLOBs", "err", err)
+	return (&loader{q: q, version: v, plainBlobs: true}).load(ctx)
+}
+
+func (l *loader) load(ctx context.Context) (*Schema, error) {
 	s := &Schema{}
 
 	steps := []struct {
@@ -171,28 +183,29 @@ func (l *loader) loadFieldSources(ctx context.Context, s *Schema) error {
 	return l.each(ctx, `select trim(rdb$field_name), rdb$field_type, coalesce(rdb$field_sub_type, 0),
        coalesce(rdb$field_length, 0), coalesce(rdb$character_length, 0), coalesce(rdb$field_precision, 0),
        coalesce(rdb$field_scale, 0), coalesce(rdb$segment_length, 0), rdb$character_set_id, rdb$collation_id,
-       coalesce(rdb$null_flag, 0), rdb$default_source, rdb$validation_source, rdb$computed_source,
-       rdb$description, coalesce(rdb$system_flag, 0)
+       coalesce(rdb$null_flag, 0), `+l.text("rdb$default_source", shortChars)+`, `+l.text("rdb$validation_source", shortChars)+`,
+       `+l.text("rdb$computed_source", shortChars)+`, `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$fields`, func(r *sql.Rows) error {
 		var (
 			f                    fieldSource
 			code                 sql.NullInt64
 			notNull, system      int64
-			def, check, computed sql.NullString
-			desc                 sql.NullString
+			def, check, computed blobText
+			desc                 blobText
 		)
 		err := r.Scan(&f.name, &code, &f.typ.SubType, &f.typ.Length, &f.typ.CharLength, &f.typ.Precision,
 			&f.typ.Scale, &f.typ.SegmentSize, &f.charsetID, &f.collationID,
-			&notNull, &def, &check, &computed, &desc, &system)
+			&notNull, &def.short, &def.long, &check.short, &check.long,
+			&computed.short, &computed.long, &desc.short, &desc.long, &system)
 		if err != nil {
 			return err
 		}
 		f.typ.Code = int(code.Int64)
 		f.notNull = notNull == 1
-		f.def = stripDefault(def.String)
-		f.check = strings.TrimSpace(check.String)
-		f.computed = strings.TrimSpace(computed.String)
-		f.description = desc.String
+		f.def = stripDefault(def.String())
+		f.check = check.trimmed()
+		f.computed = computed.trimmed()
+		f.description = desc.String()
 		f.system = system != 0
 		l.fields[f.name] = &f
 

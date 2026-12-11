@@ -1,0 +1,97 @@
+//go:build integration
+
+package meta
+
+import (
+	"fmt"
+	"net"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/fbstudio/internal/fb/fbtest"
+)
+
+// slowDelay is the one-way delay of the slow network: a 5 ms round trip.
+const slowDelay = 2500 * time.Microsecond
+
+// TestLoadLargeSchemaSlowNetwork loads a schema the size of a working
+// database through a network with a 5 ms round trip. It takes minutes to
+// set up, so it runs only with FBSTUDIO_TEST_SLOW=<scale>: 1 is about a
+// third of the database of the first trial, 3 is all of it.
+func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
+	scale, _ := strconv.Atoi(os.Getenv("FBSTUDIO_TEST_SLOW"))
+	if scale <= 0 {
+		t.Skip("set FBSTUDIO_TEST_SLOW=<scale> to run")
+	}
+	ctx := t.Context()
+	srv := fbtest.Servers(t)[0]
+
+	p := fbtest.CreateDB(ctx, t, srv, "UTF8")
+	conn, err := fb.Open(ctx, p)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	start := time.Now()
+	fbtest.ExecBatch(ctx, t, conn, largeSchema(scale))
+	t.Logf("schema created in %s", time.Since(start).Round(time.Millisecond))
+
+	start = time.Now()
+	s := load(ctx, t, conn)
+	t.Logf("direct: %s; %d tables, %d procedures, %d triggers, %d packages",
+		time.Since(start).Round(time.Millisecond), len(s.Tables), len(s.Procedures), len(s.Triggers), len(s.Packages))
+
+	proxy := fbtest.NewSlowProxy(t, srv.Addr, slowDelay)
+	host, port, err := net.SplitHostPort(proxy.Addr)
+	require.NoError(t, err)
+	p.Host = host
+	p.Port, err = strconv.Atoi(port)
+	require.NoError(t, err)
+
+	slow, err := fb.Open(ctx, p)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = slow.Close() })
+
+	before := proxy.Requests.Load()
+	start = time.Now()
+	_ = load(ctx, t, slow)
+	t.Logf("5 ms round trip: %s, %d round trips",
+		time.Since(start).Round(time.Millisecond), proxy.Requests.Load()-before)
+}
+
+// largeSchema returns DDL for 100*scale tables of 20 commented columns with
+// a trigger each, 500*scale procedures, 200*scale packages and 300*scale
+// more triggers.
+func largeSchema(scale int) []string {
+	body := strings.Repeat("  x = x + 1; -- some business logic\n", 30)
+	out := make([]string, 0, 23*100*scale+2*500*scale+2*200*scale+300*scale)
+	for i := range 100 * scale {
+		cols := make([]string, 20)
+		for c := range cols {
+			cols[c] = fmt.Sprintf("C%d INTEGER DEFAULT %d", c, c)
+		}
+		out = append(out, fmt.Sprintf("CREATE TABLE T%d (ID INTEGER NOT NULL PRIMARY KEY, %s)", i, strings.Join(cols, ", ")))
+		for c := range 20 {
+			out = append(out, fmt.Sprintf("COMMENT ON COLUMN T%d.C%d IS 'column %d of table %d'", i, c, c, i))
+		}
+		out = append(out, fmt.Sprintf("COMMENT ON TABLE T%d IS 'table %d'", i, i))
+		out = append(out, fmt.Sprintf("CREATE TRIGGER T%d_BI FOR T%d BEFORE INSERT AS\nDECLARE x INTEGER = 0;\nBEGIN\n%s  NEW.C0 = x;\nEND", i, i, body))
+	}
+	for i := range 500 * scale {
+		out = append(out, fmt.Sprintf("CREATE PROCEDURE P%d (A INTEGER) RETURNS (R INTEGER) AS\nDECLARE x INTEGER = 0;\nBEGIN\n%s  R = A + x;\n  SUSPEND;\nEND", i, body))
+		out = append(out, fmt.Sprintf("COMMENT ON PROCEDURE P%d IS 'procedure %d'", i, i))
+	}
+	for i := range 200 * scale {
+		out = append(out, fmt.Sprintf("CREATE PACKAGE PK%d AS BEGIN PROCEDURE A(P INTEGER); FUNCTION B(P INTEGER) RETURNS INTEGER; END", i))
+		out = append(out, fmt.Sprintf("CREATE PACKAGE BODY PK%d AS BEGIN\nPROCEDURE A(P INTEGER) AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND\nFUNCTION B(P INTEGER) RETURNS INTEGER AS\nBEGIN RETURN P; END\nEND", i, body))
+	}
+	for i := range 300 * scale {
+		out = append(out, fmt.Sprintf("CREATE TRIGGER TX%d FOR T%d AFTER UPDATE AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND", i, i%(100*scale), body))
+	}
+	return out
+}

@@ -3,7 +3,6 @@ package meta
 import (
 	"context"
 	"database/sql"
-	"strings"
 )
 
 // RDB$PARAMETER_MECHANISM / RDB$ARGUMENT_MECHANISM of TYPE OF parameters.
@@ -16,7 +15,7 @@ const paramOutput = 1
 type paramRow struct {
 	name, source       sql.NullString
 	notNull, mechanism sql.NullInt64
-	def, desc          sql.NullString
+	def, desc          blobText
 	relName, fieldName sql.NullString
 }
 
@@ -24,8 +23,8 @@ func (l *loader) param(p paramRow) *Param {
 	out := &Param{
 		Name:        p.name.String,
 		NotNull:     p.notNull.Int64 == 1,
-		Default:     stripDefault(p.def.String),
-		Description: p.desc.String,
+		Default:     stripDefault(p.def.String()),
+		Description: p.desc.String(),
 		TypeOf:      p.mechanism.Int64 == mechanismTypeOf,
 		TypeOfTable: p.relName.String,
 		TypeOfField: p.fieldName.String,
@@ -46,22 +45,23 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 	all := map[routineKey]*Procedure{}
 
 	err := l.each(ctx, `select trim(rdb$procedure_name), trim(rdb$package_name), coalesce(rdb$procedure_type, 0),
-       rdb$procedure_source, rdb$description, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
+       `+l.text("rdb$procedure_source", sourceChars)+`, `+l.text("rdb$description", shortChars)+`,
+       coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
   from rdb$procedures`, func(r *sql.Rows) error {
 		var (
 			p                  Procedure
 			pkg                sql.NullString
 			kind, sys, private int64
-			src, desc          sql.NullString
+			src, desc          blobText
 		)
-		if err := r.Scan(&p.Name, &pkg, &kind, &src, &desc, &sys, &private); err != nil {
+		if err := r.Scan(&p.Name, &pkg, &kind, &src.short, &src.long, &desc.short, &desc.long, &sys, &private); err != nil {
 			return err
 		}
 		p.Private = private != 0
 		p.Package = pkg.String
 		p.Kind = ProcedureKind(kind)
-		p.Source = strings.TrimSpace(src.String)
-		p.Description = desc.String
+		p.Source = src.trimmed()
+		p.Description = desc.String()
 		p.System = sys != 0
 
 		all[routineKey{p.Package, p.Name}] = &p
@@ -77,8 +77,9 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 	}
 
 	return l.each(ctx, `select trim(rdb$procedure_name), trim(rdb$package_name), trim(rdb$parameter_name),
-       coalesce(rdb$parameter_type, 0), trim(rdb$field_source), rdb$null_flag, rdb$default_source,
-       rdb$parameter_mechanism, trim(rdb$relation_name), trim(rdb$field_name), rdb$description
+       coalesce(rdb$parameter_type, 0), trim(rdb$field_source), rdb$null_flag,
+       `+l.text("rdb$default_source", shortChars)+`, rdb$parameter_mechanism, trim(rdb$relation_name),
+       trim(rdb$field_name), `+l.text("rdb$description", shortChars)+`
   from rdb$procedure_parameters
  order by rdb$procedure_name, rdb$package_name, rdb$parameter_type, rdb$parameter_number`, func(r *sql.Rows) error {
 		var (
@@ -87,8 +88,8 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 			typ  int64
 			p    paramRow
 		)
-		err := r.Scan(&proc, &pkg, &p.name, &typ, &p.source, &p.notNull, &p.def,
-			&p.mechanism, &p.relName, &p.fieldName, &p.desc)
+		err := r.Scan(&proc, &pkg, &p.name, &typ, &p.source, &p.notNull, &p.def.short, &p.def.long,
+			&p.mechanism, &p.relName, &p.fieldName, &p.desc.short, &p.desc.long)
 		if err != nil {
 			return err
 		}
@@ -109,26 +110,28 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 	all := map[routineKey]*Function{}
 	returnArg := map[routineKey]int64{}
 
-	err := l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name), rdb$function_source,
+	err := l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name),
+       `+l.text("rdb$function_source", sourceChars)+`,
        coalesce(rdb$return_argument, 0), coalesce(rdb$deterministic_flag, 0), trim(rdb$module_name),
-       trim(rdb$entrypoint), rdb$description, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
+       trim(rdb$entrypoint), `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
   from rdb$functions`, func(r *sql.Rows) error {
 		var (
 			f                              Function
-			pkg, src, mod, entry           sql.NullString
-			desc                           sql.NullString
+			pkg, mod, entry                sql.NullString
+			src, desc                      blobText
 			ret, deterministic, s, private int64
 		)
-		if err := r.Scan(&f.Name, &pkg, &src, &ret, &deterministic, &mod, &entry, &desc, &s, &private); err != nil {
+		if err := r.Scan(&f.Name, &pkg, &src.short, &src.long, &ret, &deterministic, &mod, &entry,
+			&desc.short, &desc.long, &s, &private); err != nil {
 			return err
 		}
 		f.Private = private != 0
 		f.Package = pkg.String
-		f.Source = strings.TrimSpace(src.String)
+		f.Source = src.trimmed()
 		f.Deterministic = deterministic == 1
 		f.Module = mod.String
 		f.Entrypoint = entry.String
-		f.Description = desc.String
+		f.Description = desc.String()
 		f.System = s != 0
 
 		key := routineKey{f.Package, f.Name}
@@ -148,8 +151,9 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 	}
 
 	return l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name), trim(rdb$argument_name),
-       coalesce(rdb$argument_position, 0), trim(rdb$field_source), rdb$null_flag, rdb$default_source,
-       rdb$argument_mechanism, trim(rdb$relation_name), trim(rdb$field_name), rdb$description
+       coalesce(rdb$argument_position, 0), trim(rdb$field_source), rdb$null_flag,
+       `+l.text("rdb$default_source", shortChars)+`, rdb$argument_mechanism, trim(rdb$relation_name),
+       trim(rdb$field_name), `+l.text("rdb$description", shortChars)+`
   from rdb$function_arguments
  order by rdb$function_name, rdb$package_name, rdb$argument_position`, func(r *sql.Rows) error {
 		var (
@@ -158,8 +162,8 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 			pos int64
 			p   paramRow
 		)
-		err := r.Scan(&fn, &pkg, &p.name, &pos, &p.source, &p.notNull, &p.def,
-			&p.mechanism, &p.relName, &p.fieldName, &p.desc)
+		err := r.Scan(&fn, &pkg, &p.name, &pos, &p.source, &p.notNull, &p.def.short, &p.def.long,
+			&p.mechanism, &p.relName, &p.fieldName, &p.desc.short, &p.desc.long)
 		if err != nil {
 			return err
 		}
@@ -178,20 +182,22 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 }
 
 func (l *loader) loadPackages(ctx context.Context, s *Schema) error {
-	return l.each(ctx, `select trim(rdb$package_name), rdb$package_header_source, rdb$package_body_source,
-       rdb$description, coalesce(rdb$system_flag, 0)
+	return l.each(ctx, `select trim(rdb$package_name),
+       `+l.text("rdb$package_header_source", packageChars)+`,
+       `+l.text("rdb$package_body_source", packageChars)+`,
+       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$packages`, func(r *sql.Rows) error {
 		var (
 			p                Package
-			head, body, desc sql.NullString
+			head, body, desc blobText
 			sys              int64
 		)
-		if err := r.Scan(&p.Name, &head, &body, &desc, &sys); err != nil {
+		if err := r.Scan(&p.Name, &head.short, &head.long, &body.short, &body.long, &desc.short, &desc.long, &sys); err != nil {
 			return err
 		}
-		p.Header = strings.TrimSpace(head.String)
-		p.Body = strings.TrimSpace(body.String)
-		p.Description = desc.String
+		p.Header = head.trimmed()
+		p.Body = body.trimmed()
+		p.Description = desc.String()
 		p.System = sys != 0
 		s.Packages = append(s.Packages, &p)
 		return nil

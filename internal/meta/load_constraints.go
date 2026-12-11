@@ -12,29 +12,31 @@ const indexDescending = 1
 func (l *loader) loadIndices(ctx context.Context, s *Schema) error {
 	byName := map[string]*Index{}
 
-	condition := "null"
+	condition := "null, null"
 	if l.version.AtLeast(5, 0) {
-		condition = "rdb$condition_source"
+		condition = l.text("rdb$condition_source", shortChars)
 	}
 
 	err := l.each(ctx, `select trim(rdb$index_name), trim(rdb$relation_name), coalesce(rdb$unique_flag, 0),
-       coalesce(rdb$index_type, 0), coalesce(rdb$index_inactive, 0), rdb$expression_source, `+condition+`,
-       rdb$description, coalesce(rdb$system_flag, 0)
+       coalesce(rdb$index_type, 0), coalesce(rdb$index_inactive, 0),
+       `+l.text("rdb$expression_source", shortChars)+`, `+condition+`,
+       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$indices`, func(r *sql.Rows) error {
 		var (
 			ix                            Index
 			unique, typ, inactive, system int64
-			expr, cond, desc              sql.NullString
+			expr, cond, desc              blobText
 		)
-		if err := r.Scan(&ix.Name, &ix.Table, &unique, &typ, &inactive, &expr, &cond, &desc, &system); err != nil {
+		if err := r.Scan(&ix.Name, &ix.Table, &unique, &typ, &inactive, &expr.short, &expr.long,
+			&cond.short, &cond.long, &desc.short, &desc.long, &system); err != nil {
 			return err
 		}
 		ix.Unique = unique == 1
 		ix.Descending = typ == indexDescending
 		ix.Inactive = inactive == 1
-		ix.Expression = strings.TrimSpace(expr.String)
-		ix.Condition = strings.TrimSpace(cond.String)
-		ix.Description = desc.String
+		ix.Expression = expr.trimmed()
+		ix.Condition = cond.trimmed()
+		ix.Description = desc.String()
 		ix.System = system != 0
 
 		byName[ix.Name] = &ix
@@ -137,23 +139,23 @@ func (l *loader) loadCheckSources(ctx context.Context) (map[string]string, error
 	checks := map[string]string{}
 
 	err := l.each(ctx, `select trim(cc.rdb$constraint_name), trim(cc.rdb$trigger_name), rc.rdb$constraint_type,
-       t.rdb$trigger_type, t.rdb$trigger_source
+       t.rdb$trigger_type, `+l.text("t.rdb$trigger_source", sourceChars)+`
   from rdb$check_constraints cc
   join rdb$relation_constraints rc on rc.rdb$constraint_name = cc.rdb$constraint_name
   left join rdb$triggers t on t.rdb$trigger_name = cc.rdb$trigger_name`, func(r *sql.Rows) error {
 		var (
 			name, trigger, kind string
 			trigType            sql.NullInt64
-			src                 sql.NullString
+			src                 blobText
 		)
-		if err := r.Scan(&name, &trigger, &kind, &trigType, &src); err != nil {
+		if err := r.Scan(&name, &trigger, &kind, &trigType, &src.short, &src.long); err != nil {
 			return err
 		}
 		l.checkTrigs[trigger] = true
 
 		// Each CHECK has a BEFORE INSERT and a BEFORE UPDATE trigger with one source.
-		if strings.TrimSpace(kind) == string(Check) && src.Valid && checks[name] == "" {
-			checks[name] = strings.TrimSpace(src.String)
+		if strings.TrimSpace(kind) == string(Check) && src.Valid() && checks[name] == "" {
+			checks[name] = src.trimmed()
 		}
 		return nil
 	})

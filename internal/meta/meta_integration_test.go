@@ -245,3 +245,49 @@ func TestLoadThousandTables(t *testing.T) {
 	assert.Less(t, elapsed, 3*time.Second, "metadata load took %s", elapsed)
 	t.Logf("loaded 1000 tables in %s", elapsed)
 }
+
+// TestLoadTextLengths: text comes whole on both sides of the inline limits
+// and in both modes, with Cyrillic in a single-byte connection charset.
+func TestLoadTextLengths(t *testing.T) {
+	t.Parallel()
+
+	line := "  x = x + 1; -- комментарий\n"
+	short := "BEGIN\n" + line + "END"
+	long := "BEGIN\n" + strings.Repeat(line, sourceChars/len([]rune(line))+1) + "END"
+	longDesc := strings.Repeat("описание ", shortChars/9+1)
+
+	for _, srv := range fbtest.Servers(t) {
+		for _, charset := range []string{"UTF8", "WIN1251"} {
+			t.Run(srv.Name+"/"+charset, func(t *testing.T) {
+				t.Parallel()
+
+				ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+				defer cancel()
+
+				conn := fbtest.Open(ctx, t, srv, charset)
+				fbtest.Exec(ctx, t, conn,
+					"CREATE PROCEDURE P_SHORT AS DECLARE x INTEGER = 0;\n"+short,
+					"CREATE PROCEDURE P_LONG AS DECLARE x INTEGER = 0;\n"+long,
+					"COMMENT ON PROCEDURE P_SHORT IS 'коротко'",
+					"COMMENT ON PROCEDURE P_LONG IS '"+longDesc+"'",
+				)
+
+				for _, plain := range []bool{false, true} {
+					tx, err := conn.BeginReadOnly(ctx)
+					require.NoError(t, err)
+					s, err := (&loader{q: tx, version: conn.Info().Version, plainBlobs: plain}).load(ctx)
+					_ = tx.Rollback()
+					require.NoError(t, err)
+
+					p, l := s.procedure("P_SHORT"), s.procedure("P_LONG")
+					require.NotNil(t, p)
+					require.NotNil(t, l)
+					assert.Equal(t, "DECLARE x INTEGER = 0;\n"+short, p.Source, "plain=%v", plain)
+					assert.Equal(t, "DECLARE x INTEGER = 0;\n"+long, l.Source, "plain=%v", plain)
+					assert.Equal(t, "коротко", p.Description, "plain=%v", plain)
+					assert.Equal(t, longDesc, l.Description, "plain=%v", plain)
+				}
+			})
+		}
+	}
+}
