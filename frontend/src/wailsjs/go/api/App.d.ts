@@ -62,11 +62,15 @@ export function ImportSQL(arg1:string,arg2:importer.Job,arg3:number):Promise<str
 
 export function ImportTarget(arg1:string,arg2:string):Promise<api.ImportTarget>;
 
+export function LogClient(arg1:string,arg2:string,arg3:string):Promise<void>;
+
 export function NewRoutine(arg1:string):Promise<meta.Routine>;
 
 export function NewTable():Promise<ddl.Table>;
 
 export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
+
+export function OpenLogs():Promise<void>;
 
 export function OpenRoutine(arg1:string,arg2:string,arg3:string):Promise<meta.Routine>;
 

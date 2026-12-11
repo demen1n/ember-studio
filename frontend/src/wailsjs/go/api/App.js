@@ -110,6 +110,10 @@ export function ImportTarget(arg1, arg2) {
   return window['go']['api']['App']['ImportTarget'](arg1, arg2);
 }
 
+export function LogClient(arg1, arg2, arg3) {
+  return window['go']['api']['App']['LogClient'](arg1, arg2, arg3);
+}
+
 export function NewRoutine(arg1) {
   return window['go']['api']['App']['NewRoutine'](arg1);
 }
@@ -120,6 +124,10 @@ export function NewTable() {
 
 export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
+}
+
+export function OpenLogs() {
+  return window['go']['api']['App']['OpenLogs']();
 }
 
 export function OpenRoutine(arg1, arg2, arg3) {

@@ -35,7 +35,9 @@ func (a *App) completer(connID string) (*complete.Index, error) {
 
 // Complete returns completions at a UTF-16 offset of the editor text.
 // trigger is the character that opened the list ("." or " "), or "".
-func (a *App) Complete(connID, text string, offset int, trigger string) (Completion, error) {
+func (a *App) Complete(connID, text string, offset int, trigger string) (_ Completion, err error) {
+	sp := a.op("complete.items", connID, "len", len(text))
+	defer func() { sp.End(err, errAttrs) }()
 	x, err := a.completer(connID)
 	if err != nil {
 		return Completion{}, err
@@ -45,7 +47,9 @@ func (a *App) Complete(connID, text string, offset int, trigger string) (Complet
 }
 
 // Hover describes the name at a UTF-16 offset in Markdown; "" if nothing.
-func (a *App) Hover(connID, text string, offset int) (string, error) {
+func (a *App) Hover(connID, text string, offset int) (_ string, err error) {
+	sp := a.op("complete.hover", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	x, err := a.completer(connID)
 	if err != nil {
 		return "", err
@@ -56,7 +60,9 @@ func (a *App) Hover(connID, text string, offset int) (string, error) {
 
 // Definition returns the object the name at a UTF-16 offset refers to, for
 // Ctrl+click; nil if none.
-func (a *App) Definition(connID, text string, offset int) (*complete.Definition, error) {
+func (a *App) Definition(connID, text string, offset int) (_ *complete.Definition, err error) {
+	sp := a.op("complete.definition", connID)
+	defer func() { sp.End(err, errAttrs) }()
 	x, err := a.completer(connID)
 	if err != nil {
 		return nil, err

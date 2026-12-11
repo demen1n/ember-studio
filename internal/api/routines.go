@@ -17,7 +17,9 @@ var ErrReadOnlyProfile = errors.New("the connection is read-only")
 
 // OpenRoutine returns the editable source of a procedure, function,
 // package or trigger from the metadata cache.
-func (a *App) OpenRoutine(connID, kind, name string) (*meta.Routine, error) {
+func (a *App) OpenRoutine(connID, kind, name string) (_ *meta.Routine, err error) {
+	sp := a.op("routine.open", connID, "kind", kind)
+	defer func() { sp.End(err, errAttrs) }()
 	s, err := a.withBodies(connID, kind, name)
 	if err != nil {
 		return nil, err
@@ -39,7 +41,9 @@ type RoutineCheck struct {
 
 // CheckRoutine compares the server version of an object with the stamp it
 // was opened with. On a change the metadata cache is reloaded.
-func (a *App) CheckRoutine(connID, kind, name, stamp string) (RoutineCheck, error) {
+func (a *App) CheckRoutine(connID, kind, name, stamp string) (_ RoutineCheck, err error) {
+	sp := a.op("routine.check", connID, "kind", kind)
+	defer func() { sp.End(err, errAttrs) }()
 	if name == "" {
 		return RoutineCheck{}, nil // a new object
 	}
@@ -87,7 +91,9 @@ type CompileResult struct {
 // CompileRoutine runs the statements of a routine in a transaction of its
 // own and commits it when all of them succeed. The metadata cache is
 // reloaded then.
-func (a *App) CompileRoutine(connID string, r meta.Routine) (CompileResult, error) {
+func (a *App) CompileRoutine(connID string, r meta.Routine) (_ CompileResult, err error) {
+	sp := a.op("routine.compile", connID, "kind", r.Kind)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return CompileResult{}, err
@@ -206,7 +212,9 @@ func partError(err error, stmt, head string, utf8Conn bool) *SQLError {
 }
 
 // Dependencies tells what uses an object and what it uses.
-func (a *App) Dependencies(connID, kind, name string) (meta.Dependencies, error) {
+func (a *App) Dependencies(connID, kind, name string) (_ meta.Dependencies, err error) {
+	sp := a.op("meta.deps", connID, "kind", kind)
+	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
 	if err != nil {
 		return meta.Dependencies{}, err

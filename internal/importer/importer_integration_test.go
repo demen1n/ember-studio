@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,7 +61,7 @@ func (b beginner) BeginTx(ctx context.Context) (importer.Tx, error) {
 
 func fields(ctx context.Context, t *testing.T, conn *fb.Conn, table string) []importer.Field {
 	t.Helper()
-	s, err := meta.NewCache(conn).Reload(ctx)
+	s, err := meta.NewCache(conn, slog.New(slog.DiscardHandler)).Reload(ctx)
 	require.NoError(t, err)
 	tb, ok := s.Table(table)
 	require.True(t, ok)

@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"fmt"
+	"os/exec"
+	goruntime "runtime"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -14,6 +16,8 @@ type UI interface {
 	SaveFile(title, name, pattern string) (string, error)
 	// OpenFile asks for a file to read; "" when the user cancels.
 	OpenFile(title, pattern string) (string, error)
+	// OpenDir shows a directory in the file manager.
+	OpenDir(path string) error
 }
 
 // Events sent to the frontend.
@@ -51,10 +55,30 @@ func (u wailsUI) OpenFile(title, pattern string) (string, error) {
 	return path, nil
 }
 
+func (wailsUI) OpenDir(path string) error {
+	var cmd *exec.Cmd
+	switch goruntime.GOOS {
+	case "windows":
+		cmd = exec.Command("explorer", path) //nolint:gosec // our own log directory
+	case "darwin":
+		cmd = exec.Command("open", path) //nolint:gosec // our own log directory
+	default:
+		cmd = exec.Command("xdg-open", path) //nolint:gosec // our own log directory
+	}
+	// explorer exits with 1 even when it opened the folder: start, do not wait.
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("open %s: %w", path, err)
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
 // noUI is used before Startup and in tests.
 type noUI struct{}
 
 func (noUI) Emit(string, ...any) {}
+
+func (noUI) OpenDir(string) error { return nil }
 
 func (noUI) SaveFile(string, string, string) (string, error) { return "", nil }
 

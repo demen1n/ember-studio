@@ -4,6 +4,7 @@ package ddl
 
 import (
 	"context"
+	"log/slog"
 	"regexp"
 	"slices"
 	"strings"
@@ -43,7 +44,7 @@ var setup = []string{
 
 func readTable(ctx context.Context, t *testing.T, conn *fb.Conn, name string) *Table {
 	t.Helper()
-	s, err := meta.NewCache(conn).Reload(ctx)
+	s, err := meta.NewCache(conn, slog.New(slog.DiscardHandler)).Reload(ctx)
 	require.NoError(t, err)
 	tb, ok := s.Table(name)
 	require.True(t, ok, name)
@@ -301,7 +302,7 @@ func TestCreateAndDrop(t *testing.T) {
 			}
 
 			fbtest.Exec(ctx, t, conn, DropTable("New Table").Statements[0].SQL)
-			s, err := meta.NewCache(conn).Reload(ctx)
+			s, err := meta.NewCache(conn, slog.New(slog.DiscardHandler)).Reload(ctx)
 			require.NoError(t, err)
 			_, ok := s.Table("New Table")
 			assert.False(t, ok)

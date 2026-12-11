@@ -69,8 +69,14 @@ button:disabled {
 }
 
 .app-header {
+  display: flex;
+  align-items: center;
   padding: 6px 12px;
   border-bottom: 1px solid var(--border);
+}
+
+.app-logs {
+  margin-left: auto;
 }
 
 .error-banner {
