@@ -48,10 +48,20 @@ export function SqlToolbar(p: SqlToolbarProps) {
         План
       </button>
       <span className="sep" />
-      <button type="button" disabled={!p.tx.active || p.running} onClick={p.onCommit}>
+      <button
+        type="button"
+        disabled={!p.tx.active || p.running}
+        onClick={p.onCommit}
+        title="Ctrl+Alt+C"
+      >
         Commit
       </button>
-      <button type="button" disabled={!p.tx.active || p.running} onClick={p.onRollback}>
+      <button
+        type="button"
+        disabled={!p.tx.active || p.running}
+        onClick={p.onRollback}
+        title="Ctrl+Alt+R"
+      >
         Rollback
       </button>
       <span className={`tx-state${p.tx.dirty ? ' dirty' : ''}`}>
