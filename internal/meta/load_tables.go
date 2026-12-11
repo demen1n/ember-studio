@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 )
 
 // RDB$RELATION_TYPE values.
@@ -25,26 +24,28 @@ func (l *loader) loadRelations(ctx context.Context, s *Schema) error {
 	views := map[string]*View{}
 
 	err := l.each(ctx, `select trim(rdb$relation_name), coalesce(rdb$relation_type, 0), rdb$view_blr is not null,
-       rdb$view_source, trim(rdb$external_file), rdb$description, coalesce(rdb$system_flag, 0)
+       `+l.body("rdb$view_source", sourceChars)+`, trim(rdb$external_file),
+       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$relations`, func(r *sql.Rows) error {
 		var (
 			name            string
 			relType, system int64
 			isView          bool
-			src, ext, desc  sql.NullString
+			ext             sql.NullString
+			src, desc       blobText
 		)
-		if err := r.Scan(&name, &relType, &isView, &src, &ext, &desc, &system); err != nil {
+		if err := r.Scan(&name, &relType, &isView, &src.short, &src.long, &ext, &desc.short, &desc.long, &system); err != nil {
 			return err
 		}
 
 		if isView || relType == relView {
-			v := &View{Name: name, Source: strings.TrimSpace(src.String), Description: desc.String, System: system != 0}
+			v := &View{Name: name, Source: src.trimmed(), Description: desc.String(), System: system != 0}
 			views[name] = v
 			s.Views = append(s.Views, v)
 			return nil
 		}
 
-		t := &Table{Name: name, ExternalFile: ext.String, Description: desc.String, System: system != 0}
+		t := &Table{Name: name, ExternalFile: ext.String, Description: desc.String(), System: system != 0}
 		switch {
 		case relType == relGTTPreserve:
 			t.Kind = TableGTTPreserve
@@ -92,8 +93,8 @@ func (l *loader) loadViewDependencies(ctx context.Context, views map[string]*Vie
 
 func (l *loader) loadRelationFields(ctx context.Context, tables map[string]*Table, views map[string]*View) error {
 	return l.each(ctx, `select trim(rf.rdb$relation_name), trim(rf.rdb$field_name), coalesce(rf.rdb$field_position, 0),
-       trim(rf.rdb$field_source), coalesce(rf.rdb$null_flag, 0), rf.rdb$default_source, rf.rdb$collation_id,
-       rf.rdb$description, rf.rdb$identity_type, trim(rf.rdb$generator_name),
+       trim(rf.rdb$field_source), coalesce(rf.rdb$null_flag, 0), `+l.text("rf.rdb$default_source", shortChars)+`, rf.rdb$collation_id,
+       `+l.text("rf.rdb$description", shortChars)+`, rf.rdb$identity_type, trim(rf.rdb$generator_name),
        g.rdb$initial_value, g.rdb$generator_increment
   from rdb$relation_fields rf
   left join rdb$generators g on g.rdb$generator_name = rf.rdb$generator_name
@@ -102,19 +103,20 @@ func (l *loader) loadRelationFields(ctx context.Context, tables map[string]*Tabl
 			rel, source         string
 			f                   Field
 			notNull             int64
-			def, desc, gen      sql.NullString
+			def, desc           blobText
+			gen                 sql.NullString
 			collation, identity sql.NullInt64
 			start, increment    sql.NullInt64
 		)
-		err := r.Scan(&rel, &f.Name, &f.Position, &source, &notNull, &def, &collation,
-			&desc, &identity, &gen, &start, &increment)
+		err := r.Scan(&rel, &f.Name, &f.Position, &source, &notNull, &def.short, &def.long, &collation,
+			&desc.short, &desc.long, &identity, &gen, &start, &increment)
 		if err != nil {
 			return err
 		}
 
 		f.NotNull = notNull == 1
-		f.Default = stripDefault(def.String)
-		f.Description = desc.String
+		f.Default = stripDefault(def.String())
+		f.Description = desc.String()
 		if identity.Valid {
 			f.Identity = &Identity{
 				Always:    identity.Int64 == identityAlways,

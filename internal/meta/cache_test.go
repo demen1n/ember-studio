@@ -1,0 +1,94 @@
+package meta
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// fakeCache returns a cache whose loads wait for release and count calls.
+func fakeCache(release <-chan struct{}, calls *atomic.Int32) *Cache {
+	c := &Cache{}
+	c.read = func(context.Context) (*Schema, error) {
+		calls.Add(1)
+		<-release
+		return &Schema{Charset: "UTF8"}, nil
+	}
+	return c
+}
+
+func TestCacheSharesFirstLoad(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	var calls atomic.Int32
+	c := fakeCache(release, &calls)
+
+	var wg sync.WaitGroup
+	got := make([]*Schema, 10)
+	for i := range got {
+		wg.Go(func() {
+			s, err := c.Schema(t.Context())
+			assert.NoError(t, err)
+			got[i] = s
+		})
+	}
+	time.Sleep(50 * time.Millisecond) // let every caller find the load in progress
+	close(release)
+	wg.Wait()
+
+	assert.Equal(t, int32(1), calls.Load())
+	for _, s := range got {
+		assert.Same(t, got[0], s)
+	}
+
+	_, err := c.Schema(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, int32(1), calls.Load(), "the cached schema needs no load")
+}
+
+func TestCacheCallerGivesUp(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	var calls atomic.Int32
+	c := fakeCache(release, &calls)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := c.Schema(ctx)
+	require.ErrorIs(t, err, context.Canceled)
+
+	// The load goes on for the next caller.
+	close(release)
+	s, err := c.Schema(t.Context())
+	require.NoError(t, err)
+	assert.NotNil(t, s)
+	assert.Equal(t, int32(1), calls.Load())
+}
+
+func TestCacheReloadAfterError(t *testing.T) {
+	t.Parallel()
+
+	fail := true
+	c := &Cache{}
+	c.read = func(context.Context) (*Schema, error) {
+		if fail {
+			return nil, errors.New("network down")
+		}
+		return &Schema{}, nil
+	}
+
+	_, err := c.Schema(t.Context())
+	require.Error(t, err)
+
+	fail = false
+	_, err = c.Schema(t.Context())
+	require.NoError(t, err, "a failed load is not cached")
+}

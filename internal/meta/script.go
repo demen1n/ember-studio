@@ -2,8 +2,12 @@ package meta
 
 // Script returns the DDL of every user object, ordered so that it runs on
 // an empty database: routines are created as stubs first and get their
-// bodies once tables, views and packages exist.
+// bodies once tables, views and packages exist. s must come from Load:
+// without bodies the script would empty every routine.
 func (s *Schema) Script() []Statement {
+	if s.outline {
+		panic("meta: Script of a schema loaded without bodies")
+	}
 	functions := psqlFunctions(s.Functions)
 	procedures := userProcedures(s.Procedures)
 	tables := userTables(s.Tables)
