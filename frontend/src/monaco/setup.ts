@@ -5,11 +5,13 @@ import * as monaco from 'monaco-editor/editor';
 // find and the rest are separate contributions. Without them completion
 // providers are registered but never called.
 import 'monaco-editor/features/register.all';
-import 'monaco-editor/languages/definitions/sql/register';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
+
+import { registerFirebirdSql } from './firebird';
 
 self.MonacoEnvironment = {
   getWorker: () => new EditorWorker(),
 };
 
+registerFirebirdSql();
 loader.config({ monaco });
