@@ -1,6 +1,7 @@
 import { type Dispatch, type SetStateAction, useMemo, useRef, useState } from 'react';
 
 import { startDrag } from '../../shared/drag';
+import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import type { api } from '../../wailsjs/go/models';
 import { ColumnDetails } from './ColumnDetails';
@@ -215,15 +216,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
       </div>
       {sideOpen && (
         <>
-          <div
-            className="splitter"
-            title="Перетащите, чтобы изменить ширину"
-            onPointerDown={(e) => {
-              startDrag(e, (dx) => {
-                setSideW(sideW - dx);
-              });
-            }}
-          />
+          <Splitter size={sideW} onResize={setSideW} after />
           <aside className="te-side" style={{ width: sideW }}>
             {current ? (
               <>
