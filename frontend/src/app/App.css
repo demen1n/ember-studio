@@ -1052,9 +1052,19 @@ button.danger {
 
 .te-columns {
   display: flex;
-  flex-direction: column;
   height: 100%;
   min-height: 0;
+}
+
+.te-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.te-filter {
+  width: 200px;
 }
 
 .te-scroll {
@@ -1065,6 +1075,74 @@ button.danger {
 
 .te-grid {
   border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.te-grid th {
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.col-resize:hover,
+.splitter:hover {
+  background: #007acc;
+}
+
+.splitter {
+  flex: none;
+  width: 5px;
+  cursor: col-resize;
+  background: var(--border);
+}
+
+body.dragging {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.te-side {
+  flex: none;
+  min-width: 0;
+  overflow: auto;
+  background: var(--panel);
+}
+
+.te-side h3 {
+  margin: 0;
+  padding: 8px 8px 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-side .te-details {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  border-top: none;
+}
+
+.te-side .te-details label.wide {
+  min-width: 0;
+}
+
+.te-side .te-details input:not([type='checkbox']),
+.te-side .te-details select {
+  box-sizing: border-box;
   width: 100%;
 }
 
@@ -1082,16 +1160,23 @@ button.danger {
 .te-grid td {
   padding: 1px 4px;
   border-bottom: 1px solid #2a2a2a;
+  overflow: hidden;
 }
 
 .te-grid td input:not([type='checkbox']) {
+  box-sizing: border-box;
   width: 100%;
-  min-width: 80px;
+  min-width: 0;
 }
 
 .te-grid td.type {
   white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--mono, monospace);
+}
+
+.te-grid td.num {
+  text-align: right;
 }
 
 .te-grid td.center {
@@ -1102,6 +1187,11 @@ button.danger {
   cursor: grab;
   color: #777;
   user-select: none;
+}
+
+.te-grid td.drag.off {
+  cursor: default;
+  color: #444;
 }
 
 .te-grid tr.selected {
@@ -1406,4 +1496,8 @@ input.mono {
 
 .import-confirm button {
   margin-left: 6px;
+}
+
+.te-side-toggle {
+  margin-left: auto;
 }

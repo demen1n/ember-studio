@@ -137,7 +137,7 @@ export function TableEditor(props: TableEditorProps) {
       </div>
       <div className="te-body">
         {tab === 'columns' && (
-          <ColumnsTab info={info} base={base} table={table} onChange={e.setTable} />
+          <ColumnsTab info={info} base={base} table={table} setTable={e.setTable} />
         )}
         {tab === 'keys' && <KeysTab info={info} table={table} onChange={e.setTable} />}
         {tab === 'indices' && <IndicesTab info={info} table={table} onChange={e.setTable} />}
