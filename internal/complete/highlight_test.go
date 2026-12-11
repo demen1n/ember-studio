@@ -26,9 +26,7 @@ func TestHighlighterKnowsCompletionWords(t *testing.T) {
 	}
 	require.NotEmpty(t, known)
 
-	var all []word
-	all = append(all, keywords...)
-	all = append(all, builtins...)
+	all := append(append(make([]word, 0, len(keywords)+len(builtins)), keywords...), builtins...)
 	for _, kw := range all {
 		for _, w := range strings.Fields(kw.text) {
 			assert.True(t, known[w], "%s (from %q) is missing in firebirdWords.ts", w, kw.text)
