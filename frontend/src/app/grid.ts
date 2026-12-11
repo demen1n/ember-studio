@@ -4,8 +4,14 @@ import {
   ModuleRegistry,
   themeQuartz,
   colorSchemeDark,
+  colorSchemeLight,
 } from 'ag-grid-community';
+
+import { useTheme } from './theme';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
-export const gridTheme = themeQuartz.withPart(colorSchemeDark);
+const dark = themeQuartz.withPart(colorSchemeDark);
+const light = themeQuartz.withPart(colorSchemeLight);
+
+export const useGridTheme = () => (useTheme() === 'light' ? light : dark);

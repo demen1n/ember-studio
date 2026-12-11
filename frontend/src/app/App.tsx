@@ -8,11 +8,17 @@ import { useConnectionsPanel } from '../features/connections/useConnectionsPanel
 import { Workspace } from '../features/workspace/Workspace';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { report } from '../shared/report';
+import { Splitter } from '../shared/Splitter';
+import { useStoredFlag, useStoredSize } from '../shared/useStoredSize';
+import { setThemeChoice, type ThemeChoice, useThemeChoice } from './theme';
 import './App.css';
 
 export function App() {
   const panel = useConnectionsPanel();
   const [version, setVersion] = useState('');
+  const themeChoice = useThemeChoice();
+  const [listW, setListW] = useStoredSize('profiles', 260, 160, 600);
+  const [listOpen, setListOpen] = useStoredFlag('profiles', true);
 
   useEffect(() => {
     Version()
@@ -26,6 +32,18 @@ export function App() {
     <div className="app">
       <header className="app-header">
         fbstudio {version}
+        <select
+          className="app-theme"
+          title="Тема"
+          value={themeChoice}
+          onChange={(e) => {
+            setThemeChoice(e.target.value as ThemeChoice);
+          }}
+        >
+          <option value="system">тема как в системе</option>
+          <option value="light">светлая тема</option>
+          <option value="dark">тёмная тема</option>
+        </select>
         <button
           type="button"
           className="link app-logs"
@@ -45,17 +63,29 @@ export function App() {
         </div>
       )}
       <div className="app-body">
-        <ProfileList
-          profiles={panel.profiles}
-          onConnect={(p) => {
-            panel.connect(p);
-          }}
-          onEdit={(profile) => {
-            panel.setEditing({ mode: 'edit', profile });
-          }}
-          onDelete={panel.remove}
-          onNew={() => {
-            panel.setEditing({ mode: 'new' });
+        {listOpen && (
+          <div className="side-pane" style={{ width: listW }}>
+            <ProfileList
+              profiles={panel.profiles}
+              onConnect={(p) => {
+                panel.connect(p);
+              }}
+              onEdit={(profile) => {
+                panel.setEditing({ mode: 'edit', profile });
+              }}
+              onDelete={panel.remove}
+              onNew={() => {
+                panel.setEditing({ mode: 'new' });
+              }}
+            />
+          </div>
+        )}
+        <Splitter
+          size={listW}
+          onResize={setListW}
+          collapsed={!listOpen}
+          onToggle={() => {
+            setListOpen(!listOpen);
           }}
         />
         <main className="app-main">

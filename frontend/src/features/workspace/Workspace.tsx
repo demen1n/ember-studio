@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { Splitter } from '../../shared/Splitter';
+import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import { asEnv } from '../connections/env';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { ImportWizard } from '../import/ImportWizard';
@@ -28,6 +30,8 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
   const closing = useDocClose(connection.id, docs.docs, docs.close);
   const { actions, error, clearError } = useExplorerActions(connection.id, docs);
   const active = docs.active;
+  const [treeW, setTreeW] = useStoredSize('explorer', 280, 160, 800);
+  const [treeOpen, setTreeOpen] = useStoredFlag('explorer', true);
   const asking = docs.docs.find((d) => d.id === closing.asking);
   const [fileError, setFileError] = useState('');
 
@@ -54,7 +58,17 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
         </div>
       )}
       <div className="workspace-body">
-        <ExplorerPanel connId={connection.id} actions={actions} />
+        <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
+          <ExplorerPanel connId={connection.id} actions={actions} />
+        </div>
+        <Splitter
+          size={treeW}
+          onResize={setTreeW}
+          collapsed={!treeOpen}
+          onToggle={() => {
+            setTreeOpen(!treeOpen);
+          }}
+        />
         <div className="workspace-docs">
           <DocTabs
             docs={docs.docs}

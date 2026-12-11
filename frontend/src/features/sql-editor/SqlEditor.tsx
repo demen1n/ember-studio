@@ -3,6 +3,7 @@ import * as monaco from 'monaco-editor/editor';
 import { useEffect, useRef } from 'react';
 
 import { bindModel, definitionAt } from './providers';
+import { useMonacoTheme } from '../../app/theme';
 
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor;
 
@@ -22,6 +23,7 @@ interface SqlEditorProps {
 
 export function SqlEditor(props: SqlEditorProps) {
   const { value, path, connId, onChange, onMount, readOnly = false } = props;
+  const monacoTheme = useMonacoTheme();
   // Monaco keeps the first callbacks it is given; route them through refs.
   const runRef = useRef(props.onRun);
   const compileRef = useRef(props.onCompile);
@@ -45,7 +47,7 @@ export function SqlEditor(props: SqlEditorProps) {
   return (
     <Editor
       language="sql"
-      theme="vs-dark"
+      theme={monacoTheme}
       path={path}
       value={value}
       onChange={(v) => {

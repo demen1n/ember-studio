@@ -2,7 +2,7 @@ import type { ColDef, GridApi, IDatasource } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useMemo, useRef, useState } from 'react';
 
-import { gridTheme } from '../../app/grid';
+import { useGridTheme } from '../../app/grid';
 import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
 import { CellView } from './CellView';
@@ -21,6 +21,7 @@ const blockSize = 200;
 // QueryGrid shows a result with virtual scrolling; rows are read from the
 // cursor only as the user scrolls.
 export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridProps) {
+  const gridTheme = useGridTheme();
   const { buf, ensure, loadAll, count, done } = useResultBuffer(first, fetch);
   const gridApi = useRef<GridApi<Row>>(undefined);
   const [confirmAll, setConfirmAll] = useState(false);

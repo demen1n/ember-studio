@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ScriptDone, ScriptEvent } from '../script-runner/events';
 import { ScriptProgressView } from '../script-runner/ScriptProgressView';
@@ -130,8 +130,21 @@ export function SqlDocView({
   const canExport =
     runner.result !== undefined && ['SELECT', 'WITH'].includes(runner.result.verb) && !runner.error;
 
+  // Ctrl+Alt+C and Ctrl+Alt+R end the transaction, as in IBExpert, from
+  // the editor or the result. e.code: the same key in any keyboard layout.
+  const txKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
+    const commit = e.code === 'KeyC';
+    if (!commit && e.code !== 'KeyR') return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (runner.tx.active && !runner.running) {
+      void runner.endTx(commit);
+    }
+  };
+
   return (
-    <div className="sql-doc">
+    <div className="sql-doc" onKeyDown={txKeys}>
       <SqlToolbar
         running={runner.running}
         tx={runner.tx}

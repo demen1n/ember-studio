@@ -2,7 +2,7 @@ import type { ColDef, GridApi, RowClassRules } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useMemo, useRef, useState } from 'react';
 
-import { gridTheme } from '../../app/grid';
+import { useGridTheme } from '../../app/grid';
 import type { query } from '../../wailsjs/go/models';
 
 // SortKey is an order by a column of the result.
@@ -33,6 +33,7 @@ const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);
 // DataGrid shows a result and edits it: cells, new rows, deleted rows,
 // NULL and long text. Changes are marked until they are saved.
 export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }: DataGridProps) {
+  const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
   const [text, setText] = useState<TextTarget>();
   const [confirm, setConfirm] = useState(false);

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { ObjectDDL } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { useMonacoTheme } from '../../app/theme';
 
 interface DdlViewProps {
   connId: string;
@@ -11,6 +12,7 @@ interface DdlViewProps {
 }
 
 export function DdlView({ connId, kind, name }: DdlViewProps) {
+  const monacoTheme = useMonacoTheme();
   const [ddl, setDdl] = useState('');
 
   useEffect(() => {
@@ -22,7 +24,7 @@ export function DdlView({ connId, kind, name }: DdlViewProps) {
   return (
     <Editor
       language="sql"
-      theme="vs-dark"
+      theme={monacoTheme}
       value={ddl}
       options={{ readOnly: true, minimap: { enabled: false }, fontSize: 14, automaticLayout: true }}
     />

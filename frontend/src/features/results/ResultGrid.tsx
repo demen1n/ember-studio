@@ -1,7 +1,7 @@
 import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
 
-import { gridTheme } from '../../app/grid';
+import { useGridTheme } from '../../app/grid';
 
 export type Row = Record<string, unknown>;
 
@@ -13,6 +13,7 @@ interface ResultGridProps {
 const defaultColDef: ColDef<Row> = { resizable: true, sortable: true, filter: true };
 
 export function ResultGrid({ columns, rows }: ResultGridProps) {
+  const gridTheme = useGridTheme();
   return (
     <AgGridReact<Row>
       theme={gridTheme}
