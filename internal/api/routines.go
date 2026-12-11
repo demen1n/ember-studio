@@ -18,7 +18,7 @@ var ErrReadOnlyProfile = errors.New("the connection is read-only")
 // OpenRoutine returns the editable source of a procedure, function,
 // package or trigger from the metadata cache.
 func (a *App) OpenRoutine(connID, kind, name string) (*meta.Routine, error) {
-	s, err := a.schema(connID, false)
+	s, err := a.withBodies(connID, kind, name)
 	if err != nil {
 		return nil, err
 	}

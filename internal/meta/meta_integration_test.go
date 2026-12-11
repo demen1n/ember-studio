@@ -43,7 +43,10 @@ func fixture(t *testing.T, major int) []string {
 func load(ctx context.Context, t *testing.T, conn *fb.Conn) *Schema {
 	t.Helper()
 
-	s, err := NewCache(conn).Reload(ctx)
+	tx, err := conn.BeginReadOnly(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback() }()
+	s, err := Load(ctx, tx, conn.Info().Version)
 	require.NoError(t, err)
 	return s
 }
@@ -275,7 +278,7 @@ func TestLoadTextLengths(t *testing.T) {
 				for _, plain := range []bool{false, true} {
 					tx, err := conn.BeginReadOnly(ctx)
 					require.NoError(t, err)
-					s, err := (&loader{q: tx, version: conn.Info().Version, plainBlobs: plain}).load(ctx)
+					s, err := (&loader{q: tx, version: conn.Info().Version, plainBlobs: plain, bodies: true}).load(ctx)
 					_ = tx.Rollback()
 					require.NoError(t, err)
 
@@ -290,4 +293,67 @@ func TestLoadTextLengths(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestOutline: the cache has no bodies, WithBodies reads those of one
+// object into a copy, and DDL without them is refused.
+func TestOutline(t *testing.T) {
+	t.Parallel()
+
+	for _, srv := range fbtest.Servers(t) {
+		t.Run(srv.Name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+			defer cancel()
+
+			conn := fbtest.Open(ctx, t, srv, "UTF8")
+			fbtest.Exec(ctx, t, conn, fixture(t, srv.Major)...)
+			full := load(ctx, t, conn)
+			cache := NewCache(conn)
+			outline, err := cache.Schema(ctx)
+			require.NoError(t, err)
+
+			objects := []struct {
+				kind Kind
+				name string
+			}{
+				{KindProcedure, userProcedures(full.Procedures)[0].Name},
+				{KindFunction, psqlFunctions(full.Functions)[0].Name},
+				{KindPackage, firstUser(full.Packages, func(p *Package) bool { return p.System }).Name},
+				{KindView, firstUser(full.Views, func(v *View) bool { return v.System }).Name},
+				{KindTrigger, userTriggers(full.Triggers)[0].Name},
+				{KindTable, userTriggers(full.Triggers)[0].Table},
+			}
+			for _, o := range objects {
+				_, err := outline.CreateScript(o.kind, o.name)
+				require.ErrorIs(t, err, ErrNoBodies, "%s %s", o.kind, o.name)
+
+				filled, err := cache.WithBodies(ctx, o.kind, o.name)
+				require.NoError(t, err)
+				got, err := filled.CreateScript(o.kind, o.name)
+				require.NoError(t, err)
+				want, err := full.CreateScript(o.kind, o.name)
+				require.NoError(t, err)
+				assert.Equal(t, Render(want), Render(got), "%s %s", o.kind, o.name)
+			}
+
+			for _, p := range outline.Procedures {
+				assert.Empty(t, p.Source, "the cached schema stays without bodies")
+			}
+		})
+	}
+}
+
+func userTriggers(list []*Trigger) []*Trigger {
+	return slices.DeleteFunc(slices.Clone(list), func(t *Trigger) bool { return t.System || t.Table == "" })
+}
+
+func firstUser[T any](list []*T, system func(*T) bool) *T {
+	for _, x := range list {
+		if !system(x) {
+			return x
+		}
+	}
+	panic("no user object in the fixture")
 }

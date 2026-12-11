@@ -22,6 +22,7 @@ type loader struct {
 	q          Querier
 	version    fb.Version
 	plainBlobs bool // read text BLOBs as BLOBs, see text
+	bodies     bool // read routine, trigger and view bodies
 
 	charsets   map[int64]charset
 	collations map[[2]int64]string
@@ -53,18 +54,29 @@ type fieldSource struct {
 // Load reads the whole schema with a fixed set of queries, whatever the
 // number of objects. q should be a read-only transaction.
 func Load(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
-	s, err := (&loader{q: q, version: v}).load(ctx)
+	return loadSchema(ctx, q, v, true)
+}
+
+// LoadOutline reads the schema without the bodies of procedures,
+// functions, packages, triggers and views: they can take megabytes. Get
+// them with WithBodies.
+func LoadOutline(ctx context.Context, q Querier, v fb.Version) (*Schema, error) {
+	return loadSchema(ctx, q, v, false)
+}
+
+func loadSchema(ctx context.Context, q Querier, v fb.Version, bodies bool) (*Schema, error) {
+	s, err := (&loader{q: q, version: v, bodies: bodies}).load(ctx)
 	if err == nil || ctx.Err() != nil {
 		return s, err
 	}
 	// Text that does not convert to UTF8 (old databases keep metadata in
 	// other character sets) fails the casts: read it as BLOBs, slowly.
 	slog.Warn("metadata text is read as BLOBs", "err", err)
-	return (&loader{q: q, version: v, plainBlobs: true}).load(ctx)
+	return (&loader{q: q, version: v, bodies: bodies, plainBlobs: true}).load(ctx)
 }
 
 func (l *loader) load(ctx context.Context) (*Schema, error) {
-	s := &Schema{}
+	s := &Schema{outline: !l.bodies}
 
 	steps := []struct {
 		name string

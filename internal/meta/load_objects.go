@@ -11,7 +11,7 @@ const systemFlagIdentity = 6
 func (l *loader) loadTriggers(ctx context.Context, s *Schema) error {
 	return l.each(ctx, `select trim(rdb$trigger_name), trim(rdb$relation_name), rdb$trigger_type,
        coalesce(rdb$trigger_sequence, 0), coalesce(rdb$trigger_inactive, 0),
-       `+l.text("rdb$trigger_source", sourceChars)+`, `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
+       `+l.body("rdb$trigger_source", sourceChars)+`, `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$triggers`, func(r *sql.Rows) error {
 		var (
 			t             Trigger

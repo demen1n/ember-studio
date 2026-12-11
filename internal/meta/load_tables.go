@@ -24,7 +24,7 @@ func (l *loader) loadRelations(ctx context.Context, s *Schema) error {
 	views := map[string]*View{}
 
 	err := l.each(ctx, `select trim(rdb$relation_name), coalesce(rdb$relation_type, 0), rdb$view_blr is not null,
-       `+l.text("rdb$view_source", sourceChars)+`, trim(rdb$external_file),
+       `+l.body("rdb$view_source", sourceChars)+`, trim(rdb$external_file),
        `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$relations`, func(r *sql.Rows) error {
 		var (

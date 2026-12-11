@@ -60,6 +60,17 @@ func (a *App) explorer(connID string, reload bool) (Explorer, error) {
 	return buildExplorer(s), nil
 }
 
+// withBodies returns the cached schema with the bodies of one object.
+func (a *App) withBodies(connID, kind, name string) (*meta.Schema, error) {
+	sess, err := a.session(connID)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
+	defer cancel()
+	return sess.meta.WithBodies(ctx, meta.Kind(kind), name)
+}
+
 // schema returns the cached schema of a connection.
 func (a *App) schema(connID string, reload bool) (*meta.Schema, error) {
 	sess, err := a.session(connID)
@@ -146,7 +157,7 @@ func tableKind(k meta.TableKind) string {
 
 // ObjectDDL returns the CREATE script of an object.
 func (a *App) ObjectDDL(connID, kind, name string) (string, error) {
-	s, err := a.schema(connID, false)
+	s, err := a.withBodies(connID, kind, name)
 	if err != nil {
 		return "", err
 	}

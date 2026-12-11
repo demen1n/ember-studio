@@ -49,6 +49,9 @@ func (s *Schema) Routine(kind Kind, name string) (*Routine, error) {
 	if !s.Has(kind, name) {
 		return nil, fmt.Errorf("%w: %s %s", ErrNotFound, kind, name)
 	}
+	if err := s.hasBodies(kind, name); err != nil {
+		return nil, err
+	}
 	r := &Routine{Kind: kind, Name: name}
 	switch kind {
 	case KindProcedure:

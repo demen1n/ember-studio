@@ -45,7 +45,7 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 	all := map[routineKey]*Procedure{}
 
 	err := l.each(ctx, `select trim(rdb$procedure_name), trim(rdb$package_name), coalesce(rdb$procedure_type, 0),
-       `+l.text("rdb$procedure_source", sourceChars)+`, `+l.text("rdb$description", shortChars)+`,
+       `+l.body("rdb$procedure_source", sourceChars)+`, `+l.text("rdb$description", shortChars)+`,
        coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
   from rdb$procedures`, func(r *sql.Rows) error {
 		var (
@@ -111,7 +111,7 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 	returnArg := map[routineKey]int64{}
 
 	err := l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name),
-       `+l.text("rdb$function_source", sourceChars)+`,
+       `+l.body("rdb$function_source", sourceChars)+`,
        coalesce(rdb$return_argument, 0), coalesce(rdb$deterministic_flag, 0), trim(rdb$module_name),
        trim(rdb$entrypoint), `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
   from rdb$functions`, func(r *sql.Rows) error {
@@ -183,8 +183,8 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 
 func (l *loader) loadPackages(ctx context.Context, s *Schema) error {
 	return l.each(ctx, `select trim(rdb$package_name),
-       `+l.text("rdb$package_header_source", packageChars)+`,
-       `+l.text("rdb$package_body_source", packageChars)+`,
+       `+l.body("rdb$package_header_source", packageChars)+`,
+       `+l.body("rdb$package_body_source", packageChars)+`,
        `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
   from rdb$packages`, func(r *sql.Rows) error {
 		var (

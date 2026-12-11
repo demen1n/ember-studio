@@ -85,6 +85,23 @@ func (c *Cache) start(ctx context.Context) *pendingLoad {
 	return p
 }
 
+// WithBodies returns the cached schema with the bodies of one object read
+// from the server; see Schema.WithBodies.
+func (c *Cache) WithBodies(ctx context.Context, kind Kind, name string) (*Schema, error) {
+	s, err := c.Schema(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := c.conn.BeginReadOnly(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
+
+	return s.WithBodies(ctx, tx, kind, name)
+}
+
+// load reads the schema without bodies: they are read per object.
 func (c *Cache) load(ctx context.Context) (*Schema, error) {
 	tx, err := c.conn.BeginReadOnly(ctx)
 	if err != nil {
@@ -92,7 +109,7 @@ func (c *Cache) load(ctx context.Context) (*Schema, error) {
 	}
 	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
 
-	return Load(ctx, tx, c.conn.Info().Version)
+	return LoadOutline(ctx, tx, c.conn.Info().Version)
 }
 
 func (p *pendingLoad) wait(ctx context.Context) (*Schema, error) {

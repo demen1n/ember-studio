@@ -3,6 +3,7 @@
 package meta
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -57,16 +58,26 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = slow.Close() })
 
-	before := proxy.Requests.Load()
-	start = time.Now()
-	_ = load(ctx, t, slow)
-	t.Logf("5 ms round trip: %s, %d round trips",
-		time.Since(start).Round(time.Millisecond), proxy.Requests.Load()-before)
+	for _, mode := range []struct {
+		name string
+		load func(context.Context, Querier, fb.Version) (*Schema, error)
+	}{{"with bodies", Load}, {"outline", LoadOutline}} {
+		tx, err := slow.BeginReadOnly(ctx)
+		require.NoError(t, err)
+		requests, received := proxy.Requests.Load(), proxy.Received.Load()
+		start = time.Now()
+		_, err = mode.load(ctx, tx, slow.Info().Version)
+		require.NoError(t, err)
+		_ = tx.Rollback()
+		t.Logf("5 ms round trip, %s: %s, %d round trips, %.1f MB", mode.name,
+			time.Since(start).Round(time.Millisecond), proxy.Requests.Load()-requests,
+			float64(proxy.Received.Load()-received)/1e6)
+	}
 }
 
 // largeSchema returns DDL for 100*scale tables of 20 commented columns with
-// a trigger each, 500*scale procedures, 200*scale packages and 300*scale
-// more triggers.
+// a trigger each, 500*scale procedures, 200*scale packages (every tenth of
+// 3000 lines, over the 64 KB of an inline BLOB) and 300*scale more triggers.
 func largeSchema(scale int) []string {
 	body := strings.Repeat("  x = x + 1; -- some business logic\n", 30)
 	out := make([]string, 0, 23*100*scale+2*500*scale+2*200*scale+300*scale)
@@ -88,7 +99,11 @@ func largeSchema(scale int) []string {
 	}
 	for i := range 200 * scale {
 		out = append(out, fmt.Sprintf("CREATE PACKAGE PK%d AS BEGIN PROCEDURE A(P INTEGER); FUNCTION B(P INTEGER) RETURNS INTEGER; END", i))
-		out = append(out, fmt.Sprintf("CREATE PACKAGE BODY PK%d AS BEGIN\nPROCEDURE A(P INTEGER) AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND\nFUNCTION B(P INTEGER) RETURNS INTEGER AS\nBEGIN RETURN P; END\nEND", i, body))
+		pkgBody := body
+		if i%10 == 0 {
+			pkgBody = strings.Repeat(body, 100)
+		}
+		out = append(out, fmt.Sprintf("CREATE PACKAGE BODY PK%d AS BEGIN\nPROCEDURE A(P INTEGER) AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND\nFUNCTION B(P INTEGER) RETURNS INTEGER AS\nBEGIN RETURN P; END\nEND", i, pkgBody))
 	}
 	for i := range 300 * scale {
 		out = append(out, fmt.Sprintf("CREATE TRIGGER TX%d FOR T%d AFTER UPDATE AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND", i, i%(100*scale), body))

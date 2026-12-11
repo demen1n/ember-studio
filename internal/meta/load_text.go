@@ -37,6 +37,14 @@ func (t *blobText) Valid() bool { return t.short.Valid || t.long.Valid }
 
 func (t *blobText) trimmed() string { return strings.TrimSpace(t.String()) }
 
+// body is text for a routine, trigger or view body: nulls without bodies.
+func (l *loader) body(col string, chars int) string {
+	if !l.bodies {
+		return "null, null"
+	}
+	return l.text(col, chars)
+}
+
 // text returns the two select expressions of a text BLOB column for
 // blobText. With plainBlobs, it reads the BLOB as is: the fallback for a
 // database whose metadata text does not convert to UTF8.

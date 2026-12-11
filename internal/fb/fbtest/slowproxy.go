@@ -17,6 +17,7 @@ import (
 type SlowProxy struct {
 	Addr     string       // host:port to connect to instead of the server
 	Requests atomic.Int64 // chunks sent by clients: about one per round trip
+	Received atomic.Int64 // bytes sent by the server
 }
 
 // NewSlowProxy starts a proxy to addr; it stops with the test.
@@ -68,6 +69,8 @@ func (p *SlowProxy) pipe(dst, src net.Conn, delay time.Duration, fromClient bool
 			if n > 0 {
 				if fromClient {
 					p.Requests.Add(1)
+				} else {
+					p.Received.Add(int64(n))
 				}
 				queue <- chunk{data: append([]byte(nil), buf[:n]...), due: time.Now().Add(delay)}
 			}
