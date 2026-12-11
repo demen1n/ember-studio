@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { ConnectionTabs } from '../features/connections/ConnectionTabs';
+import { DropDialog } from '../features/connections/DropDialog';
 import { PasswordDialog } from '../features/connections/PasswordDialog';
 import { ProfileForm } from '../features/connections/ProfileForm';
 import { ProfileList } from '../features/connections/ProfileList';
@@ -96,7 +97,16 @@ export function App() {
             onClose={panel.disconnect}
           />
           {panel.connections.map((c) => (
-            <Workspace key={c.id} connection={c} hidden={c.id !== panel.active?.id} />
+            <Workspace
+              key={c.id}
+              connection={c}
+              gen={panel.gens[c.id] ?? 0}
+              busy={panel.busy === c.id}
+              hidden={c.id !== panel.active?.id}
+              onDisconnect={panel.disconnect}
+              onReconnect={panel.reconnect}
+              onDirty={panel.reportDirty}
+            />
           ))}
           {!panel.active && (
             <div className="empty muted">Выберите подключение слева или создайте новое</div>
@@ -117,12 +127,19 @@ export function App() {
           </div>
         </div>
       )}
+      {panel.dropping && (
+        <DropDialog
+          name={panel.dropping.conn.name}
+          reconnect={panel.dropping.reconnect}
+          tabs={panel.dropping.tabs}
+          onAccept={panel.acceptDrop}
+          onCancel={panel.cancelDrop}
+        />
+      )}
       {panel.askPassword && (
         <PasswordDialog
-          profileName={panel.askPassword.name}
-          onSubmit={(pw) => {
-            if (panel.askPassword) panel.connect(panel.askPassword, pw);
-          }}
+          profileName={panel.askPassword.profile.name}
+          onSubmit={panel.submitPassword}
           onCancel={() => {
             panel.setAskPassword(undefined);
           }}

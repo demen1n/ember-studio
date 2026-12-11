@@ -313,9 +313,23 @@ button:disabled {
 }
 
 .conn-info {
-  padding: 4px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 12px;
   color: var(--muted);
   border-bottom: 1px solid var(--border);
+}
+
+.conn-info button {
+  padding: 1px 8px;
+  color: var(--text);
+}
+
+.drop-tabs {
+  max-height: 200px;
+  margin: 8px 0;
+  overflow: auto;
 }
 
 /* dialogs */

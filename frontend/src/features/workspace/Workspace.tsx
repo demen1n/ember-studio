@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
@@ -20,10 +20,16 @@ import { useExplorerActions } from './useExplorerActions';
 
 interface WorkspaceProps {
   connection: api.Connection;
+  gen: number; // grows on every reconnect
+  busy: boolean; // reconnecting
   hidden: boolean;
+  onDisconnect: (connId: string) => void;
+  onReconnect: (connId: string) => void;
+  onDirty: (connId: string, tabs: string[]) => void;
 }
 
-export function Workspace({ connection, hidden }: WorkspaceProps) {
+export function Workspace(props: WorkspaceProps) {
+  const { connection, gen, busy, hidden, onDisconnect, onReconnect, onDirty } = props;
   const env = asEnv(connection.env);
   const { server } = connection;
   const docs = useDocs(connection.profileId);
@@ -35,6 +41,20 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
   const asking = docs.docs.find((d) => d.id === closing.asking);
   const [fileError, setFileError] = useState('');
 
+  // The parent asks before a disconnect loses changes in these tabs.
+  const dirtyTabs = docs.docs.filter((d) => closing.dirty(d.id)).map(docTitle);
+  const dirtyKey = JSON.stringify(dirtyTabs);
+  useEffect(() => {
+    onDirty(connection.id, JSON.parse(dirtyKey) as string[]);
+  }, [connection.id, dirtyKey, onDirty]);
+
+  // A reconnect drops the transactions and cursors of the old connection:
+  // the views start afresh from the tab list.
+  const { reset } = closing;
+  useEffect(() => {
+    reset();
+  }, [gen, reset]);
+
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
       {env === 'prod' && (
@@ -43,8 +63,31 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
         </div>
       )}
       <div className="conn-info">
-        Firebird {server.version} · ODS {server.ods} · кодировка базы {server.charset}
-        {connection.readOnly && ' · только чтение'}
+        <span>
+          Firebird {server.version} · ODS {server.ods} · кодировка базы {server.charset}
+          {connection.readOnly && ' · только чтение'}
+        </span>
+        <span className="grow" />
+        <button
+          type="button"
+          disabled={busy}
+          title="Закрыть соединение и открыть заново; вкладки остаются"
+          onClick={() => {
+            onReconnect(connection.id);
+          }}
+        >
+          {busy ? 'переподключение…' : '↻ Переподключиться'}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          title="Закрыть соединение с базой"
+          onClick={() => {
+            onDisconnect(connection.id);
+          }}
+        >
+          ⏏ Отключиться
+        </button>
       </div>
       {(error || fileError) && (
         <div
@@ -59,7 +102,7 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
       )}
       <div className="workspace-body">
         <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
-          <ExplorerPanel connId={connection.id} actions={actions} />
+          <ExplorerPanel key={gen} connId={connection.id} actions={actions} />
         </div>
         <Splitter
           size={treeW}
@@ -94,7 +137,7 @@ export function Workspace({ connection, hidden }: WorkspaceProps) {
             }}
           />
           {docs.docs.map((d) => (
-            <div key={d.id} className="doc-body" hidden={d.id !== active?.id}>
+            <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
               {d.type === 'sql' && (
                 <SqlDocView
                   connId={connection.id}

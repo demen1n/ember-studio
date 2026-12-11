@@ -174,6 +174,10 @@ export function Profiles() {
   return window['go']['api']['App']['Profiles']();
 }
 
+export function Reconnect(arg1, arg2) {
+  return window['go']['api']['App']['Reconnect'](arg1, arg2);
+}
+
 export function RefreshMetadata(arg1) {
   return window['go']['api']['App']['RefreshMetadata'](arg1);
 }

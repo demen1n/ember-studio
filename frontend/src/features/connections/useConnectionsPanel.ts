@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
@@ -7,13 +7,31 @@ import { useProfiles } from './useProfiles';
 
 type Editing = { mode: 'closed' } | { mode: 'new' } | { mode: 'edit'; profile: api.Profile };
 
+// AskPassword is a connect, or a reconnect of connId, waiting for a password.
+export interface AskPassword {
+  profile: api.Profile;
+  connId?: string;
+}
+
+// Dropping is a disconnect or reconnect waiting for the user to accept that
+// the tabs listed lose their changes.
+export interface Dropping {
+  reconnect: boolean;
+  conn: api.Connection;
+  tabs: string[];
+}
+
 // Glues profiles, open connections and the dialogs of the connections panel.
 export function useConnectionsPanel() {
   const profiles = useProfiles();
   const conns = useConnections();
   const [editing, setEditing] = useState<Editing>({ mode: 'closed' });
-  const [askPassword, setAskPassword] = useState<api.Profile>();
+  const [askPassword, setAskPassword] = useState<AskPassword>();
+  const [dropping, setDropping] = useState<Dropping>();
+  const [busy, setBusy] = useState<string>(); // connection being reopened
   const [error, setError] = useState('');
+  // dirty lists, by connection, the tabs with changes a disconnect loses.
+  const [dirty, setDirty] = useState<Record<string, string[]>>({});
 
   async function run(action: () => Promise<unknown>) {
     setError('');
@@ -26,11 +44,43 @@ export function useConnectionsPanel() {
 
   function connect(p: api.Profile, password = '') {
     if (!p.hasPassword && password === '') {
-      setAskPassword(p);
+      setAskPassword({ profile: p });
       return;
     }
     setAskPassword(undefined);
     void run(() => conns.connect(p.id, password));
+  }
+
+  function reopen(conn: api.Connection, password = '') {
+    const p = profiles.profiles.find((x) => x.id === conn.profileId);
+    if (!p) {
+      setError('Подключение удалено из списка: переподключиться нельзя');
+      return;
+    }
+    if (!p.hasPassword && password === '') {
+      setAskPassword({ profile: p, connId: conn.id });
+      return;
+    }
+    setAskPassword(undefined);
+    setBusy(conn.id);
+    void run(() => conns.reconnect(conn.id, password)).finally(() => {
+      setBusy(undefined);
+    });
+  }
+
+  function drop(conn: api.Connection, reconnect: boolean) {
+    setDropping(undefined);
+    if (reconnect) reopen(conn);
+    else void run(() => conns.disconnect(conn.id));
+  }
+
+  // request asks first when tabs of the connection have changes.
+  function request(connId: string, reconnect: boolean) {
+    const conn = conns.connections.find((c) => c.id === connId);
+    if (!conn) return;
+    const tabs = dirty[connId] ?? [];
+    if (tabs.length > 0) setDropping({ reconnect, conn, tabs });
+    else drop(conn, reconnect);
   }
 
   function remove(p: api.Profile) {
@@ -44,13 +94,38 @@ export function useConnectionsPanel() {
     setEditing({ mode: 'closed' });
   }
 
+  const reportDirty = useCallback((connId: string, tabs: string[]) => {
+    setDirty((m) => ({ ...m, [connId]: tabs }));
+  }, []);
+
   return {
     profiles: profiles.profiles,
     connections: conns.connections,
     active: conns.active,
+    gens: conns.gens,
+    busy,
     select: conns.setActiveId,
-    disconnect: (id: string) => void run(() => conns.disconnect(id)),
+    disconnect: (id: string) => {
+      request(id, false);
+    },
+    reconnect: (id: string) => {
+      request(id, true);
+    },
+    reportDirty,
+    dropping,
+    acceptDrop: () => {
+      if (dropping) drop(dropping.conn, dropping.reconnect);
+    },
+    cancelDrop: () => {
+      setDropping(undefined);
+    },
     connect,
+    submitPassword: (pw: string) => {
+      if (!askPassword) return;
+      const conn = conns.connections.find((c) => c.id === askPassword.connId);
+      if (conn) reopen(conn, pw);
+      else connect(askPassword.profile, pw);
+    },
     remove,
     save,
     editing,
