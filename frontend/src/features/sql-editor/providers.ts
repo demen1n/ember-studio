@@ -4,6 +4,7 @@ import * as monaco from 'monaco-editor/editor';
 
 import { Complete, Definition, Hover } from '../../wailsjs/go/api/App';
 import type { complete } from '../../wailsjs/go/models';
+import { report } from '../../shared/report';
 
 const connOf = new Map<string, string>();
 
@@ -52,7 +53,13 @@ export function registerSqlProviders() {
         context.triggerKind === monaco.languages.CompletionTriggerKind.TriggerCharacter
           ? (context.triggerCharacter ?? '')
           : '';
-      const res = await Complete(connId, model.getValue(), model.getOffsetAt(position), trigger);
+      let res: Awaited<ReturnType<typeof Complete>>;
+      try {
+        res = await Complete(connId, model.getValue(), model.getOffsetAt(position), trigger);
+      } catch (e) {
+        report('complete', e);
+        return { suggestions: [] };
+      }
       const start = model.getPositionAt(res.from);
       const range = new monaco.Range(
         start.lineNumber,
@@ -84,7 +91,13 @@ export function registerSqlProviders() {
       if (!connId) {
         return null;
       }
-      const md = await Hover(connId, model.getValue(), model.getOffsetAt(position));
+      let md: string;
+      try {
+        md = await Hover(connId, model.getValue(), model.getOffsetAt(position));
+      } catch (e) {
+        report('hover', e);
+        return null;
+      }
       if (!md) {
         return null;
       }
@@ -113,5 +126,10 @@ export async function definitionAt(
   if (!connId) {
     return null;
   }
-  return Definition(connId, model.getValue(), model.getOffsetAt(position));
+  try {
+    return await Definition(connId, model.getValue(), model.getOffsetAt(position));
+  } catch (e) {
+    report('definition', e);
+    return null;
+  }
 }

@@ -6,7 +6,8 @@ import { ProfileForm } from '../features/connections/ProfileForm';
 import { ProfileList } from '../features/connections/ProfileList';
 import { useConnectionsPanel } from '../features/connections/useConnectionsPanel';
 import { Workspace } from '../features/workspace/Workspace';
-import { Version } from '../wailsjs/go/api/App';
+import { OpenLogs, Version } from '../wailsjs/go/api/App';
+import { report } from '../shared/report';
 import './App.css';
 
 export function App() {
@@ -23,7 +24,21 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="app-header">fbstudio {version}</header>
+      <header className="app-header">
+        fbstudio {version}
+        <button
+          type="button"
+          className="link app-logs"
+          title="Открыть папку с логами"
+          onClick={() => {
+            OpenLogs().catch((e: unknown) => {
+              report('open logs', e);
+            });
+          }}
+        >
+          логи
+        </button>
+      </header>
       {panel.error && (
         <div className="error-banner" onClick={panel.clearError} title="Скрыть">
           {panel.error}
