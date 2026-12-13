@@ -9,5 +9,12 @@
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "demen1n"
+  },
+  "info": {
+    "companyName": "Ember Studio",
+    "productName": "Ember Studio",
+    "productVersion": "0.0.0",
+    "copyright": "Copyright (c) 2026 demen1n. MIT License.",
+    "comments": "Desktop IDE for Firebird"
   }
 }

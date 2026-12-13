@@ -20,6 +20,10 @@
 | `make build` / `make build-windows` | сборка через Wails (`windows/amd64` — целевая платформа) |
 | `make dev` | `wails dev` |
 
+На Linux с WebKitGTK 4.1 (Ubuntu 24.04+) — `make check TAGS=webkit2_41`.
+
+CI (`.github/workflows/ci.yml`) гоняет `make check` на каждый push в `main` и PR. Релиз: тег `vX.Y.Z` → `release.yml` собирает Windows (zip и NSIS-установщик), macOS (universal) и Linux (tar.gz) на своих раннерах и складывает в черновик релиза; версия зашивается через `-ldflags -X .../internal/api.version`.
+
 Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...` цепляет Go-файлы из `frontend/node_modules`.
 
 Интеграционные тесты читают стенд из окружения: `EMBER_TEST_SERVERS` (`fb5=localhost:3050,...`, цифра в имени — ожидаемая major-версия), `EMBER_TEST_PASSWORD`, `EMBER_TEST_DBDIR`.
