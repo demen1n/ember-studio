@@ -9,7 +9,7 @@ TAGS    ?=
 comma   := ,
 tagList = $(subst $() ,$(comma),$(strip $(1)))
 
-.PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check build build-windows dev generate
+.PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check build build-windows dev generate notices
 
 ## check: everything CI runs: lint, unit tests, frontend typecheck and lint
 check: lint test frontend-check
@@ -58,3 +58,7 @@ build-windows:
 
 dev:
 	$(WAILS) dev
+
+## notices: THIRD_PARTY_NOTICES.txt from Go modules and runtime npm packages
+notices: frontend-deps
+	scripts/third-party-notices.sh

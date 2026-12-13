@@ -28,3 +28,5 @@ jobs:
           version: v2.16.0
           install-only: true
       - run: make check TAGS=webkit2_41
+      - name: THIRD_PARTY_NOTICES.txt is up to date
+        run: scripts/third-party-notices.sh && git diff --exit-code THIRD_PARTY_NOTICES.txt

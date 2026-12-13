@@ -69,17 +69,20 @@ jobs:
         run: |
           v=${{ steps.version.outputs.tag }}
           mkdir dist
-          cp LICENSE build/bin/
+          # The .app is signed: the license files go beside it, not inside.
+          cp LICENSE THIRD_PARTY_NOTICES.txt build/bin/
           case "$RUNNER_OS" in
             Windows)
               mv build/bin/*-installer.exe "dist/ember-studio-$v-windows-amd64-setup.exe"
-              (cd build/bin && 7z a "../../dist/ember-studio-$v-windows-amd64.zip" ember-studio.exe LICENSE)
+              (cd build/bin && 7z a "../../dist/ember-studio-$v-windows-amd64.zip" ember-studio.exe LICENSE THIRD_PARTY_NOTICES.txt)
               ;;
             macOS)
-              ditto -c -k --keepParent build/bin/*.app "dist/ember-studio-$v-macos-universal.zip"
+              pkg="ember-studio-$v-macos-universal"
+              mkdir "$pkg" && mv build/bin/*.app build/bin/LICENSE build/bin/THIRD_PARTY_NOTICES.txt "$pkg/"
+              ditto -c -k --keepParent "$pkg" "dist/$pkg.zip"
               ;;
             Linux)
-              tar -C build/bin -czf "dist/ember-studio-$v-linux-amd64.tar.gz" ember-studio LICENSE
+              tar -C build/bin -czf "dist/ember-studio-$v-linux-amd64.tar.gz" ember-studio LICENSE THIRD_PARTY_NOTICES.txt
               ;;
           esac
           ls -l dist
