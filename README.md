@@ -6,8 +6,9 @@ library and makes no network calls of its own.
 
 [Русская версия](README.ru.md)
 
-> **Status: early.** The first version is being tried on real work; expect
-> rough edges. The interface is in Russian for now.
+> **Status: very early (v0.1).** The first version is being tried on real
+> work. Expect rough edges and breaking changes. The interface is in Russian
+> for now.
 
 ## Features
 
