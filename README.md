@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="160" alt="Ember Studio logo"></p>
+
 # Ember Studio
 
 A desktop IDE for [Firebird](https://firebirdsql.org) developers. A single

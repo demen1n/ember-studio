@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.png" width="160" alt="Логотип Ember Studio"></p>
+
 # Ember Studio
 
 Десктопная IDE для разработчиков на [Firebird](https://firebirdsql.org).
