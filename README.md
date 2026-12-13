@@ -2,7 +2,8 @@
 
 A desktop IDE for [Firebird](https://firebirdsql.org) developers. A single
 native binary for Windows, macOS and Linux. It needs no Firebird client
-library and makes no network calls of its own.
+library, and everything it uses (editor, fonts, workers) ships inside the
+binary, so it is meant to work offline.
 
 [Русская версия](README.ru.md)
 
