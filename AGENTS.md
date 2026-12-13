@@ -19,6 +19,7 @@
 | `make test-int-docker` | то же на полном стенде `docker-compose.test.yml`: FB 5.0 :3055, 4.0 :3054, 3.0 :3053 |
 | `make build` / `make build-windows` | сборка через Wails (`windows/amd64` — целевая платформа) |
 | `make dev` | `wails dev` |
+| `make notices` | пересобрать `THIRD_PARTY_NOTICES.txt` (лицензии Go-модулей и npm-пакетов из бинаря); CI проверяет, что он актуален — после смены зависимостей перегенерировать и закоммитить |
 
 На Linux с WebKitGTK 4.1 (Ubuntu 24.04+) — `make check TAGS=webkit2_41`.
 
