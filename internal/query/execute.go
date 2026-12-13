@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // Result is the outcome of one statement.

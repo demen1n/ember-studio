@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // bigText is an editor text of about 5000 lines with the cursor in the

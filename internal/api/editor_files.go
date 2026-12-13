@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/demen1n/fbstudio/internal/config"
-	"github.com/demen1n/fbstudio/internal/export"
-	"github.com/demen1n/fbstudio/internal/query"
+	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/export"
+	"github.com/demen1n/ember-studio/internal/query"
 )
 
 // ErrNotText is returned when a text view is asked for a binary BLOB.

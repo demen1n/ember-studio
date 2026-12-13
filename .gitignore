@@ -7,5 +7,5 @@ coverage.out
 .DS_Store
 *.tsbuildinfo
 frontend/package.json.md5
-/fbstudio
-/fbstudio.exe
+/ember-studio
+/ember-studio.exe

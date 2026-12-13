@@ -8,7 +8,7 @@ set -euo pipefail
 
 FB_HOME=${FB_HOME:-$HOME/fb5}
 FB_PORT=${FB_PORT:-3050}
-PID_FILE="$FB_HOME/tmp/fbstudio-test.pid"
+PID_FILE="$FB_HOME/tmp/ember-studio-test.pid"
 
 port_open() {
 	(exec 3<>"/dev/tcp/127.0.0.1/$FB_PORT") 2>/dev/null

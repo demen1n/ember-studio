@@ -3,7 +3,7 @@ package script
 import (
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // isqlSettings are isql display settings: they do not change what the

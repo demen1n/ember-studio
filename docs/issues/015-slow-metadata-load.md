@@ -15,7 +15,7 @@
 - Кэш грузит схему без тел (`LoadOutline`). Тело одного объекта читается при открытии DDL или редактора (`Cache.WithBodies`); DDL по схеме без тел возвращает `ErrNoBodies`, а не скрипт с пустым телом.
 - Остальные тексты (описания, DEFAULT, CHECK, COMPUTED BY, выражения индексов) до 2000 символов приходят в строке результата как `CAST(... AS VARCHAR(n) CHARACTER SET UTF8)`, длиннее — BLOB. Если текст не приводится к UTF8, схема перечитывается BLOB-ами.
 - Одна загрузка схемы на соединение; вызывающие её ждут. Загрузка не прерывается, если первый ждущий отвалился по таймауту.
-- Стенд: `fbtest.NewSlowProxy` и `TestLoadLargeSchemaSlowNetwork` (`FBSTUDIO_TEST_SLOW=3`).
+- Стенд: `fbtest.NewSlowProxy` и `TestLoadLargeSchemaSlowNetwork` (`EMBER_TEST_SLOW=3`).
 
 Замеры, задержка 5 мс туда-обратно, полоса не ограничена:
 

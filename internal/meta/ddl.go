@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
 )
 
 // Kind names an object type, as used by the explorer and the API.

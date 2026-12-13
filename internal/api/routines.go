@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/meta"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 const compileTimeout = 2 * time.Minute

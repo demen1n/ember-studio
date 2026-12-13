@@ -14,9 +14,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/fb/fbtest"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fb/fbtest"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // setup is the server side of the tests: every case starts from it.

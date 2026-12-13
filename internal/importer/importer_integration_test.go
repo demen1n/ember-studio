@@ -17,11 +17,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/fb/fbtest"
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/importer"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fb/fbtest"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/importer"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 type beginner struct{ att *fb.Attachment }

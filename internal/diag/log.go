@@ -20,11 +20,11 @@ const (
 )
 
 // LogFile is the name of the current log file in the log directory.
-const LogFile = "fbstudio.log"
+const LogFile = "ember-studio.log"
 
-// Open returns a logger writing to dir/fbstudio.log and to stderr (seen in
+// Open returns a logger writing to dir/ember-studio.log and to stderr (seen in
 // wails dev), and the file to close on exit. The level comes from the
-// FBSTUDIO_LOG environment variable: debug (the default while the
+// EMBER_LOG environment variable: debug (the default while the
 // application is young), info, warn or error.
 func Open(dir string) (*slog.Logger, io.Closer, error) {
 	f, err := OpenRotating(filepath.Join(dir, LogFile), logMaxSize, logMaxFiles)
@@ -37,7 +37,7 @@ func Open(dir string) (*slog.Logger, io.Closer, error) {
 
 func levelFromEnv() slog.Level {
 	var l slog.Level
-	if err := l.UnmarshalText([]byte(strings.TrimSpace(os.Getenv("FBSTUDIO_LOG")))); err != nil {
+	if err := l.UnmarshalText([]byte(strings.TrimSpace(os.Getenv("EMBER_LOG")))); err != nil {
 		return slog.LevelDebug
 	}
 	return l

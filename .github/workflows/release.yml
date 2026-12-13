@@ -1,0 +1,108 @@
+name: release
+
+# Push a tag like v0.1.0: every platform is built on its own runner and the
+# files land in a draft release to review and publish by hand.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  WAILS_VERSION: v2.17.2
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows/amd64
+            flags: -nsis
+          - os: macos-latest
+            platform: darwin/universal
+          - os: ubuntu-24.04
+            platform: linux/amd64
+            flags: -tags webkit2_41
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: NSIS
+        if: runner.os == 'Windows'
+        run: |
+          choco install nsis -y --no-progress
+          echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+      - run: go install github.com/wailsapp/wails/v2/cmd/wails@${{ env.WAILS_VERSION }}
+      - name: Version
+        id: version
+        run: |
+          v="${GITHUB_REF_NAME}"
+          echo "tag=$v" >> "$GITHUB_OUTPUT"
+          # Windows file properties and the installer need a bare x.y.z.
+          node -e '
+            const fs = require("fs");
+            const w = JSON.parse(fs.readFileSync("wails.json", "utf8"));
+            w.info = { ...(w.info ?? {}), productVersion: process.argv[1] };
+            fs.writeFileSync("wails.json", JSON.stringify(w, null, 2));
+          ' "${v#v}"
+      - name: Build
+        run: >
+          wails build -clean -platform ${{ matrix.platform }} ${{ matrix.flags }}
+          -ldflags "-X github.com/demen1n/ember-studio/internal/api.version=${{ steps.version.outputs.tag }}"
+      - name: Package
+        run: |
+          v=${{ steps.version.outputs.tag }}
+          mkdir dist
+          cp LICENSE build/bin/
+          case "$RUNNER_OS" in
+            Windows)
+              mv build/bin/*-installer.exe "dist/ember-studio-$v-windows-amd64-setup.exe"
+              (cd build/bin && 7z a "../../dist/ember-studio-$v-windows-amd64.zip" ember-studio.exe LICENSE)
+              ;;
+            macOS)
+              ditto -c -k --keepParent build/bin/*.app "dist/ember-studio-$v-macos-universal.zip"
+              ;;
+            Linux)
+              tar -C build/bin -czf "dist/ember-studio-$v-linux-amd64.tar.gz" ember-studio LICENSE
+              ;;
+          esac
+          ls -l dist
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dist-${{ runner.os }}
+          path: dist/*
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --draft --generate-notes --title "Ember Studio $GITHUB_REF_NAME" *

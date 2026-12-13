@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/fb/fbtest"
+	"github.com/demen1n/ember-studio/internal/fb/fbtest"
 )
 
 // TestLogHasOpsWithoutData: a session is logged as operations with

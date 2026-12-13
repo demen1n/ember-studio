@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/demen1n/fbstudio/internal/ddl"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/ddl"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // ErrNotTable is returned when the table editor is asked for something

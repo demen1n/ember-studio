@@ -55,7 +55,7 @@ export function SqlEditor(props: SqlEditorProps) {
       }}
       onMount={(ed) => {
         ed.addAction({
-          id: 'fbstudio.run',
+          id: 'ember.run',
           label: 'Выполнить оператор',
           keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
           run: (e) => {
@@ -64,7 +64,7 @@ export function SqlEditor(props: SqlEditorProps) {
         });
         if (props.onRunScript) {
           ed.addAction({
-            id: 'fbstudio.runScript',
+            id: 'ember.runScript',
             label: 'Выполнить как скрипт',
             keybindings: [
               monaco.KeyCode.F9,
@@ -77,7 +77,7 @@ export function SqlEditor(props: SqlEditorProps) {
         }
         if (props.onCompile) {
           ed.addAction({
-            id: 'fbstudio.compile',
+            id: 'ember.compile',
             label: 'Компилировать',
             keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
             run: () => {

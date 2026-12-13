@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/script"
+	"github.com/demen1n/ember-studio/internal/script"
 )
 
 // runScript runs a script through the API and waits for its end. It

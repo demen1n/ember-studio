@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // TypeSpec is a column type as the editor shows it: a type name and its

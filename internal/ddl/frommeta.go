@@ -3,7 +3,7 @@ package ddl
 import (
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // FromMeta builds the editor model of a table of the schema.

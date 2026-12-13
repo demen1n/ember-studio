@@ -1,8 +1,8 @@
 package api
 
 import (
-	"github.com/demen1n/fbstudio/internal/complete"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/complete"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // Completion is the answer to Complete. From is a UTF-16 offset: the word

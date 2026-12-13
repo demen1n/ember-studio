@@ -1,4 +1,4 @@
-module github.com/demen1n/fbstudio
+module github.com/demen1n/ember-studio
 
 go 1.26.0
 

@@ -6,9 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/script"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/script"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // Script events.

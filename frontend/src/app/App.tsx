@@ -32,7 +32,7 @@ export function App() {
   return (
     <div className="app">
       <header className="app-header">
-        fbstudio {version}
+        Ember Studio {version}
         <select
           className="app-theme"
           title="Тема"

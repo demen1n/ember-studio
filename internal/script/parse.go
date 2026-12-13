@@ -5,7 +5,7 @@ package script
 import (
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // Kind is what the runner does with an item.

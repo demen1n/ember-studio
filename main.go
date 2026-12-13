@@ -1,4 +1,4 @@
-// Command fbstudio is a desktop IDE for Firebird developers.
+// Command ember-studio is a desktop IDE for Firebird developers.
 package main
 
 import (
@@ -12,9 +12,9 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 
-	"github.com/demen1n/fbstudio/internal/api"
-	"github.com/demen1n/fbstudio/internal/config"
-	"github.com/demen1n/fbstudio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/api"
+	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 //go:embed all:frontend/dist
@@ -22,12 +22,13 @@ var assets embed.FS
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("fbstudio", "err", err)
+		slog.Error("ember-studio", "err", err)
 		os.Exit(1)
 	}
 }
 
 func run() error {
+	migrated, migrateErr := config.MigrateLegacyDir()
 	path, err := config.DefaultPath()
 	if err != nil {
 		return err
@@ -40,6 +41,9 @@ func run() error {
 	defer func() { _ = logFile.Close() }()
 	log.Info("start", "version", api.BuildVersion(), "os", runtime.GOOS, "arch", runtime.GOARCH,
 		"go", runtime.Version())
+	if migrated || migrateErr != nil {
+		log.Info("legacy config dir", "moved", migrated, "failed", migrateErr != nil) // the error holds user paths
+	}
 	profiles, err := config.Open(path)
 	if err != nil {
 		return err
@@ -55,7 +59,7 @@ func run() error {
 	}, log)
 
 	return wails.Run(&options.App{
-		Title:     "fbstudio",
+		Title:     "Ember Studio",
 		Width:     1280,
 		Height:    800,
 		MinWidth:  800,

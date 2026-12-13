@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/meta"
-	"github.com/demen1n/fbstudio/internal/query"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/query"
 )
 
 // DataColumn is a column of an editable result.
@@ -172,7 +172,7 @@ var ErrRowNotFound = errors.New("the row is not found by its key")
 // ErrBadEdit is returned for an edit that cannot be turned into SQL.
 var ErrBadEdit = errors.New("bad row edit")
 
-const editSavepoint = "FBSTUDIO_ROW_EDITS"
+const editSavepoint = "EMBER_ROW_EDITS"
 
 // SaveRows applies row edits to a table in the transaction of a tab, all
 // or nothing: they run under a savepoint, so a failure leaves the rest of

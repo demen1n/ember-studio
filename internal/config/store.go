@@ -36,7 +36,7 @@ func DefaultPath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("user config dir: %w", err)
 	}
-	return filepath.Join(dir, "fbstudio", "connections.json"), nil
+	return filepath.Join(dir, appDir, "connections.json"), nil
 }
 
 // Open loads the profiles file at path. A missing file means no profiles.

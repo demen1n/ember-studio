@@ -3,10 +3,10 @@
 //
 // Settings come from the environment:
 //
-//	FBSTUDIO_TEST_SERVERS   name=host:port,... (default: the docker stand);
+//	EMBER_TEST_SERVERS   name=host:port,... (default: the docker stand);
 //	                        the digit in the name is the major version
-//	FBSTUDIO_TEST_PASSWORD  SYSDBA password of the stand, not a secret (default: masterkey)
-//	FBSTUDIO_TEST_DBDIR     server-side directory for test databases (default: /tmp)
+//	EMBER_TEST_PASSWORD  SYSDBA password of the stand, not a secret (default: masterkey)
+//	EMBER_TEST_DBDIR     server-side directory for test databases (default: /tmp)
 package fbtest
 
 import (
@@ -22,7 +22,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fb"
 )
 
 // defaultServers is the docker stand from docker-compose.test.yml.
@@ -40,9 +40,9 @@ func Servers(t testing.TB) []Server {
 	t.Helper()
 
 	var servers []Server
-	for item := range strings.SplitSeq(envOr("FBSTUDIO_TEST_SERVERS", defaultServers), ",") {
+	for item := range strings.SplitSeq(envOr("EMBER_TEST_SERVERS", defaultServers), ",") {
 		name, addr, ok := strings.Cut(strings.TrimSpace(item), "=")
-		require.True(t, ok, "bad FBSTUDIO_TEST_SERVERS item %q", item)
+		require.True(t, ok, "bad EMBER_TEST_SERVERS item %q", item)
 
 		major, err := strconv.Atoi(strings.TrimPrefix(name, "fb"))
 		require.NoError(t, err, "server name %q must be fb<major>", name)
@@ -68,7 +68,7 @@ func CreateDB(ctx context.Context, t testing.TB, srv Server, charset string) fb.
 	port, err := strconv.Atoi(portStr)
 	require.NoError(t, err)
 
-	dir := envOr("FBSTUDIO_TEST_DBDIR", "/tmp")
+	dir := envOr("EMBER_TEST_DBDIR", "/tmp")
 	// With a local server the directory is ours to create; on a docker
 	// stand it lives in the container and this does nothing useful.
 	_ = os.MkdirAll(dir, 0o755) //nolint:gosec // the server process must reach it
@@ -76,9 +76,9 @@ func CreateDB(ctx context.Context, t testing.TB, srv Server, charset string) fb.
 	p := fb.Params{
 		Host:     host,
 		Port:     port,
-		Database: path.Join(dir, "fbstudio-"+hex.EncodeToString(suffix)+".fdb"),
+		Database: path.Join(dir, "ember-"+hex.EncodeToString(suffix)+".fdb"),
 		User:     "SYSDBA",
-		Password: envOr("FBSTUDIO_TEST_PASSWORD", "masterkey"),
+		Password: envOr("EMBER_TEST_PASSWORD", "masterkey"),
 		Charset:  charset,
 	}
 	require.NoError(t, fb.CreateDatabase(ctx, p))

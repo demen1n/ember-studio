@@ -3,8 +3,8 @@ package api
 import (
 	"fmt"
 
-	"github.com/demen1n/fbstudio/internal/importer"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/importer"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // previewRows is how many rows of a file the wizard shows.

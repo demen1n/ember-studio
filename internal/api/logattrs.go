@@ -9,9 +9,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/diag"
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // What goes into the log: identifiers, sizes, timings, error codes and SQL

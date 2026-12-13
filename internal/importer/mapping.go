@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
 )
 
 // Field is a column of the target table.

@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/config"
-	"github.com/demen1n/fbstudio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 // PasswordStore keeps profile passwords outside the profiles file.
@@ -100,8 +100,16 @@ func (a *App) Version() string {
 	return BuildVersion()
 }
 
-// BuildVersion returns the module version of the running build, "dev" for local builds.
+// version is set by release builds:
+// -ldflags "-X github.com/demen1n/ember-studio/internal/api.version=v1.2.3".
+var version string
+
+// BuildVersion returns the release version, else the module version of the
+// running build, "dev" for local builds.
 func BuildVersion() string {
+	if version != "" {
+		return version
+	}
 	info, ok := debug.ReadBuildInfo()
 	if !ok || info.Main.Version == "" || info.Main.Version == "(devel)" {
 		return "dev"

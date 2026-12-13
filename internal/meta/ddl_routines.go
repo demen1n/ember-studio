@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
 )
 
 // paramOpts selects how a parameter is rendered.

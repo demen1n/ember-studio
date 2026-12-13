@@ -4,6 +4,10 @@ COMPOSE ?= docker compose -f docker-compose.test.yml
 PKGS    := . ./internal/...
 FB_HOME ?= $(HOME)/fb5
 TEST_DBDIR := $(CURDIR)/build/test-db
+# Extra Go build tags, e.g. TAGS=webkit2_41 on Linux with WebKitGTK 4.1 (Ubuntu 24.04+).
+TAGS    ?=
+comma   := ,
+tagList = $(subst $() ,$(comma),$(strip $(1)))
 
 .PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check build build-windows dev generate
 
@@ -12,14 +16,14 @@ check: lint test frontend-check
 
 ## test: unit tests, no database
 test:
-	go test -race $(PKGS)
+	go test -race -tags '$(call tagList,$(TAGS))' $(PKGS)
 	go test -count=1 -run TestCompleteSpeed ./internal/complete # timing, without -race
 
 ## test-int: start local Firebird 5 ($(FB_HOME)), run integration tests, stop it
 test-int:
 	mkdir -p $(TEST_DBDIR)
 	FB_HOME=$(FB_HOME) scripts/fb-local.sh start
-	FBSTUDIO_TEST_SERVERS=fb5=localhost:3050 FBSTUDIO_TEST_DBDIR=$(TEST_DBDIR) \
+	EMBER_TEST_SERVERS=fb5=localhost:3050 EMBER_TEST_DBDIR=$(TEST_DBDIR) \
 		go test -race -tags integration -count=1 $(PKGS) ; status=$$?; \
 		FB_HOME=$(FB_HOME) scripts/fb-local.sh stop; rm -rf $(TEST_DBDIR); exit $$status
 
@@ -29,8 +33,8 @@ test-int-docker:
 	go test -race -tags integration -count=1 $(PKGS) ; status=$$?; $(COMPOSE) down -v; exit $$status
 
 lint:
-	golangci-lint run $(PKGS)
-	golangci-lint run --build-tags integration $(PKGS)
+	golangci-lint run $(if $(TAGS),--build-tags $(call tagList,$(TAGS))) $(PKGS)
+	golangci-lint run --build-tags $(call tagList,integration $(TAGS)) $(PKGS)
 
 fmt:
 	golangci-lint fmt $(PKGS)
