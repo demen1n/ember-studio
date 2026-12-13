@@ -1,8 +1,8 @@
 package complete
 
 import (
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 func typ(code, length int) meta.DataType {

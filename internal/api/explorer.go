@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // metaTimeout bounds a metadata load.

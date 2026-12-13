@@ -1,8 +1,8 @@
 package complete
 
 import (
-	"github.com/demen1n/fbstudio/internal/meta"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // target is what a name under the cursor refers to.

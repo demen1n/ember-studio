@@ -1,7 +1,7 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "fbstudio",
-  "outputfilename": "fbstudio",
+  "name": "Ember Studio",
+  "outputfilename": "ember-studio",
   "wailsjsdir": "./frontend/src",
   "frontend:install": "npm ci",
   "frontend:build": "npm run build",

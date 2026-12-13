@@ -3,8 +3,8 @@ package complete
 import (
 	"strings"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // ctxKind is what fits at the cursor.

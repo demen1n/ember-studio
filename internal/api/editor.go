@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/config"
-	"github.com/demen1n/fbstudio/internal/diag"
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/query"
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/query"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 const (

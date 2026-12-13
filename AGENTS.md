@@ -22,7 +22,7 @@
 
 Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...` цепляет Go-файлы из `frontend/node_modules`.
 
-Интеграционные тесты читают стенд из окружения: `FBSTUDIO_TEST_SERVERS` (`fb5=localhost:3050,...`, цифра в имени — ожидаемая major-версия), `FBSTUDIO_TEST_PASSWORD`, `FBSTUDIO_TEST_DBDIR`.
+Интеграционные тесты читают стенд из окружения: `EMBER_TEST_SERVERS` (`fb5=localhost:3050,...`, цифра в имени — ожидаемая major-версия), `EMBER_TEST_PASSWORD`, `EMBER_TEST_DBDIR`.
 
 ## Архитектура
 

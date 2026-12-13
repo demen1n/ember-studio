@@ -2,7 +2,7 @@ import * as monaco from 'monaco-editor/editor';
 
 import type { CodeEditor } from './SqlEditor';
 
-const owner = 'fbstudio';
+const owner = 'ember';
 
 // markError underlines the word at a UTF-16 offset of the editor text and
 // moves the cursor there.

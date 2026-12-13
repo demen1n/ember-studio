@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/ember-studio/internal/config"
 )
 
 // memPasswords is an in-memory PasswordStore.

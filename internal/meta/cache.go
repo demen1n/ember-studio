@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fb"
 )
 
 // loadTimeout bounds one schema load, whoever waits for it.

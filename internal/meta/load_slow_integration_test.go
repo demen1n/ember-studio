@@ -15,8 +15,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/fb/fbtest"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fb/fbtest"
 )
 
 // slowDelay is the one-way delay of the slow network: a 5 ms round trip.
@@ -24,12 +24,12 @@ const slowDelay = 2500 * time.Microsecond
 
 // TestLoadLargeSchemaSlowNetwork loads a schema the size of a working
 // database through a network with a 5 ms round trip. It takes minutes to
-// set up, so it runs only with FBSTUDIO_TEST_SLOW=<scale>: 1 is about a
+// set up, so it runs only with EMBER_TEST_SLOW=<scale>: 1 is about a
 // third of the database of the first trial, 3 is all of it.
 func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
-	scale, _ := strconv.Atoi(os.Getenv("FBSTUDIO_TEST_SLOW"))
+	scale, _ := strconv.Atoi(os.Getenv("EMBER_TEST_SLOW"))
 	if scale <= 0 {
-		t.Skip("set FBSTUDIO_TEST_SLOW=<scale> to run")
+		t.Skip("set EMBER_TEST_SLOW=<scale> to run")
 	}
 	ctx := t.Context()
 	srv := fbtest.Servers(t)[0]

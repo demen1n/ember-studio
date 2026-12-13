@@ -11,7 +11,7 @@ import (
 
 	"github.com/xuri/excelize/v2"
 
-	"github.com/demen1n/fbstudio/internal/query"
+	"github.com/demen1n/ember-studio/internal/query"
 )
 
 // text prints a driver value for CSV.

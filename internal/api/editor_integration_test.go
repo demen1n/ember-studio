@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/demen1n/fbstudio/internal/fb/fbtest"
+	"github.com/demen1n/ember-studio/internal/fb/fbtest"
 )
 
 // recordUI remembers events and answers dialogs with a fixed path.

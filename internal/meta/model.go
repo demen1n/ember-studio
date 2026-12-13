@@ -3,7 +3,7 @@
 package meta
 
 import (
-	"github.com/demen1n/fbstudio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
 )
 
 // Schema is the metadata of one database. Every slice is sorted by name.

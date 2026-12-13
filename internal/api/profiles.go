@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/demen1n/fbstudio/internal/config"
+	"github.com/demen1n/ember-studio/internal/config"
 )
 
 // Profile is a connection profile as the frontend sees it.

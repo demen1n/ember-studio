@@ -3,7 +3,7 @@ package api
 import (
 	"slices"
 
-	"github.com/demen1n/fbstudio/internal/sqlparse"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // selectShape is a SELECT over one table: the table and, for each item of

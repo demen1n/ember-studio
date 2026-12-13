@@ -11,12 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/complete"
-	"github.com/demen1n/fbstudio/internal/config"
-	"github.com/demen1n/fbstudio/internal/diag"
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/meta"
-	"github.com/demen1n/fbstudio/internal/query"
+	"github.com/demen1n/ember-studio/internal/complete"
+	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/query"
 )
 
 const connectTimeout = 15 * time.Second

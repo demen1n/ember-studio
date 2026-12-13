@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/config"
-	"github.com/demen1n/fbstudio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 // PasswordStore keeps profile passwords outside the profiles file.

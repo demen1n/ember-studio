@@ -19,7 +19,7 @@ test:
 test-int:
 	mkdir -p $(TEST_DBDIR)
 	FB_HOME=$(FB_HOME) scripts/fb-local.sh start
-	FBSTUDIO_TEST_SERVERS=fb5=localhost:3050 FBSTUDIO_TEST_DBDIR=$(TEST_DBDIR) \
+	EMBER_TEST_SERVERS=fb5=localhost:3050 EMBER_TEST_DBDIR=$(TEST_DBDIR) \
 		go test -race -tags integration -count=1 $(PKGS) ; status=$$?; \
 		FB_HOME=$(FB_HOME) scripts/fb-local.sh stop; rm -rf $(TEST_DBDIR); exit $$status
 

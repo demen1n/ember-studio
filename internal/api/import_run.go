@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/demen1n/fbstudio/internal/fb"
-	"github.com/demen1n/fbstudio/internal/importer"
+	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/importer"
 )
 
 // Import events.

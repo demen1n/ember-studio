@@ -3,7 +3,7 @@ package importer
 import (
 	"context"
 
-	"github.com/demen1n/fbstudio/internal/fbtypes"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
 )
 
 // Batch is a prepared statement that runs queued rows in one exchange.

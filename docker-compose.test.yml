@@ -1,6 +1,6 @@
 # Test stand for integration tests (make test-int). Local use only.
 # SYSDBA password is a fixture of this stand, not a secret.
-name: fbstudio-test
+name: ember-studio-test
 
 x-firebird: &firebird
   environment:
