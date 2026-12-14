@@ -967,7 +967,6 @@ export namespace api {
 	    dangerous: number;
 	    blocked: string[];
 	    warnings: string[];
-	    pending: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new SyncScript(source);
@@ -980,7 +979,6 @@ export namespace api {
 	        this.dangerous = source["dangerous"];
 	        this.blocked = source["blocked"];
 	        this.warnings = source["warnings"];
-	        this.pending = source["pending"];
 	    }
 	}
 	export class TableEditorInfo {

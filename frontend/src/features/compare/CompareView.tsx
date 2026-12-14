@@ -8,7 +8,6 @@ import { CompareOptionsBar } from './CompareOptionsBar';
 import {
   type CompareOptions,
   defaultCompareOptions,
-  kindTitles,
   type Status,
   statusTitles,
   useCompare,
@@ -196,11 +195,8 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
   );
 }
 
-const kindName = new Map(kindTitles);
-
 // ScriptSummary tells what the last sync script holds and leaves out.
 function ScriptSummary({ s, target }: { s: api.SyncScript; target: string }) {
-  const pending = s.pending.map((k) => kindName.get(k) ?? k);
   return (
     <div className={s.blocked.length > 0 ? 'warn-banner' : 'info-banner'}>
       {s.statements === 0
@@ -209,7 +205,6 @@ function ScriptSummary({ s, target }: { s: api.SyncScript; target: string }) {
       {s.blocked.length > 0
         ? ` Не выполняется: ${String(s.blocked.length)} — причины в начале скрипта.`
         : ''}
-      {pending.length > 0 && ` Пока не входят в скрипт: ${pending.join(', ').toLowerCase()}.`}
     </div>
   );
 }
