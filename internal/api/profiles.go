@@ -9,17 +9,18 @@ import (
 
 // Profile is a connection profile as the frontend sees it.
 type Profile struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Host        string `json:"host"`
-	Port        int    `json:"port"`
-	Database    string `json:"database"`
-	User        string `json:"user"`
-	Role        string `json:"role"`
-	Charset     string `json:"charset"`
-	Env         string `json:"env"` // dev, test or prod
-	ReadOnly    bool   `json:"readOnly"`
-	HasPassword bool   `json:"hasPassword"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	Host        string    `json:"host"`
+	Port        int       `json:"port"`
+	Database    string    `json:"database"`
+	User        string    `json:"user"`
+	Role        string    `json:"role"`
+	Charset     string    `json:"charset"`
+	Env         string    `json:"env"` // dev, test or prod
+	ReadOnly    bool      `json:"readOnly"`
+	Tx          config.Tx `json:"tx"`
+	HasPassword bool      `json:"hasPassword"`
 }
 
 // ProfileInput is a profile being created, edited or tested.
@@ -91,6 +92,7 @@ func (a *App) toProfile(p config.Profile) Profile {
 		Charset:     p.Charset,
 		Env:         string(p.Env),
 		ReadOnly:    p.ReadOnly,
+		Tx:          p.Tx,
 		HasPassword: err == nil,
 	}
 }
@@ -107,5 +109,6 @@ func fromProfile(p Profile) config.Profile {
 		Charset:  p.Charset,
 		Env:      config.Env(p.Env),
 		ReadOnly: p.ReadOnly,
+		Tx:       p.Tx,
 	}
 }

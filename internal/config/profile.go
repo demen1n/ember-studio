@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -41,6 +42,26 @@ type Profile struct {
 	Charset  string `json:"charset"`
 	Env      Env    `json:"env"`
 	ReadOnly bool   `json:"readOnly,omitempty"`
+	Tx       Tx     `json:"tx,omitzero"`
+}
+
+// Isolation levels of data transactions; the empty one is read committed.
+var isolations = []string{
+	"", "read-committed", "read-committed-no-rec-version", "read-consistency", "snapshot", "table-stability",
+}
+
+// Tx are the transaction settings of a profile.
+type Tx struct {
+	// Isolation of data transactions (editor tabs, data loads and saves):
+	// one of isolations.
+	Isolation string `json:"isolation,omitempty"`
+	NoWait    bool   `json:"noWait,omitempty"`
+	// LockTimeout bounds a lock wait of data transactions, in seconds; 0
+	// waits without a limit. Ignored with NoWait.
+	LockTimeout int `json:"lockTimeout,omitempty"`
+	// DDLLockTimeout bounds a lock wait of compiles and metadata scripts, in
+	// seconds; 0 waits without a limit.
+	DDLLockTimeout int `json:"ddlLockTimeout,omitempty"`
 }
 
 // Normalize trims fields and fills in defaults.
@@ -80,8 +101,23 @@ func (p *Profile) Validate() error {
 
 	switch p.Env {
 	case EnvDev, EnvTest, EnvProd:
-		return nil
 	default:
 		return fmt.Errorf("%w: unknown environment %q", ErrInvalidProfile, p.Env)
 	}
+	return p.Tx.validate()
+}
+
+// maxLockTimeout is an hour: a longer wait is a mistake.
+const maxLockTimeout = 3600
+
+func (t Tx) validate() error {
+	switch {
+	case !slices.Contains(isolations, t.Isolation):
+		return fmt.Errorf("%w: unknown isolation %q", ErrInvalidProfile, t.Isolation)
+	case t.LockTimeout < 0 || t.LockTimeout > maxLockTimeout:
+		return fmt.Errorf("%w: lock timeout %d s is out of range", ErrInvalidProfile, t.LockTimeout)
+	case t.DDLLockTimeout < 0 || t.DDLLockTimeout > maxLockTimeout:
+		return fmt.Errorf("%w: DDL lock timeout %d s is out of range", ErrInvalidProfile, t.DDLLockTimeout)
+	}
+	return nil
 }

@@ -39,6 +39,8 @@ type Connection struct {
 	Env       string     `json:"env"`
 	ReadOnly  bool       `json:"readOnly"`
 	Server    ServerInfo `json:"server"`
+	// TxMode describes data transactions, e.g. "SNAPSHOT NO WAIT".
+	TxMode string `json:"txMode"`
 }
 
 type session struct {
@@ -197,6 +199,7 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 		Env:       string(p.Env),
 		ReadOnly:  p.ReadOnly,
 		Server:    serverInfo(conn.Info()),
+		TxMode:    conn.TxMode().String(),
 	}
 	sctx, scancel := context.WithCancel(a.ctx)
 	return &session{
@@ -207,7 +210,7 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 
 func logOpened(sp *diag.Span, v Connection, charset string) {
 	sp.Add("conn", v.ID, "env", v.Env, "readOnly", v.ReadOnly, "server", v.Server.Version,
-		"ods", v.Server.ODS, "charset", charset)
+		"ods", v.Server.ODS, "charset", charset, "tx", v.TxMode)
 }
 
 // session returns the open connection with the given ID.
@@ -275,6 +278,12 @@ func params(p config.Profile, password string) fb.Params {
 		Role:     p.Role,
 		Charset:  p.Charset,
 		ReadOnly: p.ReadOnly,
+		Tx: fb.TxMode{
+			Isolation:   fb.Isolation(p.Tx.Isolation),
+			NoWait:      p.Tx.NoWait,
+			LockTimeout: time.Duration(p.Tx.LockTimeout) * time.Second,
+		},
+		DDLLockTimeout: time.Duration(p.Tx.DDLLockTimeout) * time.Second,
 	}
 }
 

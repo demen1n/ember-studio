@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	_ "github.com/nakagami/firebirdsql" // registers the firebirdsql driver
 )
@@ -28,6 +29,8 @@ type Conn struct {
 	target   string
 	charset  string
 	readOnly bool
+	tx       TxMode
+	ddlLock  time.Duration
 	info     ServerInfo
 }
 
@@ -42,7 +45,10 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 	if charset == "" {
 		charset = defaultCharset
 	}
-	c := &Conn{db: db, target: p.Target(), charset: charset, readOnly: p.ReadOnly}
+	c := &Conn{
+		db: db, target: p.Target(), charset: charset, readOnly: p.ReadOnly,
+		tx: p.Tx, ddlLock: p.DDLLockTimeout,
+	}
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("connect to %s: %w", c.target, err)
@@ -54,6 +60,10 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 		return nil, err
 	}
 	c.info = info
+	if err := p.Tx.Check(info.Version.Major); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return c, nil
 }
 
@@ -87,10 +97,16 @@ func (c *Conn) ReadOnly() bool {
 	return c.readOnly
 }
 
-// BeginTx starts a READ COMMITTED transaction, read-only for read-only
-// connections. The caller must commit or roll it back.
+// TxMode returns the settings of data transactions.
+func (c *Conn) TxMode() TxMode {
+	return c.tx
+}
+
+// BeginTx starts a data transaction in the mode of the connection,
+// read-only for read-only connections. The caller must commit or roll it
+// back.
 func (c *Conn) BeginTx(ctx context.Context) (*sql.Tx, error) {
-	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: c.readOnly})
+	tx, err := c.db.BeginTx(withMode(ctx, c.tx, c.readOnly), nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin transaction on %s: %w", c.target, err)
 	}

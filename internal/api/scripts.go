@@ -234,11 +234,13 @@ func (r *scriptRun) flush() {
 
 func ms(d time.Duration) float64 { return float64(d.Microseconds()) / 1000 }
 
-// attBeginner starts script transactions on an attachment.
+// attBeginner starts script transactions on an attachment. Scripts change
+// metadata (table ALTER scripts run here too): they take the DDL mode of the
+// connection, not the data one.
 type attBeginner struct{ att *fb.Attachment }
 
 func (b attBeginner) BeginTx(ctx context.Context) (script.Tx, error) {
-	tx, err := b.att.BeginTx(ctx)
+	tx, err := b.att.BeginDDL(ctx)
 	if err != nil {
 		return nil, err
 	}

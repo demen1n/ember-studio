@@ -105,6 +105,10 @@ export function Workspace(props: WorkspaceProps) {
         <span>
           Firebird {server.version} · ODS {server.ods} · кодировка базы {server.charset}
           {connection.readOnly && ' · только чтение'}
+          <span className="muted" title="Транзакции SQL-вкладок, правки и загрузки данных">
+            {' · '}
+            {connection.txMode}
+          </span>
         </span>
         <span className="grow" />
         <button type="button" title="Поиск в метаданных (Ctrl+Shift+F)" onClick={openSearch}>
