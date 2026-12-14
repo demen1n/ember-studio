@@ -1,6 +1,8 @@
 import { type KeyboardEvent, useCallback, useState } from 'react';
 
-import { CloseDoc } from '../../wailsjs/go/api/App';
+import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
+import { errorText } from '../../shared/errors';
+import { CloseTxDialog } from '../workspace/CloseTxDialog';
 import type { SqlDoc } from '../workspace/useDocs';
 import { QueryTabStrip } from './QueryTabStrip';
 import { QueryTabView } from './QueryTabView';
@@ -31,10 +33,15 @@ export function SqlDocView({
   const [tx, setTxState] = useState<TxView>(noTx);
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const busyTab = Object.keys(running).find((k) => running[k]);
+  // Tabs that ran statements in the open transaction: closing one asks.
+  const [used, setUsed] = useState<Record<string, boolean>>({});
+  const [asking, setAsking] = useState<string>();
+  const [closeError, setCloseError] = useState('');
 
   const setTx = useCallback(
-    (t: TxView) => {
+    (tabId: string, t: TxView) => {
       setTxState(t);
+      setUsed((m) => (t.active ? (m[tabId] ? m : { ...m, [tabId]: true }) : {}));
       onTx(doc.id, t);
     },
     [doc.id, onTx],
@@ -62,13 +69,42 @@ export function SqlDocView({
     patch((d) => ({ ...d, autorun: false }));
   }, [patch]);
 
-  // Closing a tab drops its result; the transaction stays with the editor.
-  const close = (tabId: string) => {
-    if (doc.tabs.length === 1 || running[tabId]) return;
+  // drop closes a tab and its result; the transaction stays with the editor.
+  const drop = (tabId: string) => {
+    const without = (m: Record<string, boolean>) =>
+      Object.fromEntries(Object.entries(m).filter(([k]) => k !== tabId));
     CloseDoc(connId, `${doc.id}/${tabId}`, false).catch(() => undefined);
-    setRunning((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== tabId)));
+    setRunning(without);
+    setUsed(without);
     patch((d) => closeTab(d, tabId));
   };
+
+  // close asks first when the tab worked in the open transaction.
+  const close = (tabId: string) => {
+    if (doc.tabs.length === 1 || running[tabId]) return;
+    if (tx.active && used[tabId]) {
+      setAsking(tabId);
+      return;
+    }
+    drop(tabId);
+  };
+
+  // endAndClose commits or rolls back the editor transaction, then closes.
+  const endAndClose = (tabId: string, commit: boolean) => {
+    const id = `${doc.id}/${tabId}`;
+    (commit ? Commit(connId, id) : Rollback(connId, id)).then(
+      (t) => {
+        setTx(tabId, t);
+        setAsking(undefined);
+        setCloseError('');
+        drop(tabId);
+      },
+      (e: unknown) => {
+        setCloseError(errorText(e));
+      },
+    );
+  };
+  const askingTab = doc.tabs.find((t) => t.id === asking);
 
   // Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+PgDn/PgUp work on the query tabs.
   // e.code: the same key in any keyboard layout.
@@ -139,6 +175,27 @@ export function SqlDocView({
           />
         </div>
       ))}
+      {askingTab && (
+        <CloseTxDialog
+          title={askingTab.title}
+          message={
+            tx.dirty
+              ? 'Вкладка работала в открытой транзакции редактора, в ней есть незакоммиченные изменения. Commit и Rollback завершат транзакцию всех вкладок редактора.'
+              : 'Вкладка работала в открытой транзакции редактора. Commit и Rollback завершат транзакцию всех вкладок редактора.'
+          }
+          error={closeError}
+          onCommit={() => {
+            endAndClose(askingTab.id, true);
+          }}
+          onRollback={() => {
+            endAndClose(askingTab.id, false);
+          }}
+          onCancel={() => {
+            setAsking(undefined);
+            setCloseError('');
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 interface CloseTxDialogProps {
   title: string;
+  message?: string;
   error: string;
   onCommit: () => void;
   onRollback: () => void;
@@ -8,6 +9,7 @@ interface CloseTxDialogProps {
 
 export function CloseTxDialog({
   title,
+  message = 'В транзакции вкладки есть незакоммиченные изменения.',
   error,
   onCommit,
   onRollback,
@@ -17,7 +19,7 @@ export function CloseTxDialog({
     <div className="modal-backdrop">
       <div className="modal">
         <h2>Закрыть «{title}»?</h2>
-        <div>В транзакции вкладки есть незакоммиченные изменения.</div>
+        <div>{message}</div>
         {error && <div className="tree-error">{error}</div>}
         <div className="actions">
           <span className="grow" />

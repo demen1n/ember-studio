@@ -26,7 +26,7 @@ interface QueryTabViewProps {
   tx: TxView; // of the editor, shared by its tabs
   locked: boolean; // another tab of the editor is running
   onText: (tabId: string, text: string) => void;
-  onTx: (tx: TxView) => void;
+  onTx: (tabId: string, tx: TxView) => void;
   onRunning: (tabId: string, running: boolean) => void;
   onAutorunDone: () => void;
   onOpenObject: (kind: string, name: string) => void;
@@ -60,7 +60,13 @@ export function QueryTabView({
   const [ask, setAsk] = useState<ParamsRequest>();
   const [runs, setRuns] = useState(0);
   const docId = `${editorId}/${qtab.id}`;
-  const runner = useSqlRunner(connId, docId, onTx);
+  const reportTx = useCallback(
+    (t: TxView) => {
+      onTx(qtab.id, t);
+    },
+    [qtab.id, onTx],
+  );
+  const runner = useSqlRunner(connId, docId, reportTx);
   const plan = usePlan(connId, docId, runner.setTx);
   const busy = runner.running || locked;
 
