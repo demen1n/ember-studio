@@ -33,15 +33,15 @@ export interface TxView {
   dirty: boolean;
 }
 
-const noTx: TxView = { active: false, dirty: false };
+export const noTx: TxView = { active: false, dirty: false };
 
-// useSqlRunner runs statements of one SQL tab in its transaction.
+// useSqlRunner runs statements of one query tab in the editor transaction.
+// docId is `<editor>/<tab>`; onTx reports the transaction to the editor.
 export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) => void) {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ShownResult>();
   const [error, setError] = useState<api.SQLError>();
   const [message, setMessage] = useState('');
-  const [tx, setTxState] = useState<TxView>(noTx);
   const [lastSql, setLastSql] = useState('');
   const last = useRef<{ sql: string; params: ParamValues }>(undefined);
   const paramValues = useRef<ParamValues>({});
@@ -49,9 +49,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
 
   const setTx = useCallback(
     (t: TxView) => {
-      const v = { active: t.active, dirty: t.dirty };
-      setTxState(v);
-      onTx(v);
+      onTx({ active: t.active, dirty: t.dirty });
     },
     [onTx],
   );
@@ -155,7 +153,6 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     result,
     error,
     message,
-    tx,
     setTx,
     lastSql,
     run,

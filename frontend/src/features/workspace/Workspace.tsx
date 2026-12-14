@@ -190,9 +190,8 @@ export function Workspace(props: WorkspaceProps) {
                   profileId={connection.profileId}
                   prod={env === 'prod'}
                   doc={d}
-                  onText={docs.setText}
+                  onPatch={docs.patchSql}
                   onTx={closing.onTx}
-                  onAutorunDone={docs.clearAutorun}
                   onOpenObject={docs.openObject}
                 />
               )}

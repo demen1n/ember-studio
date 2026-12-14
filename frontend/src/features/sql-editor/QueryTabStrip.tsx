@@ -1,0 +1,108 @@
+import { useRef, useState } from 'react';
+
+import type { QueryTab } from './queryTabs';
+
+interface QueryTabStripProps {
+  tabs: QueryTab[];
+  activeTab: string;
+  running: (id: string) => boolean;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+  onClose: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onMove: (id: string, to: string) => void;
+}
+
+const dragType = 'application/x-ember-query-tab';
+
+// QueryTabStrip shows the query tabs of an SQL editor: a double click
+// renames a tab, dragging moves it, a middle click closes it.
+export function QueryTabStrip(p: QueryTabStripProps) {
+  const [editing, setEditing] = useState<string>();
+  const cancelled = useRef(false); // Escape: blur without renaming
+  const single = p.tabs.length === 1;
+
+  return (
+    <div className="query-tabs" role="tablist">
+      {p.tabs.map((t) => (
+        <div
+          key={t.id}
+          role="tab"
+          aria-selected={t.id === p.activeTab}
+          className={`query-tab${t.id === p.activeTab ? ' active' : ''}`}
+          draggable={editing !== t.id}
+          onDragStart={(e) => {
+            e.dataTransfer.setData(dragType, t.id);
+            e.dataTransfer.effectAllowed = 'move';
+          }}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes(dragType)) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            const id = e.dataTransfer.getData(dragType);
+            if (id) p.onMove(id, t.id);
+          }}
+          onClick={() => {
+            p.onSelect(t.id);
+          }}
+          onDoubleClick={() => {
+            setEditing(t.id);
+          }}
+          onAuxClick={(e) => {
+            if (e.button === 1 && !single && !p.running(t.id)) p.onClose(t.id);
+          }}
+          title={`${t.title} — двойной щелчок: переименовать`}
+        >
+          {editing === t.id ? (
+            <input
+              className="query-tab-title"
+              defaultValue={t.title}
+              autoFocus
+              onFocus={(e) => {
+                e.currentTarget.select();
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+                if (e.key === 'Escape') {
+                  cancelled.current = true;
+                  e.currentTarget.blur();
+                }
+              }}
+              onBlur={(e) => {
+                if (!cancelled.current) p.onRename(t.id, e.currentTarget.value);
+                cancelled.current = false;
+                setEditing(undefined);
+              }}
+            />
+          ) : (
+            <span>
+              {p.running(t.id) && '⏳ '}
+              {t.title}
+            </span>
+          )}
+          {!single && (
+            <button
+              type="button"
+              title="Закрыть вкладку (Ctrl+W)"
+              disabled={p.running(t.id)}
+              onClick={(e) => {
+                e.stopPropagation();
+                p.onClose(t.id);
+              }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      ))}
+      <button
+        type="button"
+        className="doc-new"
+        title="Новая вкладка запроса (Ctrl+T)"
+        onClick={p.onAdd}
+      >
+        +
+      </button>
+    </div>
+  );
+}

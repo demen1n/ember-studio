@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
 import { config } from '../../wailsjs/go/models';
+import { newTab, newTabId, type QueryTabs } from '../sql-editor/queryTabs';
 
 // ScriptFile is the part of api.ScriptFile a script tab starts from.
 interface ScriptFile {
@@ -11,7 +12,9 @@ interface ScriptFile {
   text: string;
 }
 
-export type SqlDoc = { id: string; type: 'sql'; title: string; text: string; autorun?: boolean };
+// SqlDoc is an SQL editor: query tabs in one transaction. autorun runs the
+// open tab once it is ready.
+export type SqlDoc = QueryTabs & { id: string; type: 'sql'; title: string; autorun?: boolean };
 // Goto is a place in the source of a routine to show: a search hit. Line
 // counts from the start of the stored source, which ends the editor part
 // and has lines lines. seq changes to show the same place again.
@@ -43,7 +46,35 @@ export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SearchDoc;
 // Doc IDs also name the tab transaction on the Go side: unique per session.
 const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
 
-const blankSql = (): SqlDoc => ({ id: nextId(), type: 'sql', title: 'SQL', text: '' });
+function sqlDoc(title: string, text: string, autorun = false): SqlDoc {
+  const tab = newTab([], text);
+  return { id: nextId(), type: 'sql', title, tabs: [tab], activeTab: tab.id, autorun };
+}
+
+// fromDraft restores a saved editor; untitled tabs are numbered.
+function fromDraft(d: config.Draft): SqlDoc {
+  const tabs = d.tabs.map((t, i) => ({
+    id: newTabId(),
+    title: t.title || `Запрос ${String(i + 1)}`,
+    text: t.text,
+  }));
+  const first = tabs[0] ?? newTab([]);
+  if (tabs.length === 0) tabs.push(first);
+  const activeTab = (tabs[d.active] ?? first).id;
+  return { id: nextId(), type: 'sql', title: d.title, tabs, activeTab };
+}
+
+function toDraft(d: SqlDoc): config.Draft {
+  return config.Draft.createFrom({
+    id: d.id,
+    title: d.title,
+    tabs: d.tabs.map((t) => ({ title: t.title, text: t.text })),
+    active: Math.max(
+      0,
+      d.tabs.findIndex((t) => t.id === d.activeTab),
+    ),
+  });
+}
 
 const newTitles: Record<string, string> = {
   procedure: 'новая процедура',
@@ -71,13 +102,8 @@ export function useDocs(profileId: string) {
 
   useEffect(() => {
     const restore = (saved: config.Draft[]) => {
-      const list: Doc[] = saved.map((d) => ({
-        id: nextId(),
-        type: 'sql',
-        title: d.title,
-        text: d.text,
-      }));
-      const first = list[0] ?? blankSql();
+      const list: Doc[] = saved.map(fromDraft);
+      const first = list[0] ?? sqlDoc('SQL', '');
       setDocs(list.length > 0 ? list : [first]);
       setActiveId(first.id);
       setLoaded(true);
@@ -95,9 +121,7 @@ export function useDocs(profileId: string) {
     }
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      const drafts = docs
-        .filter((d) => d.type === 'sql')
-        .map((d) => config.Draft.createFrom({ id: d.id, title: d.title, text: d.text }));
+      const drafts = docs.filter((d) => d.type === 'sql').map(toDraft);
       SaveDrafts(profileId, drafts).catch(() => undefined);
     }, saveDelay);
   }, [docs, loaded, profileId]);
@@ -149,7 +173,7 @@ export function useDocs(profileId: string) {
   }, [docs]);
 
   const openSql = useCallback((title: string, text: string, autorun = false) => {
-    const doc: SqlDoc = { id: nextId(), type: 'sql', title, text, autorun };
+    const doc = sqlDoc(title, text, autorun);
     setDocs((list) => [...list, doc]);
     setActiveId(doc.id);
   }, []);
@@ -175,14 +199,9 @@ export function useDocs(profileId: string) {
     );
   }, []);
 
-  const setText = useCallback((id: string, text: string) => {
-    setDocs((list) => list.map((d) => (d.id === id && d.type === 'sql' ? { ...d, text } : d)));
-  }, []);
-
-  const clearAutorun = useCallback((id: string) => {
-    setDocs((list) =>
-      list.map((d) => (d.id === id && d.type === 'sql' ? { ...d, autorun: false } : d)),
-    );
+  // patchSql changes an SQL editor: its tabs, texts, autorun.
+  const patchSql = useCallback((id: string, patch: (d: SqlDoc) => SqlDoc) => {
+    setDocs((list) => list.map((d) => (d.id === id && d.type === 'sql' ? patch(d) : d)));
   }, []);
 
   // renameObject follows an object tab to the name it was compiled under.
@@ -204,8 +223,7 @@ export function useDocs(profileId: string) {
     openSql,
     openImport,
     openSearch,
-    setText,
-    clearAutorun,
+    patchSql,
     renameObject,
     openScript,
     patchScript,

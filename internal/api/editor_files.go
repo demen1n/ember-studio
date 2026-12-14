@@ -22,7 +22,8 @@ func (a *App) BlobText(connID, docID string, row, col int) (_ string, err error)
 	if err != nil {
 		return "", err
 	}
-	v, err := s.doc(docID).Blob(row, col)
+	d, tab := s.doc(docID)
+	v, err := d.Blob(tab, row, col)
 	if err != nil {
 		return "", err
 	}
@@ -40,7 +41,8 @@ func (a *App) SaveBlob(connID, docID string, row, col int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	v, err := s.doc(docID).Blob(row, col)
+	d, tab := s.doc(docID)
+	v, err := d.Blob(tab, row, col)
 	if err != nil {
 		return "", err
 	}
@@ -68,7 +70,7 @@ type ExportResult struct {
 	Rows int64  `json:"rows"`
 }
 
-// Export runs a SELECT again in the tab transaction and writes all its rows
+// Export runs a SELECT again in the editor transaction and writes all its rows
 // to a CSV or XLSX file the user picks.
 func (a *App) Export(connID, docID, sql string, params map[string]*string, format string) (_ ExportResult, err error) {
 	sp := a.op("sql.export", connID, "format", format)
@@ -87,7 +89,8 @@ func (a *App) Export(connID, docID, sql string, params map[string]*string, forma
 	if err != nil || path == "" {
 		return ExportResult{}, err
 	}
-	rows, err := exportTo(s.doc(docID), sql, params, format, path)
+	d, _ := s.doc(docID)
+	rows, err := exportTo(d, sql, params, format, path)
 	if err != nil {
 		return ExportResult{}, err
 	}

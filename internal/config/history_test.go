@@ -68,9 +68,27 @@ func TestDrafts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 
-	want := []Draft{{ID: "d1", Title: "SQL", Text: "select 'привет' from rdb$database"}, {ID: "d2", Title: "SQL 2"}}
+	want := []Draft{
+		{ID: "d1", Title: "SQL", Tabs: []DraftTab{{Title: "Запрос 1", Text: "select 'привет' from rdb$database"}, {Title: "Запрос 2"}}, Active: 1},
+		{ID: "d2", Title: "SQL 2", Tabs: []DraftTab{{Title: "Запрос 1"}}},
+	}
 	require.NoError(t, d.Save("0a", want))
 	got, err = d.Load("0a")
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
+}
+
+// TestDraftsBeforeTabs: an editor saved before query tabs opens with one tab.
+func TestDraftsBeforeTabs(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	old := `[{"id":"d1","title":"SQL","text":"select 1 from rdb$database"},{"id":"d2","title":"SQL 2","text":""}]`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "0a.json"), []byte(old), 0o600))
+
+	got, err := NewDrafts(dir).Load("0a")
+	require.NoError(t, err)
+	assert.Equal(t, []Draft{
+		{ID: "d1", Title: "SQL", Tabs: []DraftTab{{Text: "select 1 from rdb$database"}}},
+		{ID: "d2", Title: "SQL 2", Tabs: []DraftTab{{}}},
+	}, got)
 }

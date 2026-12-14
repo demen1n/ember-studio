@@ -19,7 +19,7 @@ type RowWriter interface {
 	Row(vals []any) error
 }
 
-// Export runs a SELECT again in the tab transaction and streams all its rows
+// Export runs a SELECT again in the editor transaction and streams all its rows
 // to w. The open result of the tab is not touched.
 func (d *Doc) Export(stmt string, params map[string]*string, w RowWriter) (rows int64, err error) {
 	class := sqlparse.Classify(stmt)

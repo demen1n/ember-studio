@@ -1083,10 +1083,26 @@ export namespace complete {
 
 export namespace config {
 	
+	export class DraftTab {
+	    title: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DraftTab(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.text = source["text"];
+	    }
+	}
 	export class Draft {
 	    id: string;
 	    title: string;
-	    text: string;
+	    tabs: DraftTab[];
+	    active: number;
+	    text?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Draft(source);
@@ -1096,9 +1112,30 @@ export namespace config {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
 	        this.title = source["title"];
+	        this.tabs = this.convertValues(source["tabs"], DraftTab);
+	        this.active = source["active"];
 	        this.text = source["text"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
+	
 	export class ExecStats {
 	    reads: number;
 	    writes: number;

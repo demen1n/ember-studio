@@ -174,7 +174,7 @@ var ErrBadEdit = errors.New("bad row edit")
 
 const editSavepoint = "EMBER_ROW_EDITS"
 
-// SaveRows applies row edits to a table in the transaction of a tab, all
+// SaveRows applies row edits to a table in the transaction of an editor, all
 // or nothing: they run under a savepoint, so a failure leaves the rest of
 // the transaction as it was. With commit the transaction is committed.
 func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool) (_ SaveResult, err error) {
@@ -193,7 +193,7 @@ func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool
 			return SaveResult{}, fmt.Errorf("edit %d: %w", i, err)
 		}
 	}
-	d := sess.doc(docID)
+	d, tab := sess.doc(docID)
 	res := SaveResult{Failed: -1}
 	for i, e := range edits {
 		if err := checkValues(sess.conn.Charset(), e); err != nil {
@@ -201,24 +201,24 @@ func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool
 			return res, nil
 		}
 	}
-	if _, err := d.Execute("SAVEPOINT "+editSavepoint, nil, 0); err != nil {
+	if _, err := d.Execute(tab, "SAVEPOINT "+editSavepoint, nil, 0); err != nil {
 		return SaveResult{}, err
 	}
 	utf8Conn := isUTF8(sess.conn.Charset())
 	for i, st := range stmts {
-		r, err := d.Execute(st.sql, st.params, 0)
+		r, err := d.Execute(tab, st.sql, st.params, 0)
 		if err == nil && st.one && r.Affected != 1 {
 			err = fmt.Errorf("%w: %d rows affected", ErrRowNotFound, r.Affected)
 		}
 		if err != nil {
 			res.Failed, res.Error = i, sqlError(err, st.sql, utf8Conn)
-			_, _ = d.Execute("ROLLBACK TO SAVEPOINT "+editSavepoint, nil, 0)
+			_, _ = d.Execute(tab, "ROLLBACK TO SAVEPOINT "+editSavepoint, nil, 0)
 			res.Tx = d.State()
 			return res, nil
 		}
 		res.Applied++
 	}
-	_, _ = d.Execute("RELEASE SAVEPOINT "+editSavepoint, nil, 0)
+	_, _ = d.Execute(tab, "RELEASE SAVEPOINT "+editSavepoint, nil, 0)
 	if commit {
 		if _, err := d.Commit(); err != nil {
 			res.Failed, res.Error, res.Applied = len(edits), sqlError(err, "COMMIT", utf8Conn), 0

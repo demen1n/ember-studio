@@ -2,6 +2,7 @@ import type { TxView } from './useSqlRunner';
 
 interface SqlToolbarProps {
   running: boolean;
+  locked: boolean; // another query tab of the editor is running
   tx: TxView;
   canExport: boolean;
   historyOpen: boolean;
@@ -22,7 +23,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       <button
         type="button"
         className="primary"
-        disabled={p.running}
+        disabled={p.running || p.locked}
         onClick={p.onRun}
         title="Ctrl+Enter"
       >
@@ -41,7 +42,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       </button>
       <button
         type="button"
-        disabled={p.running}
+        disabled={p.running || p.locked}
         onClick={p.onPlan}
         title="План оператора под курсором без выполнения"
       >
@@ -50,7 +51,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       <span className="sep" />
       <button
         type="button"
-        disabled={!p.tx.active || p.running}
+        disabled={!p.tx.active || p.running || p.locked}
         onClick={p.onCommit}
         title="Ctrl+Alt+C"
       >
@@ -58,7 +59,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       </button>
       <button
         type="button"
-        disabled={!p.tx.active || p.running}
+        disabled={!p.tx.active || p.running || p.locked}
         onClick={p.onRollback}
         title="Ctrl+Alt+R"
       >
