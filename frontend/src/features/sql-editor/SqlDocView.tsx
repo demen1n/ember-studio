@@ -5,7 +5,7 @@ import { ScriptProgressView } from '../script-runner/ScriptProgressView';
 import { SummaryDialog } from '../script-runner/SummaryDialog';
 import { useScriptRun } from '../script-runner/useScriptRun';
 import type { SqlDoc } from '../workspace/useDocs';
-import { HistoryPanel } from './HistoryPanel';
+import { HistoryView } from './HistoryView';
 import { clearMarkers, markError, selectRange } from './markers';
 import { ParamsDialog } from './ParamsDialog';
 import { PlanPanel } from './PlanPanel';
@@ -44,7 +44,6 @@ export function SqlDocView({
 }: SqlDocViewProps) {
   const editor = useRef<CodeEditor>(undefined);
   const [ask, setAsk] = useState<ParamsRequest>();
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [runs, setRuns] = useState(0);
   const reportTx = useCallback(
     (tx: TxView) => {
@@ -149,7 +148,7 @@ export function SqlDocView({
         running={runner.running}
         tx={runner.tx}
         canExport={canExport}
-        historyOpen={historyOpen}
+        historyOpen={tab === 'history'}
         onRun={() => {
           run();
         }}
@@ -172,7 +171,7 @@ export function SqlDocView({
           }
         }}
         onHistory={() => {
-          setHistoryOpen((v) => !v);
+          setTab(tab === 'history' ? 'result' : 'history');
         }}
       />
       <div className="sql-doc-body">
@@ -221,6 +220,17 @@ export function SqlDocView({
                 }}
               />
             }
+            history={
+              <HistoryView
+                profileId={profileId}
+                revision={runs}
+                onPick={insert}
+                onPlan={(sql) => {
+                  setTab('plan');
+                  void plan.load(sql, plan.detailed);
+                }}
+              />
+            }
             plan={
               <PlanPanel
                 view={plan.view}
@@ -235,7 +245,6 @@ export function SqlDocView({
             }
           />
         </div>
-        {historyOpen && <HistoryPanel profileId={profileId} revision={runs} onPick={insert} />}
       </div>
       {script.confirm && (
         <SummaryDialog

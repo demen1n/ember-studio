@@ -1,0 +1,152 @@
+import type { ColDef, RowClassRules } from 'ag-grid-community';
+import { AgGridReact } from 'ag-grid-react';
+import { useEffect, useMemo, useState } from 'react';
+
+import { useGridTheme } from '../../app/grid';
+import { History } from '../../wailsjs/go/api/App';
+import type { config } from '../../wailsjs/go/models';
+import { errorText } from '../../shared/errors';
+
+interface HistoryViewProps {
+  profileId: string;
+  revision: number; // grows after every run
+  onPick: (sql: string) => void; // put the statement into the editor
+  onPlan: (sql: string) => void;
+}
+
+type Entry = config.HistoryEntry;
+
+const num = (
+  get: (e: Entry) => number | undefined,
+  header: string,
+  tip: string,
+): ColDef<Entry> => ({
+  headerName: header,
+  headerTooltip: tip,
+  valueGetter: (p) => (p.data ? get(p.data) : undefined),
+  valueFormatter: (p) => (typeof p.value === 'number' ? p.value.toLocaleString('ru-RU') : ''),
+  type: 'rightAligned',
+  width: 96,
+});
+
+const firstLine = (sql: string) => sql.trim().split('\n', 1)[0] ?? '';
+
+// HistoryView lists the statements of the profile, newest first, with the
+// work each did on the server; a statement without index reads stands out.
+export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryViewProps) {
+  const gridTheme = useGridTheme();
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState<Entry[]>([]);
+  const [error, setError] = useState('');
+  const [selected, setSelected] = useState<Entry>();
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      History(profileId, q).then(
+        (list) => {
+          setItems(list);
+          setError('');
+        },
+        (e: unknown) => {
+          setError(errorText(e));
+        },
+      );
+    }, 150);
+    return () => {
+      window.clearTimeout(t);
+    };
+  }, [profileId, q, revision]);
+
+  const columns = useMemo<ColDef<Entry>[]>(
+    () => [
+      {
+        headerName: 'Оператор',
+        valueGetter: (p) => (p.data ? firstLine(p.data.sql) : ''),
+        flex: 1,
+        minWidth: 240,
+      },
+      {
+        headerName: 'Время',
+        valueGetter: (p) => (p.data ? new Date(p.data.time as string) : undefined),
+        valueFormatter: (p) => (p.value instanceof Date ? p.value.toLocaleString() : ''),
+        width: 150,
+      },
+      num((e) => e.elapsedMs, 'мс', 'Время выполнения с первой страницей результата'),
+      num((e) => (e.rows >= 0 ? e.rows : undefined), 'Строк', 'Затронуто или прочитано строк'),
+      num((e) => e.stats?.idxReads, 'По индексу', 'Записей прочитано по индексу'),
+      num((e) => e.stats?.seqReads, 'Без индекса', 'Записей прочитано без индекса (natural)'),
+      num((e) => e.stats?.inserts, 'Insert', 'Вставлено записей'),
+      num((e) => e.stats?.updates, 'Update', 'Изменено записей'),
+      num((e) => e.stats?.deletes, 'Delete', 'Удалено записей'),
+      num((e) => e.stats?.reads, 'Reads', 'Страниц прочитано с диска'),
+      num((e) => e.stats?.writes, 'Writes', 'Страниц записано на диск'),
+      num((e) => e.stats?.fetches, 'Fetches', 'Страниц взято из кэша'),
+      num((e) => e.stats?.marks, 'Marks', 'Страниц изменено'),
+    ],
+    [],
+  );
+
+  const rowClassRules = useMemo<RowClassRules<Entry>>(
+    () => ({
+      'row-failed': (p) => !!p.data?.error,
+      'row-natural': (p) => (p.data?.stats?.seqReads ?? 0) > 0,
+    }),
+    [],
+  );
+
+  return (
+    <div className="history-view">
+      <div className="history-filter">
+        <input
+          placeholder="Фильтр по тексту"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+          }}
+        />
+        {error && <span className="status-error">{error}</span>}
+      </div>
+      <div className="history-grid">
+        <AgGridReact<Entry>
+          theme={gridTheme}
+          columnDefs={columns}
+          rowData={items}
+          defaultColDef={{ resizable: true, sortable: true }}
+          rowClassRules={rowClassRules}
+          rowSelection={{ mode: 'singleRow', checkboxes: false, enableClickSelection: true }}
+          onSelectionChanged={(e) => {
+            setSelected(e.api.getSelectedRows()[0]);
+          }}
+          onRowDoubleClicked={(e) => {
+            if (e.data) onPick(e.data.sql);
+          }}
+        />
+      </div>
+      {selected && (
+        <div className="history-detail">
+          <div className="history-actions">
+            <button
+              type="button"
+              onClick={() => {
+                onPick(selected.sql);
+              }}
+            >
+              В редактор
+            </button>
+            <button
+              type="button"
+              title="План в текущей транзакции вкладки"
+              onClick={() => {
+                onPlan(selected.sql);
+              }}
+            >
+              План
+            </button>
+            {selected.error && <span className="status-error">{selected.error}</span>}
+          </div>
+          <pre>{selected.sql}</pre>
+        </div>
+      )}
+    </div>
+  );
+}
