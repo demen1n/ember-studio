@@ -382,6 +382,16 @@ button:disabled {
   gap: 10px;
 }
 
+.profile-form .tx-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
 .profile-form .port {
   width: 90px;
 }

@@ -4,6 +4,7 @@ import { TestConnection } from '../../wailsjs/go/api/App';
 import { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { envs } from './env';
+import { TxFields } from './TxFields';
 
 const charsets = ['UTF8', 'WIN1251', 'NONE'];
 
@@ -193,6 +194,12 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
         />
         Только чтение (транзакции READ ONLY)
       </label>
+      <TxFields
+        tx={form.tx}
+        onChange={(tx) => {
+          set('tx', tx);
+        }}
+      />
 
       {status.kind === 'ok' && <p className="status ok">{status.text}</p>}
       {status.kind === 'error' && <p className="status error">{status.text}</p>}
