@@ -81,6 +81,8 @@ export function OpenScriptFile():Promise<api.ScriptFile>;
 
 export function OpenTable(arg1:string,arg2:string):Promise<ddl.Table>;
 
+export function PasteImport():Promise<importer.FileOptions>;
+
 export function PickImportFile():Promise<importer.FileOptions>;
 
 export function Plan(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.PlanResult>;

@@ -1661,6 +1661,40 @@ input.mono {
   width: 7ch;
 }
 
+.import-bounds {
+  width: 16ch;
+}
+
+/* fixed-width file: lines with column bounds */
+
+.fixed-pane {
+  flex: none;
+  max-height: 40%;
+}
+
+.fixed-ruler {
+  padding: 4px 6px;
+  font-family: var(--mono, monospace);
+  white-space: pre;
+  cursor: col-resize;
+}
+
+.fixed-line {
+  line-height: 1.35;
+}
+
+.fixed-scale {
+  color: var(--muted);
+}
+
+.fixed-ruler span:hover {
+  background: var(--panel);
+}
+
+.fixed-bound {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
 .import-preview td {
   white-space: nowrap;
   max-width: 30ch;

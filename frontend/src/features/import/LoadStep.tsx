@@ -7,6 +7,7 @@ interface LoadStepProps {
   mapped: string[]; // loaded fields, the choice of MATCHING
   sql: string;
   prod: boolean;
+  table: string;
   blocked: boolean;
   onChange: (o: LoadOptions) => void;
   onStart: (dryRun: boolean) => void;
@@ -14,7 +15,7 @@ interface LoadStepProps {
 
 // LoadStep sets how rows are loaded and starts the load.
 export function LoadStep(props: LoadStepProps) {
-  const { options: o, mapped, sql, prod, blocked, onChange, onStart } = props;
+  const { options: o, mapped, sql, prod, table, blocked, onChange, onStart } = props;
   const [confirming, setConfirming] = useState(false);
   const set = (patch: Partial<LoadOptions>) => {
     onChange({ ...o, ...patch });
@@ -22,8 +23,9 @@ export function LoadStep(props: LoadStepProps) {
   const toggleMatch = (f: string) => {
     set({ match: o.match.includes(f) ? o.match.filter((x) => x !== f) : [...o.match, f] });
   };
+  // Clearing the table and loads into production are confirmed first.
   const load = () => {
-    if (prod) {
+    if (prod || o.clear) {
       setConfirming(true);
       return;
     }
@@ -97,6 +99,18 @@ export function LoadStep(props: LoadStepProps) {
           />{' '}
           пустая строка — NULL
         </label>
+        <label title="DELETE FROM в транзакции первой пачки: пробный прогон и ошибка в первой пачке её откатывают">
+          <input
+            type="checkbox"
+            checked={o.clear}
+            onChange={(e) => {
+              set({ clear: e.target.checked });
+            }}
+          />{' '}
+          <span className={o.clear ? 'status-error' : ''}>
+            очистить таблицу перед загрузкой (удалить все строки)
+          </span>
+        </label>
         <label>
           <input
             type="checkbox"
@@ -124,7 +138,8 @@ export function LoadStep(props: LoadStepProps) {
       <pre className="te-script">{sql}</pre>
       {confirming ? (
         <div className="warn-banner import-confirm">
-          Загрузка в рабочую базу: строки будут зафиксированы.{' '}
+          {o.clear && `Все строки таблицы ${table} будут удалены перед загрузкой. `}
+          {prod && 'Загрузка в рабочую базу: строки будут зафиксированы. '}
           <button
             type="button"
             className="danger"

@@ -6,6 +6,7 @@ import {
   ForgetImport,
   ImportSQL,
   ImportTarget,
+  PasteImport,
   PickImportFile,
   PreviewImport,
   SaveImportReport,
@@ -46,6 +47,7 @@ export function useImport(connId: string, table: string, onDirty: (dirty: boolea
   const [error, setError] = useState('');
   const [map, setMap] = useState<FieldMap[]>([]);
   const [mappedFor, setMappedFor] = useState('');
+  const [byName, setByNameState] = useState(true); // map fields to columns by name
   const [options, setOptionsState] = useState<LoadOptions>(defaultOptions);
   const [sql, setSql] = useState('');
   const [run, setRun] = useState<Run>();
@@ -90,7 +92,9 @@ export function useImport(connId: string, table: string, onDirty: (dirty: boolea
       (p) => {
         setPreview(p);
         const sheet = o.sheet === '' ? (p.sheets.at(0) ?? '') : o.sheet;
-        if (sheet !== o.sheet) setFile({ ...o, sheet });
+        // Guessed bounds become the file's own, for the user to change.
+        const bounds = o.format === 'fixed' && !o.bounds ? p.bounds : o.bounds;
+        if (sheet !== o.sheet || bounds !== o.bounds) setFile({ ...o, sheet, bounds });
       },
       (e: unknown) => {
         setPreview(undefined);
@@ -108,6 +112,12 @@ export function useImport(connId: string, table: string, onDirty: (dirty: boolea
         setError(errorText(e));
       },
     );
+  }, [loadPreview]);
+
+  const paste = useCallback(() => {
+    PasteImport().then(loadPreview, (e: unknown) => {
+      setError(errorText(e));
+    });
   }, [loadPreview]);
 
   const columns = useMemo(() => preview?.columns ?? [], [preview]);
@@ -133,7 +143,7 @@ export function useImport(connId: string, table: string, onDirty: (dirty: boolea
     (s: Step) => {
       setError('');
       setStep(s);
-      if (s === 'map' && target && mappedFor !== columnsKey) {
+      if (s === 'map' && target && byName && mappedFor !== columnsKey) {
         AutoMapImport(columns, target.fields).then(
           (m) => {
             setMap(m);
@@ -144,13 +154,31 @@ export function useImport(connId: string, table: string, onDirty: (dirty: boolea
       }
       if (s === 'load') refreshSql(map, options);
     },
-    [target, mappedFor, columnsKey, columns, refreshSql, map, options],
+    [target, byName, mappedFor, columnsKey, columns, refreshSql, map, options],
   );
 
-  const autoMap = useCallback(() => {
-    if (!target) return;
-    AutoMapImport(columns, target.fields).then(setMap, () => undefined);
-  }, [target, columns]);
+  // setByName turns mapping by name on (and maps) or off (and clears).
+  const setByName = useCallback(
+    (on: boolean) => {
+      setByNameState(on);
+      if (!target) return;
+      setMappedFor(columnsKey);
+      if (on) {
+        AutoMapImport(columns, target.fields).then(setMap, () => undefined);
+        return;
+      }
+      setMap(
+        target.fields.map((f) => ({
+          field: f.name,
+          source: 'skip',
+          column: 0,
+          value: '',
+          generator: '',
+        })),
+      );
+    },
+    [target, columns, columnsKey],
+  );
 
   const setOptions = useCallback(
     (o: LoadOptions) => {
@@ -228,10 +256,12 @@ export function useImport(connId: string, table: string, onDirty: (dirty: boolea
     columns,
     error,
     pick,
+    paste,
     loadPreview,
     map,
     setMap,
-    autoMap,
+    byName,
+    setByName,
     options,
     setOptions,
     sql,

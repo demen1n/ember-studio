@@ -7,7 +7,8 @@ interface MapStepProps {
   columns: string[];
   map: FieldMap[];
   onChange: (map: FieldMap[]) => void;
-  onAuto: () => void;
+  byName: boolean;
+  onByName: (on: boolean) => void;
 }
 
 // sourceKey encodes the source of a field for one select.
@@ -16,7 +17,8 @@ function sourceKey(m: FieldMap): string {
 }
 
 // MapStep says where each field of the table takes its value.
-export function MapStep({ fields, generators, columns, map, onChange, onAuto }: MapStepProps) {
+export function MapStep(props: MapStepProps) {
+  const { fields, generators, columns, map, onChange, byName, onByName } = props;
   const byField = new Map(map.map((m) => [m.field, m]));
   const set = (field: string, patch: Partial<FieldMap>) => {
     const base: FieldMap = byField.get(field) ?? {
@@ -45,9 +47,26 @@ export function MapStep({ fields, generators, columns, map, onChange, onAuto }: 
   return (
     <div className="te-columns">
       <div className="import-step">
-        <button type="button" onClick={onAuto}>
-          Сопоставить по именам
-        </button>
+        <label title="Поля таблицы получают столбцы файла с тем же именем (без учёта регистра, пробелов и _)">
+          <input
+            type="checkbox"
+            checked={byName}
+            onChange={(e) => {
+              onByName(e.target.checked);
+            }}
+          />{' '}
+          связать по именам
+        </label>
+        {byName && (
+          <button
+            type="button"
+            onClick={() => {
+              onByName(true);
+            }}
+          >
+            Сопоставить заново
+          </button>
+        )}
         <span className="muted">столбцов в файле: {columns.length}</span>
       </div>
       {warnings.length > 0 && (

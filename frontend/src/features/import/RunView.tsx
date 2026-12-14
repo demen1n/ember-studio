@@ -85,8 +85,16 @@ function Summary({ run }: { run: Run }) {
     text = `Загрузка прервана: ${d.error}. Зафиксировано строк: ${String(d.committed)}.`;
   } else if (d.dryRun) {
     text = `Пробный прогон завершён, всё откачено: прошли бы ${String(d.loaded)} строк.`;
+    if (d.cleared >= 0) text += ` Очистка удалила бы строк: ${String(d.cleared)}.`;
   } else {
     text = `Готово: загружено и зафиксировано ${String(d.committed)} строк.`;
+    if (d.cleared >= 0) text += ` Перед загрузкой удалено строк: ${String(d.cleared)}.`;
+  }
+  if (!d.dryRun && (d.canceled || d.error !== '') && d.cleared >= 0) {
+    text +=
+      d.cleared > 0
+        ? ` Очистка таблицы зафиксирована: удалено строк ${String(d.cleared)}.`
+        : ' Строки таблицы не удалены.';
   }
   return (
     <div className={d.error !== '' ? 'error-banner' : 'warn-banner'}>

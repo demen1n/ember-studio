@@ -14,7 +14,8 @@ interface ImportWizardProps {
 
 const steps: Step[] = ['file', 'map', 'load'];
 
-// ImportWizard loads a CSV, XLSX or DBF file into a table in three steps:
+// ImportWizard loads a CSV, fixed-width TXT, XLSX or DBF file, or a range
+// pasted from a spreadsheet, into a table in three steps:
 // the file, the mapping of fields, the load.
 export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps) {
   const w = useImport(connId, table, onDirty);
@@ -75,7 +76,13 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
         ) : (
           <>
             {w.step === 'file' && (
-              <FileStep file={w.file} preview={preview} onPick={w.pick} onChange={w.loadPreview} />
+              <FileStep
+                file={w.file}
+                preview={preview}
+                onPick={w.pick}
+                onPaste={w.paste}
+                onChange={w.loadPreview}
+              />
             )}
             {w.step === 'map' && target && (
               <MapStep
@@ -84,7 +91,8 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
                 columns={w.columns}
                 map={w.map}
                 onChange={w.setMap}
-                onAuto={w.autoMap}
+                byName={w.byName}
+                onByName={w.setByName}
               />
             )}
             {w.step === 'load' && (
@@ -93,6 +101,7 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
                 mapped={mapped}
                 sql={w.sql}
                 prod={prod}
+                table={table}
                 blocked={warnings.length > 0 || w.sql === ''}
                 onChange={w.setOptions}
                 onStart={w.start}

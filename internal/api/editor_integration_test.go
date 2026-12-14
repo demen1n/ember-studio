@@ -23,6 +23,7 @@ type recordUI struct {
 	events []string
 	data   [][]any
 	path   string
+	clip   string
 }
 
 func (u *recordUI) Emit(event string, data ...any) {
@@ -37,6 +38,8 @@ func (u *recordUI) SaveFile(string, string, string) (string, error) { return u.p
 func (u *recordUI) OpenFile(string, string) (string, error) { return u.path, nil }
 
 func (u *recordUI) OpenDir(string) error { return nil }
+
+func (u *recordUI) ClipboardText() (string, error) { return u.clip, nil }
 
 func (u *recordUI) seen() []string {
 	u.mu.Lock()

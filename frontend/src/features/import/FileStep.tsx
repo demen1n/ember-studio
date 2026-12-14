@@ -1,26 +1,37 @@
+import { useState } from 'react';
+
 import type { importer } from '../../wailsjs/go/models';
-import { delimiters, encodings, type FileOpts } from './model';
+import { parseBounds, toggleBound } from './bounds';
+import { FixedRuler } from './FixedRuler';
+import { delimiters, encodings, type FileOpts, formats } from './model';
 import { PreviewTable } from './PreviewTable';
 
 interface FileStepProps {
   file?: FileOpts;
   preview?: importer.Preview;
   onPick: () => void;
+  onPaste: () => void;
   onChange: (o: FileOpts) => void;
 }
 
-// FileStep picks a file and says how to read it.
-export function FileStep({ file, preview, onPick, onChange }: FileStepProps) {
+const pasteHint = 'Диапазон, скопированный из Excel или LibreOffice';
+
+// FileStep picks a file or takes the clipboard, and says how to read it.
+export function FileStep({ file, preview, onPick, onPaste, onChange }: FileStepProps) {
   if (!file) {
     return (
       <div className="import-step">
         <button type="button" className="primary" onClick={onPick}>
           Выбрать файл…
         </button>
-        <span className="muted">CSV, TSV, XLSX или DBF</span>
+        <button type="button" onClick={onPaste} title={pasteHint}>
+          Вставить из буфера обмена
+        </button>
+        <span className="muted">CSV, TSV, TXT, XLSX или DBF</span>
       </div>
     );
   }
+  const pasted = file.label !== '';
   const set = (patch: Partial<FileOpts>) => {
     onChange({ ...file, ...patch });
   };
@@ -30,20 +41,27 @@ export function FileStep({ file, preview, onPick, onChange }: FileStepProps) {
         <button type="button" onClick={onPick}>
           Другой файл…
         </button>
-        <span className="import-path" title={file.path}>
-          {file.path}
+        <button type="button" onClick={onPaste} title={pasteHint}>
+          Из буфера
+        </button>
+        <span className="import-path" title={pasted ? pasteHint : file.path}>
+          {pasted ? file.label : file.path}
         </span>
-        <select
-          value={file.format}
-          onChange={(e) => {
-            set({ format: e.target.value, sheet: '' });
-          }}
-        >
-          <option value="csv">CSV / TSV</option>
-          <option value="xlsx">XLSX</option>
-          <option value="dbf">DBF</option>
-        </select>
-        {file.format !== 'xlsx' && (
+        {!pasted && (
+          <select
+            value={file.format}
+            onChange={(e) => {
+              set({ format: e.target.value, sheet: '', bounds: undefined });
+            }}
+          >
+            {formats.map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        )}
+        {file.format !== 'xlsx' && !pasted && (
           <label>
             кодировка{' '}
             <select
@@ -64,10 +82,22 @@ export function FileStep({ file, preview, onPick, onChange }: FileStepProps) {
           </label>
         )}
         {file.format === 'csv' && <CsvOptions file={file} set={set} />}
+        {file.format === 'fixed' && <FixedOptions file={file} set={set} />}
         {file.format === 'xlsx' && preview && (
           <XlsxOptions file={file} sheets={preview.sheets} set={set} />
         )}
       </div>
+      {file.format === 'fixed' && preview && (
+        <div className="te-scroll fixed-pane">
+          <FixedRuler
+            lines={preview.lines}
+            bounds={file.bounds ?? []}
+            onToggle={(pos) => {
+              set({ bounds: toggleBound(file.bounds ?? [], pos) });
+            }}
+          />
+        </div>
+      )}
       <div className="te-scroll">
         {preview && <PreviewTable columns={preview.columns} rows={preview.rows} />}
       </div>
@@ -108,6 +138,53 @@ function CsvOptions({ file, set }: OptionsProps) {
         />{' '}
         кавычки
       </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={file.header}
+          onChange={(e) => {
+            set({ header: e.target.checked });
+          }}
+        />{' '}
+        первая строка — заголовок
+      </label>
+    </>
+  );
+}
+
+function FixedOptions({ file, set }: OptionsProps) {
+  const shown = (file.bounds ?? []).join(', ');
+  const [draft, setDraft] = useState<string>(); // being typed
+  const apply = () => {
+    if (draft === undefined) return;
+    const b = parseBounds(draft);
+    setDraft(undefined);
+    if (b.join(', ') !== shown) set({ bounds: b });
+  };
+  return (
+    <>
+      <label title="Позиции, с которых начинаются столбцы со второго, считая с 0">
+        границы{' '}
+        <input
+          className="import-bounds"
+          value={draft ?? shown}
+          onChange={(e) => {
+            setDraft(e.target.value);
+          }}
+          onBlur={apply}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') apply();
+          }}
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => {
+          set({ bounds: undefined });
+        }}
+      >
+        Угадать
+      </button>
       <label>
         <input
           type="checkbox"
