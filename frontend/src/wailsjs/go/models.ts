@@ -1911,6 +1911,24 @@ export namespace script {
 
 export namespace search {
 	
+	export class Hit {
+	    line: number;
+	    column: number;
+	    length: number;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Hit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.line = source["line"];
+	        this.column = source["column"];
+	        this.length = source["length"];
+	        this.text = source["text"];
+	    }
+	}
 	export class Options {
 	    text: string;
 	    caseSensitive: boolean;

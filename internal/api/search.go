@@ -10,10 +10,17 @@ import (
 // searchTimeout bounds a metadata search over all its connections.
 const searchTimeout = 5 * time.Minute
 
-// SearchResult is an object with matches on a connection.
+// SearchResult is an object with matches on a connection: search.Result
+// with its connection. Fields are listed, not embedded: Wails would not
+// generate search.Hit for an embedded struct.
 type SearchResult struct {
-	ConnID string `json:"connId"`
-	search.Result
+	ConnID string       `json:"connId"`
+	Kind   string       `json:"kind"`
+	Name   string       `json:"name"`
+	Part   string       `json:"part"`
+	Hits   []search.Hit `json:"hits"`
+	Total  int          `json:"total"`
+	Lines  int          `json:"lines"`
 }
 
 // SearchMetadata finds text in the metadata of connections: sources of
@@ -44,7 +51,10 @@ func (a *App) SearchMetadata(searchID string, connIDs []string, o search.Options
 			return nil, err
 		}
 		for _, r := range rs {
-			out = append(out, SearchResult{ConnID: id, Result: r})
+			out = append(out, SearchResult{
+				ConnID: id, Kind: r.Kind, Name: r.Name, Part: r.Part,
+				Hits: r.Hits, Total: r.Total, Lines: r.Lines,
+			})
 		}
 	}
 	return out, nil
