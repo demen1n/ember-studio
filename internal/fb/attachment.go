@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // ErrNoPlan is returned when the driver cannot report plans.
@@ -15,6 +16,8 @@ var ErrNoPlan = errors.New("the driver does not report plans")
 type Attachment struct {
 	conn     *sql.Conn
 	readOnly bool
+	tx       TxMode
+	ddlLock  time.Duration
 	major    int // server major version
 }
 
@@ -24,13 +27,26 @@ func (c *Conn) Attach(ctx context.Context) (*Attachment, error) {
 	if err != nil {
 		return nil, fmt.Errorf("attach to %s: %w", c.target, err)
 	}
-	return &Attachment{conn: conn, readOnly: c.readOnly, major: c.info.Version.Major}, nil
+	return &Attachment{
+		conn: conn, readOnly: c.readOnly, tx: c.tx, ddlLock: c.ddlLock, major: c.info.Version.Major,
+	}, nil
 }
 
-// BeginTx starts a READ COMMITTED transaction, read-only for read-only
-// connections. The caller must commit or roll it back.
+// BeginTx starts a data transaction in the mode of the connection,
+// read-only for read-only connections. The caller must commit or roll it
+// back.
 func (a *Attachment) BeginTx(ctx context.Context) (*sql.Tx, error) {
-	tx, err := a.conn.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: a.readOnly})
+	return a.begin(ctx, a.tx)
+}
+
+// BeginDDL starts a transaction for metadata changes: READ COMMITTED,
+// waiting for locks at most the DDL lock timeout of the connection.
+func (a *Attachment) BeginDDL(ctx context.Context) (*sql.Tx, error) {
+	return a.begin(ctx, TxMode{Isolation: ReadCommitted, LockTimeout: a.ddlLock})
+}
+
+func (a *Attachment) begin(ctx context.Context, m TxMode) (*sql.Tx, error) {
+	tx, err := a.conn.BeginTx(withMode(ctx, m, a.readOnly), nil)
 	if err != nil {
 		return nil, fmt.Errorf("begin transaction: %w", err)
 	}

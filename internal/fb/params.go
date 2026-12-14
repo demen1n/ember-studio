@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"time"
 )
 
 // Params are the connection settings of one database.
@@ -17,6 +18,12 @@ type Params struct {
 	Role     string
 	Charset  string // connection charset, e.g. UTF8 or WIN1251
 	ReadOnly bool   // every transaction is started READ ONLY
+	// Tx are the settings of data transactions: editor tabs, data loads
+	// and saves.
+	Tx TxMode
+	// DDLLockTimeout bounds how long a compile or a metadata script waits
+	// for a lock, such as "object in use"; 0 waits without a limit.
+	DDLLockTimeout time.Duration
 }
 
 // Addr returns host:port.
@@ -38,6 +45,8 @@ func (p Params) LogValue() slog.Value {
 		slog.String("role", p.Role),
 		slog.String("charset", p.Charset),
 		slog.Bool("readOnly", p.ReadOnly),
+		slog.String("tx", p.Tx.String()),
+		slog.Duration("ddlLockTimeout", p.DDLLockTimeout),
 	)
 }
 
