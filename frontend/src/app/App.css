@@ -652,6 +652,62 @@ button:disabled {
   height: 100%;
 }
 
+/* query tabs of an SQL editor */
+
+.sql-editor-doc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.query-tabs {
+  display: flex;
+  min-height: 24px;
+  overflow-x: auto;
+  font-size: 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.query-tab {
+  display: flex;
+  align-items: center;
+  max-width: 200px;
+  padding: 0 4px 0 8px;
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+  border-top: 2px solid transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.query-tab.active {
+  color: inherit;
+  border-top-color: var(--accent);
+}
+
+.query-tab button {
+  padding: 0 4px;
+  background: none;
+  border: none;
+}
+
+.query-tab-title {
+  width: 120px;
+  font: inherit;
+}
+
+.query-tab-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.query-tab-body[hidden] {
+  display: none;
+}
+
 .sql-toolbar {
   display: flex;
   align-items: center;
