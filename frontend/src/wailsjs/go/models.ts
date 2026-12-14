@@ -961,6 +961,28 @@ export namespace api {
 	        this.desc = source["desc"];
 	    }
 	}
+	export class SyncScript {
+	    text: string;
+	    statements: number;
+	    dangerous: number;
+	    blocked: string[];
+	    warnings: string[];
+	    pending: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SyncScript(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.statements = source["statements"];
+	        this.dangerous = source["dangerous"];
+	        this.blocked = source["blocked"];
+	        this.warnings = source["warnings"];
+	        this.pending = source["pending"];
+	    }
+	}
 	export class TableEditorInfo {
 	    major: number;
 	    charset: string;

@@ -32,6 +32,8 @@ export function Commit(arg1:string,arg2:string):Promise<query.TxState>;
 
 export function CompareSchemas(arg1:string,arg2:string,arg3:string,arg4:compare.Options):Promise<compare.Report>;
 
+export function CompareScript(arg1:string,arg2:string,arg3:string,arg4:compare.Options):Promise<api.SyncScript>;
+
 export function CompileRoutine(arg1:string,arg2:meta.Routine):Promise<api.CompileResult>;
 
 export function Complete(arg1:string,arg2:string,arg3:number,arg4:string):Promise<api.Completion>;

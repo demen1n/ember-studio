@@ -8,6 +8,7 @@ import { CompareOptionsBar } from './CompareOptionsBar';
 import {
   type CompareOptions,
   defaultCompareOptions,
+  kindTitles,
   type Status,
   statusTitles,
   useCompare,
@@ -16,6 +17,7 @@ import {
 interface CompareViewProps {
   connId: string; // the source
   connections: api.Connection[]; // open ones, the choice of target
+  onOpenScript: (connId: string, title: string, text: string) => void; // in the target
 }
 
 const statuses: Status[] = ['source', 'target', 'differs', 'same'];
@@ -24,7 +26,7 @@ const itemKey = (it: compare.Item) => `${it.kind}\u0000${it.name}`;
 
 // CompareView compares the structure of this database (the source) with
 // another open one (the target): a report by object and the DDL of both.
-export function CompareView({ connId, connections }: CompareViewProps) {
+export function CompareView({ connId, connections, onOpenScript }: CompareViewProps) {
   const monacoTheme = useMonacoTheme();
   const targets = connections.filter((c) => c.id !== connId);
   const [targetId, setTargetId] = useState('');
@@ -34,6 +36,15 @@ export function CompareView({ connId, connections }: CompareViewProps) {
   const [selected, setSelected] = useState('');
   const c = useCompare(connId);
   const source = connections.find((x) => x.id === connId);
+  const [made, setMade] = useState<api.SyncScript>();
+
+  const makeScript = async () => {
+    if (!target) return;
+    const s = await c.script(target.id, options);
+    setMade(s);
+    if (s && s.statements > 0)
+      onOpenScript(target.id, `синхронизация из ${source?.name ?? ''}`, s.text);
+  };
 
   const items = c.report?.items ?? [];
   const counts = new Map<string, number>();
@@ -86,6 +97,18 @@ export function CompareView({ connId, connections }: CompareViewProps) {
             Сравнить
           </button>
         )}
+        {!c.running && (
+          <button
+            type="button"
+            disabled={!target || options.kinds.length === 0}
+            title="Скрипт, который приводит цель к источнику, откроется во вкладке цели; сам он не выполняется"
+            onClick={() => {
+              void makeScript();
+            }}
+          >
+            Скрипт синхронизации
+          </button>
+        )}
         {c.running && <span className="muted">читаю метаданные обеих баз…</span>}
         {!c.running && c.report && (
           <span className="muted">
@@ -98,6 +121,7 @@ export function CompareView({ connId, connections }: CompareViewProps) {
       )}
       <CompareOptionsBar options={options} onChange={setOptions} />
       {c.error !== '' && <div className="error-banner">{c.error}</div>}
+      {made && !c.running && <ScriptSummary s={made} target={target?.name ?? ''} />}
       {c.report && (
         <div className="import-step">
           {statuses.map((s) => (
@@ -168,6 +192,24 @@ export function CompareView({ connId, connections }: CompareViewProps) {
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const kindName = new Map(kindTitles);
+
+// ScriptSummary tells what the last sync script holds and leaves out.
+function ScriptSummary({ s, target }: { s: api.SyncScript; target: string }) {
+  const pending = s.pending.map((k) => kindName.get(k) ?? k);
+  return (
+    <div className={s.blocked.length > 0 ? 'warn-banner' : 'info-banner'}>
+      {s.statements === 0
+        ? 'Скрипт пуст: по выбранным видам объектов цель уже совпадает с источником.'
+        : `Скрипт открыт в подключении ${target}: операторов ${String(s.statements)}, опасных ${String(s.dangerous)}.`}
+      {s.blocked.length > 0
+        ? ` Не выполняется: ${String(s.blocked.length)} — причины в начале скрипта.`
+        : ''}
+      {pending.length > 0 && ` Пока не входят в скрипт: ${pending.join(', ').toLowerCase()}.`}
     </div>
   );
 }

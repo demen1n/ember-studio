@@ -5,6 +5,7 @@ package compare_test
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +22,13 @@ import (
 // schemaOf creates a database from a fixture and loads its schema.
 func schemaOf(ctx context.Context, t *testing.T, srv fbtest.Server, fixture string) *meta.Schema {
 	t.Helper()
+	s, _ := dbOf(ctx, t, srv, fixture)
+	return s
+}
+
+// dbOf creates a database from a fixture: its schema and connection.
+func dbOf(ctx context.Context, t *testing.T, srv fbtest.Server, fixture string) (*meta.Schema, *fb.Conn) {
+	t.Helper()
 	data, err := os.ReadFile("../../testdata/compare/" + fixture) //nolint:gosec // fixed fixture names
 	require.NoError(t, err)
 	conn := fbtest.Open(ctx, t, srv, "UTF8")
@@ -31,7 +39,7 @@ func schemaOf(ctx context.Context, t *testing.T, srv fbtest.Server, fixture stri
 		}
 	}
 	fbtest.Exec(ctx, t, conn, stmts...)
-	return load(ctx, t, conn)
+	return load(ctx, t, conn), conn
 }
 
 func load(ctx context.Context, t *testing.T, conn *fb.Conn) *meta.Schema {
@@ -63,18 +71,21 @@ func TestCompare(t *testing.T) {
 	r, err := compare.Run(ctx, src, dst, compare.Options{})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]compare.Status{
-		"domain D_CODE":       compare.OnlySource,
-		"domain D_NAME":       compare.Same,
-		"domain D_OLD":        compare.OnlyTarget,
-		"table CLIENT":        compare.Differs,
-		"table DOC":           compare.Same,
-		"index IX_DOC_SUM":    compare.OnlySource,
-		"view V_CLIENT":       compare.Same,
-		"procedure P_CHANGED": compare.Differs,
-		"procedure P_SAME":    compare.Same,
-		"trigger DOC_BI":      compare.Same,
-		"generator SEQ_DOC":   compare.Same,
-		"exception E_BAD":     compare.Same,
+		"domain D_CODE":        compare.OnlySource,
+		"domain D_NAME":        compare.Differs,
+		"domain D_OLD":         compare.OnlyTarget,
+		"table CLIENT":         compare.Differs,
+		"table DOC":            compare.Same,
+		"table ONLY_DST":       compare.OnlyTarget,
+		"table ONLY_SRC":       compare.OnlySource,
+		"index IX_CLIENT_NAME": compare.Differs,
+		"index IX_DOC_SUM":     compare.OnlySource,
+		"view V_CLIENT":        compare.Same,
+		"procedure P_CHANGED":  compare.Differs,
+		"procedure P_SAME":     compare.Same,
+		"trigger DOC_BI":       compare.Same,
+		"generator SEQ_DOC":    compare.Same,
+		"exception E_BAD":      compare.Same,
 	}, statuses(r), "constraint names INTEG_n and RDB$PRIMARYn differ, the tables do not")
 
 	for _, it := range r.Items {
@@ -100,7 +111,7 @@ func TestCompare(t *testing.T) {
 			assert.Contains(t, it.Details, "описание таблицы")
 		}
 	}
-	assert.Len(t, r.Items, 2, "only the kinds asked for")
+	assert.Len(t, r.Items, 4, "only the kinds asked for")
 
 	// A schema compared with itself is all the same.
 	r, err = compare.Run(ctx, src, src, compare.Options{Descriptions: true})
@@ -131,4 +142,47 @@ func TestComparePositions(t *testing.T) {
 	r, err = compare.Run(ctx, src, dst, compare.Options{IgnorePositions: true})
 	require.NoError(t, err)
 	assert.Equal(t, compare.Same, r.Items[0].Status)
+}
+
+// TestScript: the script applied to the target leaves nothing to sync.
+func TestScript(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	srv := fbtest.Servers(t)[0]
+	src := schemaOf(ctx, t, srv, "source.sql")
+	dst, conn := dbOf(ctx, t, srv, "target.sql")
+	kinds := []meta.Kind{meta.KindDomain, meta.KindTable, meta.KindIndex}
+
+	sc := compare.BuildScript(src, dst, compare.Options{}, conn.Info().Version.Major)
+	assert.Empty(t, sc.Blocked)
+	assert.Contains(t, sc.Pending, meta.KindProcedure, "routines come in the next parts")
+	var dangers []string
+	for _, st := range sc.Statements {
+		if st.Danger != "" {
+			dangers = append(dangers, st.SQL)
+		}
+	}
+	assert.ElementsMatch(t, []string{"ALTER TABLE CLIENT DROP OLD_CODE", "DROP TABLE ONLY_DST"}, dangers)
+	text := sc.Text()
+	assert.Contains(t, text, "-- ОПАСНО: ")
+	assert.Less(t, strings.Index(text, "DROP TABLE ONLY_DST"), strings.Index(text, "DROP DOMAIN D_OLD"), "the domain goes after its table")
+	assert.Less(t, strings.Index(text, "CREATE TABLE ONLY_SRC"), strings.Index(text, "ADD FOREIGN KEY (CLIENT_ID)"))
+
+	var stmts []string
+	for _, it := range script.Parse(text) {
+		if it.Kind == script.Exec {
+			stmts = append(stmts, it.SQL)
+		}
+	}
+	fbtest.Exec(ctx, t, conn, stmts...)
+
+	after := load(ctx, t, conn)
+	r, err := compare.Run(ctx, src, after, compare.Options{Kinds: kinds})
+	require.NoError(t, err)
+	for _, it := range r.Items {
+		assert.Equal(t, compare.Same, it.Status, "%s %s\nsource:\n%s\ntarget:\n%s", it.Kind, it.Name, it.Source, it.Target)
+	}
+	again := compare.BuildScript(src, after, compare.Options{Kinds: kinds}, conn.Info().Version.Major)
+	assert.Empty(t, again.Statements, "nothing left to do")
 }

@@ -46,6 +46,10 @@ export function CompareSchemas(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CompareSchemas'](arg1, arg2, arg3, arg4);
 }
 
+export function CompareScript(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['CompareScript'](arg1, arg2, arg3, arg4);
+}
+
 export function CompileRoutine(arg1, arg2) {
   return window['go']['api']['App']['CompileRoutine'](arg1, arg2);
 }

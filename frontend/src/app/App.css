@@ -1095,6 +1095,13 @@ button.danger {
   border-radius: 3px;
 }
 
+.info-banner {
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
 .diff-labels {
   display: flex;
 }
