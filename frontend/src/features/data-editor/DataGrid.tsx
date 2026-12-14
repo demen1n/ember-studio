@@ -12,6 +12,9 @@ export interface SortKey {
 }
 import { isBlobRef } from '../results/blob';
 import { CellView } from '../results/CellView';
+import { copyCell } from '../results/copy';
+import { GridFontControl } from '../results/GridFontControl';
+import { isNumericType } from '../results/numbers';
 import { cellChanged, type DataRow } from './model';
 import { TextDialog, type TextTarget } from './TextDialog';
 import type { useDataEditor } from './useDataEditor';
@@ -57,8 +60,9 @@ export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }:
     () => [
       {
         headerName: '#',
-        width: 70,
+        width: 56,
         pinned: 'left',
+        type: 'rightAligned',
         sortable: false,
         editable: false,
         valueGetter: (p) => (p.data?.orig ? rowIndex(p.data) + 1 : '+'),
@@ -75,8 +79,10 @@ export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }:
         },
         editable: (p) => editable(p.data, i),
         cellRenderer: CellView,
+        type: isNumericType(c.type) ? 'rightAligned' : undefined,
         cellRendererParams: {
           col: i,
+          numeric: isNumericType(c.type),
           onBlob: (row: number, col: number) => {
             const data = gridApi.current?.getDisplayedRowAtIndex(row)?.data;
             if (data) openText(data, col);
@@ -217,6 +223,7 @@ export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }:
           }}
           singleClickEdit={false}
           stopEditingWhenCellsLoseFocus
+          onCellKeyDown={copyCell}
           onGridReady={(e) => {
             gridApi.current = e.api;
           }}
@@ -241,6 +248,8 @@ export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }:
             Ещё 200
           </button>
         )}
+        <span className="grow" />
+        <GridFontControl />
       </div>
       {text && (
         <TextDialog

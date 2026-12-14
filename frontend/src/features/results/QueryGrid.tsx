@@ -6,6 +6,9 @@ import { useGridTheme } from '../../app/grid';
 import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
 import { CellView } from './CellView';
+import { copyCell } from './copy';
+import { GridFontControl } from './GridFontControl';
+import { isNumericType } from './numbers';
 import { useResultBuffer, type Page } from './useResultBuffer';
 
 interface QueryGridProps {
@@ -31,8 +34,9 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
     () => [
       {
         headerName: '#',
-        width: 70,
+        width: 56,
         pinned: 'left',
+        type: 'rightAligned',
         valueGetter: (p) => (p.node?.rowIndex ?? 0) + 1,
         cellClass: 'cell-rownum',
       },
@@ -42,7 +46,8 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         colId: String(i),
         valueGetter: (p) => p.data?.[i],
         cellRenderer: CellView,
-        cellRendererParams: { col: i, onBlob },
+        cellRendererParams: { col: i, onBlob, numeric: isNumericType(c.type) },
+        type: isNumericType(c.type) ? 'rightAligned' : undefined,
       })),
     ],
     [columns, onBlob],
@@ -95,6 +100,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
           datasource={datasource}
           cacheBlockSize={blockSize}
           infiniteInitialRowCount={first.rows.length}
+          onCellKeyDown={copyCell}
           onGridReady={(e) => {
             gridApi.current = e.api;
           }}
@@ -130,6 +136,8 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
             </button>
           </span>
         )}
+        <span className="grow" />
+        <GridFontControl />
       </div>
     </div>
   );
