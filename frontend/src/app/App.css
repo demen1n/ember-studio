@@ -32,7 +32,7 @@
   --rolled: #d7ba7d;
   --link: #4fc1ff;
   --system: #9cdcfe;
-  --null: #808080;
+  --null: #d16969;
   --dev: #2e7d32;
   --test: #b26a00;
   --prod: #c62828;
@@ -71,7 +71,7 @@
   --rolled: #8a6a00;
   --link: #006ab1;
   --system: #0451a5;
-  --null: #8a8a8a;
+  --null: #b03a2e;
   --dev: #2e7d32;
   --test: #b26a00;
   --prod: #c62828;
@@ -752,11 +752,24 @@ button:disabled {
 
 .cell-null {
   color: var(--null);
-  font-style: italic;
 }
 
 .cell-rownum {
   color: var(--muted);
+}
+
+.query-grid .ag-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.query-grid-footer .grid-font {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.query-grid-footer .grid-font button {
+  padding: 0 6px;
 }
 
 .cell-blob {

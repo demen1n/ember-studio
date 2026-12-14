@@ -1,6 +1,7 @@
 import type { CustomCellRendererProps } from 'ag-grid-react';
 
 import { isBlobRef, type BlobRef, type Row } from './blob';
+import { groupThousands } from './numbers';
 
 function size(n: number): string {
   if (n < 1024) {
@@ -15,12 +16,14 @@ function size(n: number): string {
 export interface CellViewProps extends CustomCellRendererProps<Row> {
   onBlob: (row: number, col: number, ref: BlobRef) => void;
   col: number;
+  numeric?: boolean; // group thousands
 }
 
-// CellView shows NULL explicitly and BLOB references as buttons.
-export function CellView({ value, node, onBlob, col }: CellViewProps) {
+// CellView shows NULL explicitly, numbers with thousands separators and BLOB
+// references as buttons.
+export function CellView({ value, node, onBlob, col, numeric }: CellViewProps) {
   if (value === null) {
-    return <span className="cell-null">NULL</span>;
+    return <span className="cell-null">&lt;null&gt;</span>;
   }
   if (value === undefined) {
     return null;
@@ -41,6 +44,9 @@ export function CellView({ value, node, onBlob, col }: CellViewProps) {
         {label}
       </button>
     );
+  }
+  if (numeric && (typeof value === 'number' || typeof value === 'string')) {
+    return <>{groupThousands(value)}</>;
   }
   return <>{String(value)}</>;
 }
