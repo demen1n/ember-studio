@@ -41,9 +41,10 @@ type App struct {
 	logDir    string
 	ui        UI
 
-	mu    sync.Mutex
-	seq   uint64 // last connection number
-	conns map[string]*session
+	mu       sync.Mutex
+	seq      uint64 // last connection number
+	conns    map[string]*session
+	searches map[string]context.CancelFunc // running metadata searches by ID
 }
 
 // New returns an App ready to be bound to Wails. Until Startup, events go
@@ -60,6 +61,7 @@ func New(st Stores, log *slog.Logger) *App {
 		logDir:    st.LogDir,
 		ui:        noUI{},
 		conns:     make(map[string]*session),
+		searches:  make(map[string]context.CancelFunc),
 	}
 }
 
