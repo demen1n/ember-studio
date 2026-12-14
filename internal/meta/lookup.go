@@ -128,3 +128,27 @@ func (s *Schema) View(name string) (*View, bool) {
 	v := s.view(name)
 	return v, v != nil
 }
+
+// Function returns a function, PSQL or a legacy UDF, by name.
+func (s *Schema) Function(name string) (*Function, bool) {
+	f := s.function(name)
+	return f, f != nil
+}
+
+// Package returns a package by name.
+func (s *Schema) Package(name string) (*Package, bool) {
+	p := s.pkg(name)
+	return p, p != nil
+}
+
+// Generator returns a sequence by name.
+func (s *Schema) Generator(name string) (*Generator, bool) {
+	g := s.generator(name)
+	return g, g != nil
+}
+
+// Exception returns an exception by name.
+func (s *Schema) Exception(name string) (*Exception, bool) {
+	e := s.exception(name)
+	return e, e != nil
+}

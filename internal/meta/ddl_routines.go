@@ -13,6 +13,9 @@ type paramOpts struct {
 	// stub replaces TYPE OF COLUMN by the column type: a routine stub is
 	// created before the tables exist.
 	stub bool
+	// plain renders every parameter with its own type: no domains, no
+	// TYPE OF.
+	plain bool
 }
 
 // paramSQL renders a routine parameter: name, type and modifiers.
@@ -36,6 +39,8 @@ func (s *Schema) paramSQL(p *Param, o paramOpts) string {
 func (s *Schema) paramType(p *Param, o paramOpts) string {
 	typeOfColumn := p.TypeOf && p.TypeOfTable != ""
 	switch {
+	case o.plain:
+		return s.typeSQL(p.Type) + collate(p.Type.Collation)
 	case typeOfColumn && !o.stub:
 		return "TYPE OF COLUMN " + q(p.TypeOfTable) + "." + q(p.TypeOfField)
 	case p.TypeOf && p.Domain != "" && !typeOfColumn:
