@@ -12,6 +12,7 @@ import (
 
 	"github.com/demen1n/ember-studio/internal/compare"
 	"github.com/demen1n/ember-studio/internal/fb/fbtest"
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 // connectNew creates another database and connects to it in app.
@@ -60,4 +61,9 @@ func TestCompareSchemas(t *testing.T) {
 		got[string(it.Kind)+" "+it.Name] = it.Status
 	}
 	assert.Equal(t, map[string]compare.Status{"table T": compare.Differs, "exception E_ONLY": compare.OnlySource}, got)
+	sc, err := app.CompareScript("c2", src.ID, tgt.ID, compare.Options{})
+	require.NoError(t, err)
+	assert.Equal(t, 1, sc.Statements)
+	assert.Contains(t, sc.Text, "ALTER TABLE T ADD B VARCHAR(10)")
+	assert.Contains(t, sc.Pending, meta.KindException, "exceptions come in the next parts")
 }
