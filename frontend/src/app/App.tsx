@@ -6,7 +6,7 @@ import { PasswordDialog } from '../features/connections/PasswordDialog';
 import { ProfileForm } from '../features/connections/ProfileForm';
 import { ProfileList } from '../features/connections/ProfileList';
 import { useConnectionsPanel } from '../features/connections/useConnectionsPanel';
-import { Workspace } from '../features/workspace/Workspace';
+import { type OpenRequest, Workspace } from '../features/workspace/Workspace';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { report } from '../shared/report';
 import { Splitter } from '../shared/Splitter';
@@ -17,6 +17,7 @@ import './App.css';
 export function App() {
   const panel = useConnectionsPanel();
   const [version, setVersion] = useState('');
+  const [openRequest, setOpenRequest] = useState<OpenRequest>();
   const themeChoice = useThemeChoice();
   const [listW, setListW] = useStoredSize('profiles', 260, 160, 600);
   const [listOpen, setListOpen] = useStoredFlag('profiles', true);
@@ -100,6 +101,12 @@ export function App() {
             <Workspace
               key={c.id}
               connection={c}
+              connections={panel.connections}
+              openRequest={openRequest}
+              onOpenIn={(r) => {
+                panel.select(r.connId);
+                setOpenRequest(r);
+              }}
               gen={panel.gens[c.id] ?? 0}
               busy={panel.busy === c.id}
               hidden={c.id !== panel.active?.id}
