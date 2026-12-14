@@ -30,7 +30,7 @@ type loader struct {
 	pending []pending
 	cleared int64 // rows Clear deleted in the open transaction, -1 before it ran
 	tried   int   // rows sent in the open transaction
-	loaded  int // rows loaded in the open transaction
+	loaded  int   // rows loaded in the open transaction
 	res     Result
 }
 

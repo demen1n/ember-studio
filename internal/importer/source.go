@@ -89,35 +89,8 @@ type Preview struct {
 // ReadPreview reads up to n rows of a source.
 func ReadPreview(o FileOptions, n int) (Preview, error) {
 	p := Preview{Rows: [][]string{}, Sheets: []string{}, Lines: []string{}, Bounds: []int{}}
-	switch o.Format {
-	case FormatCSV:
-		enc, err := resolveEncoding(o.Path, o.Encoding)
-		if err != nil {
-			return p, err
-		}
-		o.Encoding, p.Encoding = enc, enc
-	case FormatFixed:
-		enc, err := resolveEncoding(o.Path, o.Encoding)
-		if err != nil {
-			return p, err
-		}
-		o.Encoding, p.Encoding = enc, enc
-		if p.Lines, err = readLines(o.Path, enc, n+1); err != nil {
-			return p, err
-		}
-		if o.Bounds == nil {
-			o.Bounds = GuessBounds(p.Lines)
-		}
-		p.Bounds = o.Bounds
-	case FormatXLSX:
-		sheets, err := Sheets(o.Path)
-		if err != nil {
-			return p, err
-		}
-		p.Sheets = sheets
-		if o.Sheet == "" && len(sheets) > 0 {
-			o.Sheet = sheets[0]
-		}
+	if err := previewOptions(&o, &p, n); err != nil {
+		return p, err
 	}
 	src, err := Open(o)
 	if err != nil {
@@ -139,4 +112,40 @@ func ReadPreview(o FileOptions, n int) (Preview, error) {
 		p.Rows = append(p.Rows, append([]string(nil), row...))
 	}
 	return p, nil
+}
+
+// previewOptions completes the options of a preview: the detected
+// encoding, the sheet, the lines and guessed bounds of fixed-width text.
+func previewOptions(o *FileOptions, p *Preview, n int) error {
+	switch o.Format {
+	case FormatCSV:
+		enc, err := resolveEncoding(o.Path, o.Encoding)
+		if err != nil {
+			return err
+		}
+		o.Encoding, p.Encoding = enc, enc
+	case FormatFixed:
+		enc, err := resolveEncoding(o.Path, o.Encoding)
+		if err != nil {
+			return err
+		}
+		o.Encoding, p.Encoding = enc, enc
+		if p.Lines, err = readLines(o.Path, enc, n+1); err != nil {
+			return err
+		}
+		if o.Bounds == nil {
+			o.Bounds = GuessBounds(p.Lines)
+		}
+		p.Bounds = o.Bounds
+	case FormatXLSX:
+		sheets, err := Sheets(o.Path)
+		if err != nil {
+			return err
+		}
+		p.Sheets = sheets
+		if o.Sheet == "" && len(sheets) > 0 {
+			o.Sheet = sheets[0]
+		}
+	}
+	return nil
 }
