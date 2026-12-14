@@ -1,5 +1,6 @@
 import type { CellKeyDownEvent } from 'ag-grid-community';
 
+import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 import { isBlobRef } from './blob';
 
 // copyCell puts the raw value of the focused cell on the clipboard on Ctrl+C
@@ -13,5 +14,5 @@ export function copyCell(e: CellKeyDownEvent) {
   if (isBlobRef(v)) return;
   const text =
     typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
-  void navigator.clipboard.writeText(text);
+  void ClipboardSetText(text);
 }
