@@ -1633,11 +1633,13 @@ export namespace importer {
 	}
 	export class FileOptions {
 	    path: string;
+	    label: string;
 	    format: string;
 	    encoding: string;
 	    delimiter: string;
 	    quote: boolean;
 	    header: boolean;
+	    bounds: number[];
 	    sheet: string;
 	    headerRow: number;
 	
@@ -1648,11 +1650,13 @@ export namespace importer {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
+	        this.label = source["label"];
 	        this.format = source["format"];
 	        this.encoding = source["encoding"];
 	        this.delimiter = source["delimiter"];
 	        this.quote = source["quote"];
 	        this.header = source["header"];
+	        this.bounds = source["bounds"];
 	        this.sheet = source["sheet"];
 	        this.headerRow = source["headerRow"];
 	    }
@@ -1667,6 +1671,7 @@ export namespace importer {
 	    dryRun: boolean;
 	    continueOnError: boolean;
 	    emptyNull: boolean;
+	    clear: boolean;
 	    format: fbtypes.ParseFormat;
 	
 	    static createFrom(source: any = {}) {
@@ -1684,6 +1689,7 @@ export namespace importer {
 	        this.dryRun = source["dryRun"];
 	        this.continueOnError = source["continueOnError"];
 	        this.emptyNull = source["emptyNull"];
+	        this.clear = source["clear"];
 	        this.format = this.convertValues(source["format"], fbtypes.ParseFormat);
 	    }
 	
@@ -1710,6 +1716,8 @@ export namespace importer {
 	    rows: string[][];
 	    encoding: string;
 	    sheets: string[];
+	    lines: string[];
+	    bounds: number[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Preview(source);
@@ -1721,6 +1729,8 @@ export namespace importer {
 	        this.rows = source["rows"];
 	        this.encoding = source["encoding"];
 	        this.sheets = source["sheets"];
+	        this.lines = source["lines"];
+	        this.bounds = source["bounds"];
 	    }
 	}
 

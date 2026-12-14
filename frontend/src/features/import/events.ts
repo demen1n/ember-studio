@@ -20,6 +20,7 @@ export interface RowError {
 export interface ImportDone extends ImportCounts {
   runId: string;
   committed: number;
+  cleared: number; // rows deleted for good (dry run: would be), -1 without clearing
   dryRun: boolean;
   canceled: boolean;
   error: string;

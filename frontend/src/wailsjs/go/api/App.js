@@ -146,6 +146,10 @@ export function OpenTable(arg1, arg2) {
   return window['go']['api']['App']['OpenTable'](arg1, arg2);
 }
 
+export function PasteImport() {
+  return window['go']['api']['App']['PasteImport']();
+}
+
 export function PickImportFile() {
   return window['go']['api']['App']['PickImportFile']();
 }

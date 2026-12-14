@@ -8,8 +8,16 @@ export const stepTitles: Record<Step, string> = {
   load: '3. Загрузка',
 };
 
-// FileOpts is importer.FileOptions as a plain object.
-export type FileOpts = Omit<importer.FileOptions, never>;
+// FileOpts is importer.FileOptions as a plain object; fixed-width bounds
+// left out are guessed by the preview.
+export type FileOpts = Omit<importer.FileOptions, 'bounds'> & { bounds?: number[] };
+
+export const formats: [string, string][] = [
+  ['csv', 'CSV / TSV'],
+  ['fixed', 'TXT, фиксированная ширина'],
+  ['xlsx', 'XLSX'],
+  ['dbf', 'DBF'],
+];
 
 // FieldMap is importer.FieldMap as a plain object.
 export type FieldMap = Omit<importer.FieldMap, never>;
@@ -38,6 +46,7 @@ export interface LoadOptions {
   emptyNull: boolean;
   dateOrder: 'DMY' | 'MDY';
   decimalComma: boolean;
+  clear: boolean; // DELETE FROM the table before the rows
 }
 
 export const defaultOptions: LoadOptions = {
@@ -49,6 +58,7 @@ export const defaultOptions: LoadOptions = {
   emptyNull: true,
   dateOrder: 'DMY',
   decimalComma: true,
+  clear: false,
 };
 
 export function buildJob(table: string, map: FieldMap[], o: LoadOptions, dryRun: boolean) {
@@ -62,6 +72,7 @@ export function buildJob(table: string, map: FieldMap[], o: LoadOptions, dryRun:
     dryRun,
     continueOnError: o.continueOnError,
     emptyNull: o.emptyNull,
+    clear: o.clear,
     format: { dateOrder: o.dateOrder, decimalComma: o.decimalComma },
   });
 }
