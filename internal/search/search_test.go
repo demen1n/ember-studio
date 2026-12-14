@@ -52,7 +52,7 @@ func TestRun(t *testing.T) {
 	got, err := Run(context.Background(), testSchema(), src, Options{Text: "amount", SkipComments: true})
 	require.NoError(t, err)
 
-	var names []string
+	names := make([]string, 0, len(got))
 	for _, r := range got {
 		names = append(names, r.Kind+" "+r.Name+" "+r.Part)
 	}
@@ -75,7 +75,7 @@ func TestRunOptions(t *testing.T) {
 	assert.Empty(t, src.needle, "a regular expression reads every source")
 	assert.Equal(t, []meta.Kind{meta.KindTable, meta.KindProcedure}, src.kinds)
 
-	var names []string
+	names := make([]string, 0, len(got))
 	for _, r := range got {
 		names = append(names, r.Kind+" "+r.Name+" "+r.Part)
 	}

@@ -17,7 +17,7 @@ var Kinds = []meta.Kind{
 type Result struct {
 	Kind  string `json:"kind"`
 	Name  string `json:"name"`
-	Part  string `json:"part"`  // package header or body; "field NAME", "check", "description"
+	Part  string `json:"part"` // package header or body; "field NAME", "check", "description"
 	Hits  []Hit  `json:"hits"`
 	Total int    `json:"total"` // matches, Hits may be cut to MaxHits
 	// Lines of the searched text. A source ends the statement the editor

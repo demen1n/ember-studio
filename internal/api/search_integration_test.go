@@ -23,7 +23,7 @@ END`)
 
 	got, err := app.SearchMetadata("s1", []string{conn.ID}, search.Options{Text: "limit", WholeWords: true, SkipComments: true})
 	require.NoError(t, err)
-	var names []string
+	names := make([]string, 0, len(got))
 	for _, r := range got {
 		assert.Equal(t, conn.ID, r.ConnID)
 		names = append(names, r.Kind+" "+r.Name+" "+r.Part)

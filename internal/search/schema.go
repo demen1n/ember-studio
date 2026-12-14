@@ -82,41 +82,40 @@ func tableTexts(t *meta.Table, add addFunc, desc func(meta.Kind, string, string)
 // routineDescriptions passes descriptions of objects whose sources come
 // from the server.
 func routineDescriptions(s *meta.Schema, kinds []meta.Kind, desc func(meta.Kind, string, string)) {
-	if slices.Contains(kinds, meta.KindView) {
-		for _, v := range s.Views {
-			if !v.System {
-				desc(meta.KindView, v.Name, v.Description)
+	type item struct {
+		name, desc string
+		system     bool
+	}
+	each := func(kind meta.Kind, n int, at func(int) item) {
+		if !slices.Contains(kinds, kind) {
+			return
+		}
+		for i := range n {
+			if x := at(i); !x.system {
+				desc(kind, x.name, x.desc)
 			}
 		}
 	}
-	if slices.Contains(kinds, meta.KindProcedure) {
-		for _, p := range s.Procedures {
-			if !p.System {
-				desc(meta.KindProcedure, p.Name, p.Description)
-			}
-		}
-	}
-	if slices.Contains(kinds, meta.KindFunction) {
-		for _, f := range s.Functions {
-			if !f.System {
-				desc(meta.KindFunction, f.Name, f.Description)
-			}
-		}
-	}
-	if slices.Contains(kinds, meta.KindPackage) {
-		for _, p := range s.Packages {
-			if !p.System {
-				desc(meta.KindPackage, p.Name, p.Description)
-			}
-		}
-	}
-	if slices.Contains(kinds, meta.KindTrigger) {
-		for _, t := range s.Triggers {
-			if !t.System {
-				desc(meta.KindTrigger, t.Name, t.Description)
-			}
-		}
-	}
+	each(meta.KindView, len(s.Views), func(i int) item {
+		v := s.Views[i]
+		return item{v.Name, v.Description, v.System}
+	})
+	each(meta.KindProcedure, len(s.Procedures), func(i int) item {
+		p := s.Procedures[i]
+		return item{p.Name, p.Description, p.System}
+	})
+	each(meta.KindFunction, len(s.Functions), func(i int) item {
+		f := s.Functions[i]
+		return item{f.Name, f.Description, f.System}
+	})
+	each(meta.KindPackage, len(s.Packages), func(i int) item {
+		p := s.Packages[i]
+		return item{p.Name, p.Description, p.System}
+	})
+	each(meta.KindTrigger, len(s.Triggers), func(i int) item {
+		t := s.Triggers[i]
+		return item{t.Name, t.Description, t.System}
+	})
 }
 
 var kindOrder = func() map[string]int {
