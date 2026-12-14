@@ -4,9 +4,10 @@ import { DropDDL, ObjectDDL, SelectQuery } from '../../wailsjs/go/api/App';
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 import { errorText } from '../../shared/errors';
 import type { ExplorerActions } from '../explorer/ExplorerTree';
+import type { Goto } from './useDocs';
 
 interface Docs {
-  openObject: (kind: string, name: string) => void;
+  openObject: (kind: string, name: string, goto?: Goto) => void;
   openSql: (title: string, text: string, autorun?: boolean) => void;
   openImport: (table: string) => void;
 }

@@ -1617,3 +1617,85 @@ input.mono {
   cursor: pointer;
   background: var(--faint);
 }
+
+.search-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.search-line {
+  display: flex;
+  gap: 6px;
+}
+
+.search-line input {
+  flex: 1;
+}
+
+.search-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.search-options label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.search-status {
+  padding: 4px 8px;
+}
+
+.search-results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 0 8px;
+}
+
+.search-object {
+  padding: 4px 8px 2px;
+  cursor: default;
+}
+
+.search-hit {
+  display: flex;
+  gap: 8px;
+  padding: 0 8px 0 20px;
+  font-family: var(--mono, monospace);
+  white-space: pre;
+  cursor: default;
+}
+
+.search-hit:hover,
+.search-object:hover {
+  background: var(--hover, color-mix(in srgb, var(--link) 10%, transparent));
+}
+
+.search-line-no {
+  min-width: 4ch;
+  text-align: right;
+  color: var(--muted);
+}
+
+.search-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search-text mark {
+  background: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: inherit;
+}
