@@ -132,7 +132,7 @@ func (a *App) runCompile(ctx context.Context, sess *session, stmts []string) (pa
 	}
 	defer func() { _ = att.Close() }()
 
-	tx, err := att.BeginTx(ctx)
+	tx, err := att.BeginDDL(ctx)
 	if err != nil {
 		return 0, err
 	}
