@@ -16,8 +16,10 @@ func TestTxModeString(t *testing.T) {
 	}{
 		{TxMode{}, "READ COMMITTED RECORD_VERSION WAIT"},
 		{TxMode{Isolation: Snapshot, NoWait: true, LockTimeout: time.Second}, "SNAPSHOT NO WAIT"},
-		{TxMode{Isolation: SnapshotTableStability, LockTimeout: 1500 * time.Millisecond},
-			"SNAPSHOT TABLE STABILITY WAIT LOCK TIMEOUT 2"},
+		{
+			TxMode{Isolation: SnapshotTableStability, LockTimeout: 1500 * time.Millisecond},
+			"SNAPSHOT TABLE STABILITY WAIT LOCK TIMEOUT 2",
+		},
 		{TxMode{Isolation: ReadCommittedReadConsistent}, "READ COMMITTED READ CONSISTENCY WAIT"},
 		{TxMode{Isolation: ReadCommittedNoRecVersion}, "READ COMMITTED NO RECORD_VERSION WAIT"},
 	}
