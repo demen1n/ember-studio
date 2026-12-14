@@ -44,7 +44,7 @@ type App struct {
 	mu       sync.Mutex
 	seq      uint64 // last connection number
 	conns    map[string]*session
-	searches map[string]context.CancelFunc // running metadata searches by ID
+	running  map[string]context.CancelFunc // running metadata searches and comparisons by ID
 	pastes   string                        // directory of pasted import data, "" until a paste
 }
 
@@ -62,7 +62,7 @@ func New(st Stores, log *slog.Logger) *App {
 		logDir:    st.LogDir,
 		ui:        noUI{},
 		conns:     make(map[string]*session),
-		searches:  make(map[string]context.CancelFunc),
+		running:   make(map[string]context.CancelFunc),
 	}
 }
 
