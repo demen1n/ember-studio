@@ -47,14 +47,14 @@ func TestMillionRowsFirstPage(t *testing.T) {
 	d := open(t)
 
 	start := time.Now()
-	res, err := d.Execute(million, nil, 200)
+	res, err := d.Execute("", million, nil, 200)
 	require.NoError(t, err)
 	assert.Less(t, time.Since(start), time.Second)
 	assert.Len(t, res.Rows, 200)
 	assert.True(t, res.More)
 	assert.Equal(t, int64(1), res.Rows[0][0])
 
-	rows, more, err := d.Fetch(500)
+	rows, more, err := d.Fetch("", 500)
 	require.NoError(t, err)
 	assert.True(t, more)
 	assert.Equal(t, int64(201), rows[0][0])
@@ -65,32 +65,32 @@ func TestTransaction(t *testing.T) {
 	t.Parallel()
 	d := open(t)
 
-	res, err := d.Execute("insert into t (id, name) values (:id, :name)", map[string]*string{"ID": ptr("2"), "NAME": nil}, 200)
+	res, err := d.Execute("", "insert into t (id, name) values (:id, :name)", map[string]*string{"ID": ptr("2"), "NAME": nil}, 200)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), res.Affected)
 	assert.True(t, res.Tx.Active)
 	assert.True(t, res.Tx.Dirty)
 
-	res, err = d.Execute("select id, name from t order by id", nil, 200)
+	res, err = d.Execute("", "select id, name from t order by id", nil, 200)
 	require.NoError(t, err)
 	assert.Equal(t, [][]any{{int64(1), "один"}, {int64(2), nil}}, res.Rows)
 
 	require.NoError(t, d.Rollback())
 	assert.False(t, d.State().Active)
-	res, err = d.Execute("select count(*) from t", nil, 200)
+	res, err = d.Execute("", "select count(*) from t", nil, 200)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), res.Rows[0][0])
 	assert.False(t, res.Tx.Dirty, "a select does not dirty the transaction")
 
-	res, err = d.Execute("update t set name = ? where id = ?", map[string]*string{"1": ptr("x"), "2": ptr("1")}, 200)
+	res, err = d.Execute("", "update t set name = ? where id = ?", map[string]*string{"1": ptr("x"), "2": ptr("1")}, 200)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), res.Affected)
-	res, err = d.Execute("commit", nil, 200)
+	res, err = d.Execute("", "commit", nil, 200)
 	require.NoError(t, err)
 	assert.False(t, res.Tx.Active)
 	assert.False(t, res.CommittedDDL)
 
-	res, err = d.Execute("select name from t", nil, 200)
+	res, err = d.Execute("", "select name from t", nil, 200)
 	require.NoError(t, err)
 	assert.Equal(t, "x", res.Rows[0][0])
 }
@@ -99,7 +99,7 @@ func TestDDLCommit(t *testing.T) {
 	t.Parallel()
 	d := open(t)
 
-	_, err := d.Execute("create table u (a int)", nil, 200)
+	_, err := d.Execute("", "create table u (a int)", nil, 200)
 	require.NoError(t, err)
 	assert.True(t, d.State().DDL)
 	ddl, err := d.Commit()
@@ -111,14 +111,14 @@ func TestErrorPosition(t *testing.T) {
 	t.Parallel()
 	d := open(t)
 
-	_, err := d.Execute("select 'абв'\n  , name fromm t", nil, 200)
+	_, err := d.Execute("", "select 'абв'\n  , name fromm t", nil, 200)
 	se, ok := fb.AsServerError(err)
 	require.True(t, ok, "%v", err)
 	assert.Equal(t, int32(-104), se.SQLCode)
 	assert.Equal(t, 2, se.Line)
 	assert.Equal(t, 16, se.Column) // "fromm" is taken for an alias, "t" is unexpected
 
-	_, err = d.Execute("select * from nosuch", nil, 200)
+	_, err = d.Execute("", "select * from nosuch", nil, 200)
 	se, ok = fb.AsServerError(err)
 	require.True(t, ok)
 	assert.Equal(t, int32(-204), se.SQLCode)
@@ -126,7 +126,7 @@ func TestErrorPosition(t *testing.T) {
 	assert.Equal(t, 15, se.Column)
 
 	// The transaction survives a failed statement.
-	_, err = d.Execute("select 1 from rdb$database", nil, 200)
+	_, err = d.Execute("", "select 1 from rdb$database", nil, 200)
 	require.NoError(t, err)
 }
 
@@ -135,10 +135,10 @@ func TestBlobs(t *testing.T) {
 	d := open(t)
 
 	long := strings.Repeat("я", 5000)
-	_, err := d.Execute("update t set note = :note, data = x'00FF10'", map[string]*string{"NOTE": ptr(long)}, 200)
+	_, err := d.Execute("", "update t set note = :note, data = x'00FF10'", map[string]*string{"NOTE": ptr(long)}, 200)
 	require.NoError(t, err)
 
-	res, err := d.Execute("select note, data, cast('short' as blob sub_type text) from t", nil, 200)
+	res, err := d.Execute("", "select note, data, cast('short' as blob sub_type text) from t", nil, 200)
 	require.NoError(t, err)
 	require.Len(t, res.Rows, 1)
 	ref, ok := res.Rows[0][0].(query.BlobRef)
@@ -148,10 +148,10 @@ func TestBlobs(t *testing.T) {
 	assert.Equal(t, query.BlobRef{Blob: "binary", Size: 3}, res.Rows[0][1])
 	assert.Equal(t, "short", res.Rows[0][2])
 
-	v, err := d.Blob(0, 0)
+	v, err := d.Blob("", 0, 0)
 	require.NoError(t, err)
 	assert.Equal(t, long, v)
-	v, err = d.Blob(0, 1)
+	v, err = d.Blob("", 0, 1)
 	require.NoError(t, err)
 	assert.Equal(t, []byte{0, 0xFF, 0x10}, v)
 }
@@ -160,7 +160,7 @@ func TestValues(t *testing.T) {
 	t.Parallel()
 	d := open(t)
 
-	res, err := d.Execute(`select cast(1.5 as numeric(10,2)), cast(0.1 as float), 9007199254740993,
+	res, err := d.Execute("", `select cast(1.5 as numeric(10,2)), cast(0.1 as float), 9007199254740993,
 		date '2024-02-29', time '10:11:12.3456', timestamp '2024-02-29 10:11:12', true, x'0A0B'
 		from rdb$database`, nil, 200)
 	require.NoError(t, err)
@@ -171,9 +171,9 @@ func TestRejected(t *testing.T) {
 	t.Parallel()
 	d := open(t)
 
-	_, err := d.Execute("set term ^ ;", nil, 200)
+	_, err := d.Execute("", "set term ^ ;", nil, 200)
 	require.ErrorIs(t, err, query.ErrRejected)
-	_, err = d.Execute("select :a from rdb$database", nil, 200)
+	_, err = d.Execute("", "select :a from rdb$database", nil, 200)
 	require.ErrorIs(t, err, query.ErrMissingParam)
 }
 
@@ -189,7 +189,7 @@ func TestCancel(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		_, err := d.Execute(`execute block as declare n bigint = 0; begin while (n < 10000000000) do n = n + 1; end`, nil, 200)
+		_, err := d.Execute("", `execute block as declare n bigint = 0; begin while (n < 10000000000) do n = n + 1; end`, nil, 200)
 		done <- err
 	}()
 	select {
@@ -200,7 +200,7 @@ func TestCancel(t *testing.T) {
 	}
 	assert.False(t, d.State().Active)
 
-	_, err := d.Execute("select 1 from rdb$database", nil, 200)
+	_, err := d.Execute("", "select 1 from rdb$database", nil, 200)
 	require.NoError(t, err)
 }
 
@@ -218,11 +218,11 @@ func TestPlan(t *testing.T) {
 	assert.False(t, d.State().Dirty, "planning executes nothing")
 
 	// A result stays readable after a plan request on the same attachment.
-	res, err := d.Execute(million, nil, 200)
+	res, err := d.Execute("", million, nil, 200)
 	require.NoError(t, err)
 	_, err = d.Plan("select 1 from rdb$database", false)
 	require.NoError(t, err)
-	rows, _, err := d.Fetch(10)
+	rows, _, err := d.Fetch("", 10)
 	require.NoError(t, err)
 	assert.Equal(t, int64(201), rows[0][0])
 	assert.True(t, res.More)
@@ -237,28 +237,67 @@ func TestStats(t *testing.T) {
 	t.Parallel()
 	d := open(t)
 
-	res, err := d.Execute("insert into t (id, name) select rdb$relation_id + 10, 'x' from rdb$relations", nil, 200)
+	res, err := d.Execute("", "insert into t (id, name) select rdb$relation_id + 10, 'x' from rdb$relations", nil, 200)
 	require.NoError(t, err)
 	require.NotNil(t, res.Stats)
 	assert.Equal(t, res.Affected, res.Stats.Inserts)
 	assert.Positive(t, res.Stats.Fetches)
 
-	res, err = d.Execute("select name from t", nil, 200)
+	res, err = d.Execute("", "select name from t", nil, 200)
 	require.NoError(t, err)
 	require.NotNil(t, res.Stats)
 	assert.Equal(t, int64(len(res.Rows)), res.Stats.SeqReads, "a natural scan of the whole table")
 	assert.Zero(t, res.Stats.IdxReads)
 
-	res, err = d.Execute("select name from t where id = 1", nil, 200)
+	res, err = d.Execute("", "select name from t where id = 1", nil, 200)
 	require.NoError(t, err)
 	require.NotNil(t, res.Stats)
 	// Preparing may read system tables through their indices too.
 	assert.GreaterOrEqual(t, res.Stats.IdxReads, int64(1))
 	assert.Zero(t, res.Stats.SeqReads, "a primary key lookup")
 
-	res, err = d.Execute("update t set name = 'y' where id = 1", nil, 200)
+	res, err = d.Execute("", "update t set name = 'y' where id = 1", nil, 200)
 	require.NoError(t, err)
 	require.NotNil(t, res.Stats)
 	assert.Equal(t, int64(1), res.Stats.Updates)
 	assert.Positive(t, res.Stats.Marks)
+}
+
+// TestTabs: query tabs share the editor transaction, each keeps its own
+// result; commit closes them all.
+func TestTabs(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	_, err := d.Execute("a", "update t set name = 'два' where id = 1", nil, 200)
+	require.NoError(t, err)
+	res, err := d.Execute("b", "select name from t where id = 1", nil, 200)
+	require.NoError(t, err)
+	assert.Equal(t, [][]any{{"два"}}, res.Rows, "tab b sees the change of tab a")
+
+	res, err = d.Execute("a", million, nil, 10)
+	require.NoError(t, err)
+	assert.True(t, res.More)
+	res, err = d.Execute("b", million, nil, 20)
+	require.NoError(t, err)
+	assert.True(t, res.More)
+
+	rows, _, err := d.Fetch("a", 1)
+	require.NoError(t, err)
+	assert.Equal(t, int64(11), rows[0][0])
+	rows, _, err = d.Fetch("b", 1)
+	require.NoError(t, err)
+	assert.Equal(t, int64(21), rows[0][0])
+
+	d.CloseTab("b")
+	_, _, err = d.Fetch("b", 1)
+	require.ErrorIs(t, err, query.ErrNoCursor)
+	_, _, err = d.Fetch("a", 1)
+	require.NoError(t, err, "closing a tab keeps the others")
+	assert.True(t, d.State().Dirty)
+
+	_, err = d.Commit()
+	require.NoError(t, err)
+	_, _, err = d.Fetch("a", 1)
+	require.ErrorIs(t, err, query.ErrNoCursor)
 }

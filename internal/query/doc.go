@@ -1,5 +1,6 @@
-// Package query runs editor statements: one transaction per editor tab,
-// results read page by page from an open cursor.
+// Package query runs editor statements: one transaction per SQL editor,
+// shared by its query tabs; each tab reads its result page by page from a
+// cursor of its own.
 package query
 
 import (
@@ -22,7 +23,7 @@ var (
 	ErrNoBlob       = errors.New("no such blob")
 )
 
-// Attacher gives an editor tab its own server connection.
+// Attacher gives an editor its own server connection.
 type Attacher interface {
 	Attach(ctx context.Context) (*fb.Attachment, error)
 }
@@ -35,9 +36,10 @@ type TxState struct {
 	Started time.Time `json:"started"`
 }
 
-// Doc is the execution state of one editor tab: its transaction and the
-// last result. Methods are safe for concurrent use; Cancel interrupts a
-// running Execute or Fetch.
+// Doc is the execution state of one SQL editor: its transaction and the
+// last result of each query tab, by tab key. Methods are safe for
+// concurrent use and run one at a time; Cancel interrupts a running
+// Execute or Fetch.
 type Doc struct {
 	conn Attacher
 	ctx  context.Context
@@ -46,15 +48,15 @@ type Doc struct {
 	att   *fb.Attachment // held while the transaction is open
 	tx    *sql.Tx
 	state TxState
-	cur   *cursor
+	curs  map[string]*cursor // by tab key
 
 	runMu  sync.Mutex
 	cancel context.CancelFunc // of the running call
 }
 
-// NewDoc creates the state of an editor tab. ctx bounds its lifetime.
+// NewDoc creates the state of an editor. ctx bounds its lifetime.
 func NewDoc(ctx context.Context, conn Attacher) *Doc {
-	return &Doc{conn: conn, ctx: ctx}
+	return &Doc{conn: conn, ctx: ctx, curs: map[string]*cursor{}}
 }
 
 // State returns the transaction state.
@@ -119,14 +121,15 @@ func (d *Doc) Rollback() error {
 	return err
 }
 
-// Close rolls back and releases the tab state.
+// Close rolls back and releases the editor state.
 func (d *Doc) Close() error {
 	return d.Rollback()
 }
 
-// end finishes the transaction. Callers hold d.mu.
+// end finishes the transaction; the results of all tabs are closed.
+// Callers hold d.mu.
 func (d *Doc) end(commit bool) (ddl bool, err error) {
-	d.closeCursor()
+	d.closeCursors()
 	if d.tx == nil {
 		return false, nil
 	}
@@ -145,38 +148,55 @@ func (d *Doc) end(commit bool) (ddl bool, err error) {
 	return commit && state.DDL, nil
 }
 
-func (d *Doc) closeCursor() {
-	if d.cur != nil {
-		d.cur.close()
-		d.cur = nil
+// closeCursor closes the result of a tab. Callers hold d.mu.
+func (d *Doc) closeCursor(tab string) {
+	if c := d.curs[tab]; c != nil {
+		c.close()
+		delete(d.curs, tab)
 	}
 }
 
-// Fetch reads up to n more rows of the last result.
-func (d *Doc) Fetch(n int) (rows [][]any, more bool, err error) {
+// closeCursors closes the results of all tabs. Callers hold d.mu.
+func (d *Doc) closeCursors() {
+	for tab := range d.curs {
+		d.closeCursor(tab)
+	}
+}
+
+// CloseTab closes the result of a closed query tab; the transaction stays.
+func (d *Doc) CloseTab(tab string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.cur == nil {
+	d.closeCursor(tab)
+}
+
+// Fetch reads up to n more rows of the last result of a tab.
+func (d *Doc) Fetch(tab string, n int) (rows [][]any, more bool, err error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	cur := d.curs[tab]
+	if cur == nil {
 		return nil, false, ErrNoCursor
 	}
-	defer d.running(d.cur.cancel)()
-	rows, err = d.cur.fetch(n)
+	defer d.running(cur.cancel)()
+	rows, err = cur.fetch(n)
 	if err != nil {
-		d.closeCursor()
+		d.closeCursor(tab)
 		return rows, false, d.failed(err)
 	}
-	return rows, !d.cur.done, nil
+	return rows, !cur.done, nil
 }
 
-// Blob returns the full value of a BlobRef cell of the last result: a
-// string for text, []byte for binary.
-func (d *Doc) Blob(row, col int) (any, error) {
+// Blob returns the full value of a BlobRef cell of the last result of a
+// tab: a string for text, []byte for binary.
+func (d *Doc) Blob(tab string, row, col int) (any, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.cur == nil {
+	cur := d.curs[tab]
+	if cur == nil {
 		return nil, ErrNoCursor
 	}
-	v, ok := d.cur.blobs[cell{row, col}]
+	v, ok := cur.blobs[cell{row, col}]
 	if !ok {
 		return nil, ErrNoBlob
 	}
@@ -184,7 +204,7 @@ func (d *Doc) Blob(row, col int) (any, error) {
 }
 
 // Plan returns the plan of a statement without executing it, prepared in
-// the tab transaction (started if needed, so read-only profiles stay
+// the editor transaction (started if needed, so read-only profiles stay
 // read-only).
 func (d *Doc) Plan(stmt string, detailed bool) (string, error) {
 	prep := sqlparse.Prepare(stmt)

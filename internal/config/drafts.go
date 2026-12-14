@@ -8,9 +8,19 @@ import (
 	"os"
 )
 
-// Draft is the text of an SQL editor tab, kept across restarts.
+// Draft is an SQL editor kept across restarts: its query tabs.
 type Draft struct {
-	ID    string `json:"id"`
+	ID     string     `json:"id"`
+	Title  string     `json:"title"`
+	Tabs   []DraftTab `json:"tabs"`
+	Active int        `json:"active"` // index of the open tab
+	// Text is the editor text of drafts saved before query tabs: Load
+	// turns it into the only tab.
+	Text string `json:"text,omitempty"`
+}
+
+// DraftTab is a query tab of an editor.
+type DraftTab struct {
 	Title string `json:"title"`
 	Text  string `json:"text"`
 }
@@ -43,7 +53,21 @@ func (d *Drafts) Load(profileID string) ([]Draft, error) {
 	if err := json.Unmarshal(data, &out); err != nil {
 		return nil, fmt.Errorf("decode drafts: %w", err)
 	}
+	for i := range out {
+		out[i].normalize()
+	}
 	return out, nil
+}
+
+// normalize gives every editor at least one tab and a valid open tab.
+func (d *Draft) normalize() {
+	if len(d.Tabs) == 0 {
+		d.Tabs = []DraftTab{{Text: d.Text}}
+	}
+	d.Text = ""
+	if d.Active < 0 || d.Active >= len(d.Tabs) {
+		d.Active = 0
+	}
 }
 
 // Save replaces the saved tabs of a profile.

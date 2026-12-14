@@ -8,6 +8,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,23 +53,26 @@ type session struct {
 	cancel context.CancelFunc
 
 	mu      sync.Mutex
-	docs    map[string]*query.Doc // editor tabs by doc ID
+	docs    map[string]*query.Doc // editor transactions by editor ID
 	index   *complete.Index       // completion index of indexOf
 	indexOf *meta.Schema
 	runs    map[string]context.CancelFunc // running scripts and loads by run ID
 	imports map[string]*importReport      // failed rows of finished loads
 }
 
-// doc returns the execution state of an editor tab, creating it.
-func (s *session) doc(docID string) *query.Doc {
+// doc returns the execution state of an editor, creating it, and the key
+// of the query tab. docID is "<editor>" or "<editor>/<tab>": the
+// transaction belongs to the editor, the result to the tab.
+func (s *session) doc(docID string) (*query.Doc, string) {
+	editor, tab, _ := strings.Cut(docID, "/")
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	d, ok := s.docs[docID]
+	d, ok := s.docs[editor]
 	if !ok {
 		d = query.NewDoc(s.ctx, s.conn)
-		s.docs[docID] = d
+		s.docs[editor] = d
 	}
-	return d
+	return d, tab
 }
 
 // close rolls back the tab transactions and closes the connection.

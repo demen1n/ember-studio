@@ -27,11 +27,12 @@ type Result struct {
 	CommittedDDL bool `json:"committedDdl"`
 }
 
-// Execute runs one statement in the tab transaction, starting it if needed.
-// A result set stays open for Fetch; the first page of up to page rows comes
-// with the result. params holds values by name ("1", "2"... for ?); a nil
-// value is NULL.
-func (d *Doc) Execute(stmt string, params map[string]*string, page int) (Result, error) {
+// Execute runs one statement of a tab in the editor transaction, starting
+// it if needed. A result set stays open for Fetch until the next statement
+// of the same tab or the end of the transaction; the first page of up to
+// page rows comes with the result. params holds values by name ("1", "2"...
+// for ?); a nil value is NULL.
+func (d *Doc) Execute(tab, stmt string, params map[string]*string, page int) (Result, error) {
 	class := sqlparse.Classify(stmt)
 	if class.Action == sqlparse.Rejected {
 		return Result{}, fmt.Errorf("%s: %w", class.Verb, ErrRejected)
@@ -45,7 +46,7 @@ func (d *Doc) Execute(stmt string, params map[string]*string, page int) (Result,
 
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.closeCursor()
+	d.closeCursor(tab)
 
 	started := time.Now()
 	res := Result{Verb: class.Verb, Affected: -1, Rows: [][]any{}}
@@ -53,7 +54,7 @@ func (d *Doc) Execute(stmt string, params map[string]*string, page int) (Result,
 	case sqlparse.Commit, sqlparse.Rollback:
 		res.CommittedDDL, err = d.end(class.Action == sqlparse.Commit)
 	default:
-		err = d.run(&res, class, prep.SQL, args, page)
+		err = d.run(&res, tab, class, prep.SQL, args, page)
 	}
 	res.Elapsed = time.Since(started).Milliseconds()
 	res.Tx = d.state
@@ -76,7 +77,7 @@ func bind(prep sqlparse.Prepared, params map[string]*string) ([]any, error) {
 }
 
 // run executes a statement in the transaction. Callers hold d.mu.
-func (d *Doc) run(res *Result, class sqlparse.Class, query string, args []any, page int) error {
+func (d *Doc) run(res *Result, tab string, class sqlparse.Class, query string, args []any, page int) error {
 	if err := d.begin(); err != nil {
 		return err
 	}
@@ -116,11 +117,11 @@ func (d *Doc) run(res *Result, class sqlparse.Class, query string, args []any, p
 		cancel()
 		return d.failed(err)
 	}
-	return d.open(res, rows, cancel, page)
+	return d.open(res, tab, rows, cancel, page)
 }
 
 // open keeps rows as the tab cursor and reads the first page.
-func (d *Doc) open(res *Result, rows *sql.Rows, cancel context.CancelFunc, page int) error {
+func (d *Doc) open(res *Result, tab string, rows *sql.Rows, cancel context.CancelFunc, page int) error {
 	cur, err := newCursor(rows, cancel)
 	if err != nil {
 		_ = rows.Close()
@@ -133,22 +134,23 @@ func (d *Doc) open(res *Result, rows *sql.Rows, cancel context.CancelFunc, page 
 		return nil
 	}
 
-	d.cur = cur
+	d.curs[tab] = cur
 	res.Rows, err = cur.fetch(page)
 	res.More = !cur.done
 	if err != nil {
-		d.closeCursor()
+		d.closeCursor(tab)
 		return d.failed(err)
 	}
 	return nil
 }
 
 // failed returns err; when the connection broke (a cancelled statement) the
-// transaction is gone and the tab state is reset. Callers hold d.mu.
+// transaction is gone and the editor state is reset. Callers hold d.mu.
 func (d *Doc) failed(err error) error {
 	if d.ctx.Err() == nil && !isBadConn(err) {
 		return err
 	}
+	d.closeCursors()
 	_ = d.tx.Rollback()
 	_ = d.att.Close()
 	d.tx, d.att, d.state = nil, nil, TxState{}

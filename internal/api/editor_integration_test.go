@@ -132,10 +132,27 @@ func TestEditorFlow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(0), res.Result.Rows[0][0])
 
+	// Query tabs of one editor share its transaction; closing a tab keeps it.
+	res, err = app.Execute(conn.ID, "e/a", "insert into t values (1, 'a')", nil)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	res, err = app.Execute(conn.ID, "e/b", "select count(*) from t", nil)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), res.Result.Rows[0][0])
+	require.NoError(t, app.CloseDoc(conn.ID, "e/a", false))
+	res, err = app.Execute(conn.ID, "e/b", "select count(*) from t", nil)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), res.Result.Rows[0][0])
+	assert.True(t, res.Result.Tx.Dirty)
+	require.NoError(t, app.CloseDoc(conn.ID, "e", false))
+	res, err = app.Execute(conn.ID, "e/b", "select count(*) from t", nil)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), res.Result.Rows[0][0])
+
 	hist, err := app.History(conn.ProfileID, "insert")
 	require.NoError(t, err)
-	require.Len(t, hist, 1)
-	assert.True(t, strings.HasPrefix(hist[0].SQL, "insert into t"))
+	require.Len(t, hist, 2)
+	assert.True(t, strings.HasPrefix(hist[1].SQL, "insert into t values (:id"))
 }
 
 func TestEditorPaging(t *testing.T) {

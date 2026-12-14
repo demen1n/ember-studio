@@ -87,7 +87,7 @@ type ExecResult struct {
 	Error  *SQLError    `json:"error"`
 }
 
-// Execute runs a statement in the transaction of an editor tab. A nil
+// Execute runs a statement of a query tab in the editor transaction. A nil
 // parameter value is NULL.
 func (a *App) Execute(connID, docID, sql string, params map[string]*string) (out ExecResult, err error) {
 	sp := a.op("sql.execute", connID, append(sqlAttrs(sql), "params", len(params))...)
@@ -97,12 +97,12 @@ func (a *App) Execute(connID, docID, sql string, params map[string]*string) (out
 	if err != nil {
 		return ExecResult{}, err
 	}
-	d := s.doc(docID)
+	d, tab := s.doc(docID)
 	if err := checkParams(s.conn.Charset(), params); err != nil {
 		return ExecResult{Result: query.Result{Rows: [][]any{}, Affected: -1, Tx: d.State()}, Error: sqlError(err, sql, false)}, nil
 	}
 
-	res, err := d.Execute(sql, params, pageSize)
+	res, err := d.Execute(tab, sql, params, pageSize)
 	a.remember(s, sql, res, err)
 	if err != nil {
 		res.Tx = d.State()
@@ -176,7 +176,7 @@ type Page struct {
 	More bool    `json:"more"`
 }
 
-// Fetch reads up to n more rows of the last result of an editor tab.
+// Fetch reads up to n more rows of the last result of a query tab.
 func (a *App) Fetch(connID, docID string, n int) (_ Page, err error) {
 	sp := a.op("sql.fetch", connID, "n", n)
 	defer func() { sp.End(err, errAttrs) }()
@@ -184,11 +184,12 @@ func (a *App) Fetch(connID, docID string, n int) (_ Page, err error) {
 	if err != nil {
 		return Page{}, err
 	}
-	rows, more, err := s.doc(docID).Fetch(min(max(n, 1), maxFetch))
+	d, tab := s.doc(docID)
+	rows, more, err := d.Fetch(tab, min(max(n, 1), maxFetch))
 	return Page{Rows: rows, More: more}, err
 }
 
-// Commit commits the transaction of an editor tab.
+// Commit commits the transaction of an editor.
 func (a *App) Commit(connID, docID string) (_ query.TxState, err error) {
 	sp := a.op("tx.commit", connID)
 	defer func() { sp.End(err, errAttrs) }()
@@ -196,7 +197,7 @@ func (a *App) Commit(connID, docID string) (_ query.TxState, err error) {
 	if err != nil {
 		return query.TxState{}, err
 	}
-	d := s.doc(docID)
+	d, _ := s.doc(docID)
 	ddl, err := d.Commit()
 	if err != nil {
 		return d.State(), err
@@ -207,7 +208,7 @@ func (a *App) Commit(connID, docID string) (_ query.TxState, err error) {
 	return d.State(), nil
 }
 
-// Rollback rolls back the transaction of an editor tab.
+// Rollback rolls back the transaction of an editor.
 func (a *App) Rollback(connID, docID string) (_ query.TxState, err error) {
 	sp := a.op("tx.rollback", connID)
 	defer func() { sp.End(err, errAttrs) }()
@@ -215,22 +216,25 @@ func (a *App) Rollback(connID, docID string) (_ query.TxState, err error) {
 	if err != nil {
 		return query.TxState{}, err
 	}
-	d := s.doc(docID)
+	d, _ := s.doc(docID)
 	err = d.Rollback()
 	return d.State(), err
 }
 
-// Cancel interrupts the running statement of an editor tab.
+// Cancel interrupts the running statement of an editor.
 func (a *App) Cancel(connID, docID string) error {
 	s, err := a.session(connID)
 	if err != nil {
 		return err
 	}
-	s.doc(docID).Cancel()
+	d, _ := s.doc(docID)
+	d.Cancel()
 	return nil
 }
 
-// CloseDoc ends the transaction of a closed editor tab: commit or rollback.
+// CloseDoc ends the transaction of a closed editor: commit or rollback.
+// For "<editor>/<tab>" it closes the result of a query tab only: the
+// transaction belongs to the editor.
 func (a *App) CloseDoc(connID, docID string, commit bool) (err error) {
 	sp := a.op("tx.close", connID, "commit", commit)
 	defer func() { sp.End(err, errAttrs) }()
@@ -240,6 +244,16 @@ func (a *App) CloseDoc(connID, docID string, commit bool) (err error) {
 	}
 	if err != nil {
 		return err
+	}
+
+	if editor, tab, ok := strings.Cut(docID, "/"); ok {
+		s.mu.Lock()
+		d := s.docs[editor]
+		s.mu.Unlock()
+		if d != nil {
+			d.CloseTab(tab)
+		}
+		return nil
 	}
 
 	s.mu.Lock()
@@ -273,7 +287,7 @@ type PlanResult struct {
 }
 
 // Plan returns the plan of a statement without executing it, prepared in
-// the tab transaction: the classic PLAN text or, with detailed, the
+// the editor transaction: the classic PLAN text or, with detailed, the
 // explained tree (Firebird 3+).
 func (a *App) Plan(connID, docID, sql string, detailed bool) (_ PlanResult, err error) {
 	sp := a.op("sql.plan", connID, sqlAttrs(sql)...)
@@ -282,7 +296,7 @@ func (a *App) Plan(connID, docID, sql string, detailed bool) (_ PlanResult, err 
 	if err != nil {
 		return PlanResult{}, err
 	}
-	d := s.doc(docID)
+	d, _ := s.doc(docID)
 	plan, err := d.Plan(sql, detailed)
 	if err != nil {
 		return PlanResult{Error: sqlError(err, sql, isUTF8(s.conn.Charset())), Tx: d.State()}, nil
