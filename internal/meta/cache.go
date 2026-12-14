@@ -144,3 +144,15 @@ func (p *pendingLoad) wait(ctx context.Context) (*Schema, error) {
 		return nil, ctx.Err()
 	}
 }
+
+// Full reads the whole schema with the bodies of every object, past the
+// cache: for comparing databases. It is not kept.
+func (c *Cache) Full(ctx context.Context) (*Schema, error) {
+	tx, err := c.conn.BeginReadOnly(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
+
+	return loadSchema(ctx, tx, c.conn.Info().Version, true, c.log)
+}

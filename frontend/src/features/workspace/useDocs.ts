@@ -41,7 +41,9 @@ export type ScriptDoc = {
 export type ImportDoc = { id: string; type: 'import'; table: string };
 // SearchDoc is the metadata search, one per connection.
 export type SearchDoc = { id: string; type: 'search' };
-export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SearchDoc;
+// CompareDoc compares this database with another one, one per connection.
+export type CompareDoc = { id: string; type: 'compare' };
+export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SearchDoc | CompareDoc;
 
 // Doc IDs also name the tab transaction on the Go side: unique per session.
 const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
@@ -88,6 +90,7 @@ export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
   if (d.type === 'import') return d.table;
   if (d.type === 'search') return 'Поиск';
+  if (d.type === 'compare') return 'Сравнение';
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
 
@@ -172,6 +175,19 @@ export function useDocs(profileId: string) {
     setActiveId(doc.id);
   }, [docs]);
 
+  // openCompare opens the comparison with another database, one per
+  // connection.
+  const openCompare = useCallback(() => {
+    const found = docs.find((d) => d.type === 'compare');
+    if (found) {
+      setActiveId(found.id);
+      return;
+    }
+    const doc: CompareDoc = { id: nextId(), type: 'compare' };
+    setDocs((list) => [...list, doc]);
+    setActiveId(doc.id);
+  }, [docs]);
+
   const openSql = useCallback((title: string, text: string, autorun = false) => {
     const doc = sqlDoc(title, text, autorun);
     setDocs((list) => [...list, doc]);
@@ -223,6 +239,7 @@ export function useDocs(profileId: string) {
     openSql,
     openImport,
     openSearch,
+    openCompare,
     patchSql,
     renameObject,
     openScript,

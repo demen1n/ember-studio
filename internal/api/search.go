@@ -35,12 +35,12 @@ func (a *App) SearchMetadata(searchID string, connIDs []string, o search.Options
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, searchTimeout)
 	a.mu.Lock()
-	a.searches[searchID] = cancel
+	a.running[searchID] = cancel
 	a.mu.Unlock()
 	defer func() {
 		cancel()
 		a.mu.Lock()
-		delete(a.searches, searchID)
+		delete(a.running, searchID)
 		a.mu.Unlock()
 	}()
 
@@ -74,8 +74,13 @@ func (a *App) searchConn(ctx context.Context, connID string, o search.Options) (
 
 // CancelSearch stops a running search; SearchMetadata returns the error.
 func (a *App) CancelSearch(searchID string) {
+	a.cancelRun(searchID)
+}
+
+// cancelRun stops a running search or comparison.
+func (a *App) cancelRun(id string) {
 	a.mu.Lock()
-	cancel := a.searches[searchID]
+	cancel := a.running[id]
 	a.mu.Unlock()
 	if cancel != nil {
 		cancel()

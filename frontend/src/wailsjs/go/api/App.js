@@ -14,6 +14,10 @@ export function Cancel(arg1, arg2) {
   return window['go']['api']['App']['Cancel'](arg1, arg2);
 }
 
+export function CancelCompare(arg1) {
+  return window['go']['api']['App']['CancelCompare'](arg1);
+}
+
 export function CancelImport(arg1, arg2) {
   return window['go']['api']['App']['CancelImport'](arg1, arg2);
 }
@@ -36,6 +40,10 @@ export function CloseDoc(arg1, arg2, arg3) {
 
 export function Commit(arg1, arg2) {
   return window['go']['api']['App']['Commit'](arg1, arg2);
+}
+
+export function CompareSchemas(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['CompareSchemas'](arg1, arg2, arg3, arg4);
 }
 
 export function CompileRoutine(arg1, arg2) {

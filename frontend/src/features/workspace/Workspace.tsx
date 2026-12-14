@@ -6,6 +6,7 @@ import { errorText } from '../../shared/errors';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import { asEnv } from '../connections/env';
+import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
@@ -113,6 +114,13 @@ export function Workspace(props: WorkspaceProps) {
         <span className="grow" />
         <button type="button" title="Поиск в метаданных (Ctrl+Shift+F)" onClick={openSearch}>
           🔍 Поиск
+        </button>
+        <button
+          type="button"
+          title="Сравнить структуру этой базы с другой открытой"
+          onClick={docs.openCompare}
+        >
+          ⇄ Сравнить
         </button>
         <button
           type="button"
@@ -225,6 +233,9 @@ export function Workspace(props: WorkspaceProps) {
                     else onOpenIn({ connId, kind, name, goto, seq: Date.now() });
                   }}
                 />
+              )}
+              {d.type === 'compare' && (
+                <CompareView connId={connection.id} connections={connections} />
               )}
               {d.type === 'object' && (
                 <ObjectView
