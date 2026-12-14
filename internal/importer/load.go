@@ -28,7 +28,8 @@ type loader struct {
 	stmt    *sql.Stmt
 	bt      Batch
 	pending []pending
-	tried   int // rows sent in the open transaction
+	cleared int64 // rows Clear deleted in the open transaction, -1 before it ran
+	tried   int   // rows sent in the open transaction
 	loaded  int // rows loaded in the open transaction
 	res     Result
 }
@@ -41,7 +42,10 @@ type loader struct {
 func Run(ctx context.Context, db Beginner, job Job, src Source, report func(Progress)) Result {
 	started := time.Now()
 	l := &loader{job: job, db: db, src: src, report: report}
-	l.res.DryRun = job.DryRun
+	l.res.DryRun, l.res.Cleared, l.cleared = job.DryRun, -1, -1
+	if job.Clear {
+		l.res.Cleared = 0
+	}
 	if l.job.BatchSize <= 0 {
 		l.job.BatchSize = DefaultBatch
 	}
@@ -175,6 +179,11 @@ func (l *loader) begin(ctx context.Context) error {
 		return err
 	}
 	l.tx, l.tried, l.loaded = tx, 0, 0
+	if err := l.clear(ctx); err != nil {
+		_ = tx.Rollback()
+		l.tx = nil
+		return err
+	}
 	if l.batcher != nil {
 		if l.bt, err = l.batcher.PrepareBatch(ctx, l.batchSQL, l.job.ContinueOnError); err == nil {
 			return nil
@@ -185,6 +194,29 @@ func (l *loader) begin(ctx context.Context) error {
 		_ = tx.Rollback()
 		l.tx = nil
 		return fmt.Errorf("prepare %s: %w", l.sql, err)
+	}
+	return nil
+}
+
+// clear deletes the rows of the table in the first transaction.
+func (l *loader) clear(ctx context.Context) error {
+	if !l.job.Clear || l.cleared >= 0 {
+		return nil
+	}
+	stmt, err := l.tx.PrepareContext(ctx, clearSQL(l.job.Table))
+	if err != nil {
+		return fmt.Errorf("clear the table: %w", err)
+	}
+	defer stmt.Close() //nolint:errcheck // nothing to read
+	r, err := stmt.ExecContext(ctx)
+	if err != nil {
+		return fmt.Errorf("clear the table: %w", err)
+	}
+	if l.cleared, err = r.RowsAffected(); err != nil {
+		l.cleared = 0
+	}
+	if l.job.DryRun {
+		l.res.Cleared = l.cleared
 	}
 	return nil
 }
@@ -213,6 +245,9 @@ func (l *loader) commit(ctx context.Context, next bool) error {
 		return fmt.Errorf("commit: %w", err)
 	}
 	l.res.Committed += l.loaded
+	if l.cleared > 0 && l.res.Cleared == 0 {
+		l.res.Cleared = l.cleared
+	}
 	if !next {
 		return nil
 	}

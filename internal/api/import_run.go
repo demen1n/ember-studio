@@ -35,6 +35,7 @@ type ImportDone struct {
 	RunID string `json:"runId"`
 	importer.Progress
 	Committed int                 `json:"committed"`
+	Cleared   int64               `json:"cleared"` // rows deleted before the load, -1 without it
 	DryRun    bool                `json:"dryRun"`
 	Canceled  bool                `json:"canceled"`
 	Error     string              `json:"error"`
@@ -134,7 +135,7 @@ func (a *App) runImport(ctx context.Context, sess *session, runID string, job im
 	sess.mu.Unlock()
 
 	done := ImportDone{
-		RunID: runID, Progress: res.Progress, Committed: res.Committed, DryRun: res.DryRun,
+		RunID: runID, Progress: res.Progress, Committed: res.Committed, Cleared: res.Cleared, DryRun: res.DryRun,
 		Canceled: res.Canceled, ElapsedMs: ms(res.Elapsed), Kept: len(res.Errors),
 		Errors: append([]importer.RowError{}, res.Errors[:min(len(res.Errors), doneErrors)]...),
 	}

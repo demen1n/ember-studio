@@ -29,6 +29,9 @@ type Job struct {
 	DryRun          bool                `json:"dryRun"` // one transaction, rolled back
 	ContinueOnError bool                `json:"continueOnError"`
 	EmptyNull       bool                `json:"emptyNull"` // an empty text is NULL
+	// Clear deletes all rows of the table in the transaction of the first
+	// batch, before its rows: a dry run rolls it back with them.
+	Clear bool `json:"clear"`
 	Format          fbtypes.ParseFormat `json:"format"`
 	// CheckText refuses text the connection cannot carry.
 	CheckText func(string) error `json:"-"`
@@ -59,6 +62,9 @@ type Progress struct {
 type Result struct {
 	Progress
 	Committed int           `json:"committed"`
+	// Cleared is the number of rows Clear deleted for good (for a dry run:
+	// would delete); 0 when it was rolled back, -1 without Clear.
+	Cleared int64 `json:"cleared"`
 	DryRun    bool          `json:"dryRun"`
 	Canceled  bool          `json:"canceled"`
 	Err       error         `json:"-"`
@@ -90,10 +96,18 @@ type param struct {
 	value   any // the converted constant
 }
 
-// SQL returns the statement a job runs for a source with n columns.
+// SQL returns the statements a job runs for a source with n columns: the
+// DELETE of Clear, if any, and the statement for a row.
 func SQL(job Job, columns int) (string, error) {
 	sql, _, err := statement(job, columns, false)
+	if err == nil && job.Clear {
+		sql = clearSQL(job.Table) + ";\n" + sql
+	}
 	return sql, err
+}
+
+func clearSQL(table string) string {
+	return "DELETE FROM " + fbtypes.QuoteIdent(table)
 }
 
 // statement builds the statement of a job and its parameters. For a

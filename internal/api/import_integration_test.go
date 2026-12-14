@@ -144,3 +144,79 @@ func TestImportFlow(t *testing.T) {
 	_, err = app.SaveImportReport(conn.ID, "dry")
 	require.Error(t, err)
 }
+
+// TestImportPasteAndClear: a range copied from Excel loads without losses;
+// clearing the table goes with the first batch and a dry run rolls it back.
+func TestImportPasteAndClear(t *testing.T) {
+	t.Parallel()
+	app, conn := connectCharset(t, "WIN1251")
+	ui := &recordUI{}
+	app.ui = ui
+	t.Cleanup(app.removePastes)
+	for _, sql := range []string{
+		"create table pay (name varchar(40) not null, amount numeric(12,2), paid date)",
+		"commit",
+		"insert into pay values ('старая', 1, '2000-01-01')",
+		"commit",
+	} {
+		res, err := app.Execute(conn.ID, "ddl", sql, nil)
+		require.NoError(t, err)
+		require.Nil(t, res.Error, sql)
+	}
+
+	ui.clip = ""
+	_, err := app.PasteImport()
+	require.ErrorIs(t, err, ErrEmptyClipboard)
+
+	ui.clip = "Получатель\tСумма\tДата\r\n" +
+		"\"ООО «Ромашка»,\nфилиал\"\t1 234,56\t31.12.2024\r\n" +
+		"Ёлкин И.\t-7,5\t01.02.2025\r\n"
+	file, err := app.PasteImport()
+	require.NoError(t, err)
+	assert.Equal(t, "буфер обмена", file.Label)
+	prev, err := app.PreviewImport(file)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"Получатель", "Сумма", "Дата"}, prev.Columns)
+
+	job := importer.Job{
+		Table: "PAY", Clear: true, DryRun: true, EmptyNull: true,
+		Format: fbtypes.ParseFormat{DateOrder: "DMY", DecimalComma: true}, Map: []importer.FieldMap{
+			{Field: "NAME", Source: importer.FromColumn, Column: 0},
+			{Field: "AMOUNT", Source: importer.FromColumn, Column: 1},
+			{Field: "PAID", Source: importer.FromColumn, Column: 2},
+		},
+	}
+	sql, err := app.ImportSQL(conn.ID, job, len(prev.Columns))
+	require.NoError(t, err)
+	assert.Equal(t, "DELETE FROM PAY;\nINSERT INTO PAY (NAME, AMOUNT, PAID) VALUES (?, ?, ?)", sql)
+
+	done := runImport(t, app, ui, conn.ID, "dry", file, job)
+	assert.Empty(t, done.Error)
+	assert.EqualValues(t, 1, done.Cleared, "would delete")
+	assert.Equal(t, 2, done.Loaded)
+	assert.EqualValues(t, 1, countRows(t, app, conn.ID, "pay"), "a dry run rolls the clearing back")
+
+	// A failure in the first batch rolls the clearing back with it.
+	bad := job
+	bad.DryRun = false
+	bad.Map = append([]importer.FieldMap{}, job.Map...)
+	bad.Map[1].Column = 0 // text into NUMERIC
+	done = runImport(t, app, ui, conn.ID, "bad", file, bad)
+	assert.NotEmpty(t, done.Error)
+	assert.Zero(t, done.Cleared)
+	assert.EqualValues(t, 1, countRows(t, app, conn.ID, "pay"))
+
+	job.DryRun = false
+	done = runImport(t, app, ui, conn.ID, "real", file, job)
+	assert.Empty(t, done.Error)
+	assert.EqualValues(t, 1, done.Cleared)
+	assert.Equal(t, 2, done.Committed)
+	res, err := app.Execute(conn.ID, "check", "select name, amount, paid from pay order by amount", nil)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	require.Len(t, res.Result.Rows, 2)
+	assert.Equal(t, []any{"Ёлкин И.", "-7.50", "2025-02-01"}, res.Result.Rows[0])
+	assert.Equal(t, []any{"ООО «Ромашка»,\nфилиал", "1234.56", "2024-12-31"}, res.Result.Rows[1])
+	_, err = app.Rollback(conn.ID, "check")
+	require.NoError(t, err)
+}

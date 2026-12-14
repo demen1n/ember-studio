@@ -45,6 +45,7 @@ type App struct {
 	seq      uint64 // last connection number
 	conns    map[string]*session
 	searches map[string]context.CancelFunc // running metadata searches by ID
+	pastes   string                        // directory of pasted import data, "" until a paste
 }
 
 // New returns an App ready to be bound to Wails. Until Startup, events go
@@ -93,6 +94,7 @@ func (a *App) summarize(ctx context.Context) {
 // Shutdown is called by Wails when the window closes.
 func (a *App) Shutdown(context.Context) {
 	a.closeAll()
+	a.removePastes()
 	a.ops.LogSummary()
 	a.log.Info("stop")
 }

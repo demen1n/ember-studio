@@ -169,4 +169,12 @@ func TestGuess(t *testing.T) {
 	o, err := Guess("/nowhere/x.XLSX")
 	require.NoError(t, err)
 	assert.Equal(t, FormatXLSX, o.Format)
+
+	o, err = Guess(writeFile(t, "x.txt", []byte("Москва    13000000\n")))
+	require.NoError(t, err)
+	assert.Equal(t, FormatFixed, o.Format, "a .txt without delimiters")
+	assert.Nil(t, o.Bounds, "guessed in the preview")
+	o, err = Guess(writeFile(t, "x.txt", []byte("a;b\n")))
+	require.NoError(t, err)
+	assert.Equal(t, FormatCSV, o.Format)
 }

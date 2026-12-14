@@ -1,4 +1,5 @@
-// Package importer loads rows of a CSV, XLSX or DBF file into a table:
+// Package importer loads rows of a CSV, fixed-width text, XLSX or DBF file
+// (or a range pasted from a spreadsheet) into a table:
 // sources, column mapping, conversion with checks and the load itself.
 package importer
 
@@ -13,17 +14,24 @@ const (
 	FormatCSV  = "csv"
 	FormatXLSX = "xlsx"
 	FormatDBF  = "dbf"
+	// FormatFixed is text with fields of fixed width.
+	FormatFixed = "fixed"
 )
 
 // FileOptions say how to read a source file.
 type FileOptions struct {
-	Path     string `json:"path"`
-	Format   string `json:"format"`   // csv, xlsx, dbf
-	Encoding string `json:"encoding"` // auto, UTF-8, CP1251, CP866; csv and dbf
+	Path string `json:"path"`
+	// Label names the source for the wizard instead of the path: a paste.
+	Label    string `json:"label"`
+	Format   string `json:"format"`   // csv, fixed, xlsx, dbf
+	Encoding string `json:"encoding"` // auto, UTF-8, CP1251, CP866; csv, fixed and dbf
 	// CSV and TSV.
 	Delimiter string `json:"delimiter"` // one character; "\t" for TSV
 	Quote     bool   `json:"quote"`     // values may be in double quotes
-	Header    bool   `json:"header"`    // the first line names the columns
+	Header    bool   `json:"header"`    // the first line names the columns; csv and fixed
+	// Fixed width: character positions where the second, third... column
+	// starts, ascending. Nil in a preview asks to guess them.
+	Bounds []int `json:"bounds"`
 	// XLSX.
 	Sheet     string `json:"sheet"`
 	HeaderRow int    `json:"headerRow"` // 1-based row with column names, 0 for none; data follows it
@@ -50,6 +58,8 @@ func Open(o FileOptions) (Source, error) {
 		return openXLSX(o)
 	case FormatDBF:
 		return openDBF(o)
+	case FormatFixed:
+		return openFixed(o)
 	default:
 		return nil, fmt.Errorf("format %q: %w", o.Format, ErrFormat)
 	}
@@ -70,11 +80,15 @@ type Preview struct {
 	Rows     [][]string `json:"rows"`
 	Encoding string     `json:"encoding"` // the one used, after detection
 	Sheets   []string   `json:"sheets"`   // XLSX
+	// Fixed width: the lines as they are and the bounds used, guessed when
+	// none were given.
+	Lines  []string `json:"lines"`
+	Bounds []int    `json:"bounds"`
 }
 
 // ReadPreview reads up to n rows of a source.
 func ReadPreview(o FileOptions, n int) (Preview, error) {
-	p := Preview{Rows: [][]string{}, Sheets: []string{}}
+	p := Preview{Rows: [][]string{}, Sheets: []string{}, Lines: []string{}, Bounds: []int{}}
 	switch o.Format {
 	case FormatCSV:
 		enc, err := resolveEncoding(o.Path, o.Encoding)
@@ -82,6 +96,19 @@ func ReadPreview(o FileOptions, n int) (Preview, error) {
 			return p, err
 		}
 		o.Encoding, p.Encoding = enc, enc
+	case FormatFixed:
+		enc, err := resolveEncoding(o.Path, o.Encoding)
+		if err != nil {
+			return p, err
+		}
+		o.Encoding, p.Encoding = enc, enc
+		if p.Lines, err = readLines(o.Path, enc, n+1); err != nil {
+			return p, err
+		}
+		if o.Bounds == nil {
+			o.Bounds = GuessBounds(p.Lines)
+		}
+		p.Bounds = o.Bounds
 	case FormatXLSX:
 		sheets, err := Sheets(o.Path)
 		if err != nil {

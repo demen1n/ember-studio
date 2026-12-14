@@ -11,7 +11,7 @@ import (
 const previewRows = 50
 
 // importPattern lists the files the import dialog offers.
-const importPattern = "*.csv;*.tsv;*.txt;*.xlsx;*.dbf"
+const importPattern = "*.csv;*.tsv;*.txt;*.prn;*.xlsx;*.dbf"
 
 // ImportTarget is the table a file is loaded into.
 type ImportTarget struct {

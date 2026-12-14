@@ -9,7 +9,8 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// UI is what the core asks of the window: events and file dialogs.
+// UI is what the core asks of the window: events, file dialogs and the
+// clipboard.
 type UI interface {
 	Emit(event string, data ...any)
 	// SaveFile asks for a file to write; "" when the user cancels.
@@ -18,6 +19,8 @@ type UI interface {
 	OpenFile(title, pattern string) (string, error)
 	// OpenDir shows a directory in the file manager.
 	OpenDir(path string) error
+	// ClipboardText returns the text in the clipboard.
+	ClipboardText() (string, error)
 }
 
 // Events sent to the frontend.
@@ -55,6 +58,14 @@ func (u wailsUI) OpenFile(title, pattern string) (string, error) {
 	return path, nil
 }
 
+func (u wailsUI) ClipboardText() (string, error) {
+	text, err := runtime.ClipboardGetText(u.ctx)
+	if err != nil {
+		return "", fmt.Errorf("read clipboard: %w", err)
+	}
+	return text, nil
+}
+
 func (wailsUI) OpenDir(path string) error {
 	var cmd *exec.Cmd
 	switch goruntime.GOOS {
@@ -83,3 +94,5 @@ func (noUI) OpenDir(string) error { return nil }
 func (noUI) SaveFile(string, string, string) (string, error) { return "", nil }
 
 func (noUI) OpenFile(string, string) (string, error) { return "", nil }
+
+func (noUI) ClipboardText() (string, error) { return "", nil }
