@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
-import { CancelCompare, CompareSchemas } from '../../wailsjs/go/api/App';
-import { compare } from '../../wailsjs/go/models';
+import { CancelCompare, CompareSchemas, CompareScript } from '../../wailsjs/go/api/App';
+import { type api, compare } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 
 export type Status = 'source' | 'target' | 'differs' | 'same';
@@ -75,9 +75,29 @@ export function useCompare(sourceId: string) {
     [sourceId],
   );
 
+  // script builds the sync script of the target; undefined when it failed
+  // or was cancelled.
+  const script = useCallback(
+    async (targetId: string, o: CompareOptions): Promise<api.SyncScript | undefined> => {
+      const id = newId();
+      runId.current = id;
+      setRunning(true);
+      setError('');
+      try {
+        return await CompareScript(id, sourceId, targetId, compare.Options.createFrom(o));
+      } catch (e: unknown) {
+        if (runId.current === id) setError(errorText(e));
+        return undefined;
+      } finally {
+        if (runId.current === id) setRunning(false);
+      }
+    },
+    [sourceId],
+  );
+
   const cancel = useCallback(() => {
     if (runId.current !== '') void CancelCompare(runId.current);
   }, []);
 
-  return { report, running, error, took, run, cancel };
+  return { report, running, error, took, run, script, cancel };
 }

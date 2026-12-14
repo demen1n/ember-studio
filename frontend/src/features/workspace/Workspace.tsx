@@ -27,6 +27,7 @@ export interface OpenRequest {
   kind: string;
   name: string;
   goto?: Goto;
+  text?: string; // with kind 'script': a new script with this text
   seq: number;
 }
 
@@ -72,9 +73,12 @@ export function Workspace(props: WorkspaceProps) {
   }, [gen, reset]);
 
   // Objects found by a search of another workspace open here.
-  const { openObject, openSearch } = docs;
+  const { openObject, openSearch, openScript } = docs;
   useEffect(() => {
-    if (openRequest?.connId === connection.id) {
+    if (openRequest?.connId !== connection.id) return;
+    if (openRequest.text !== undefined) {
+      openScript({ name: openRequest.name, path: '', encoding: 'UTF-8', text: openRequest.text });
+    } else {
       openObject(openRequest.kind, openRequest.name, openRequest.goto);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request is handled once
@@ -235,7 +239,13 @@ export function Workspace(props: WorkspaceProps) {
                 />
               )}
               {d.type === 'compare' && (
-                <CompareView connId={connection.id} connections={connections} />
+                <CompareView
+                  connId={connection.id}
+                  connections={connections}
+                  onOpenScript={(connId, name, text) => {
+                    onOpenIn({ connId, kind: 'script', name, text, seq: Date.now() });
+                  }}
+                />
               )}
               {d.type === 'object' && (
                 <ObjectView

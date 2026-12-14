@@ -203,7 +203,7 @@ export function useDocs(profileId: string) {
       path: f?.path ?? '',
       encoding: f?.encoding ?? 'UTF-8',
       text: f?.text ?? '',
-      saved: f?.text ?? '',
+      saved: f?.path ? f.text : '', // a new script with text is not saved yet
     };
     setDocs((list) => [...list, doc]);
     setActiveId(doc.id);
