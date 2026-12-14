@@ -32,7 +32,7 @@ Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...
 ## Архитектура
 
 - Ядро — `internal/`, по пакету на подсистему. Wails знает только `internal/api`.
-- Зависимости: `api` → любые; `script`, `complete`, `ddl` → `sqlparse`, `meta`, `fbtypes`; `query` → `sqlparse`, `fb`; `export` → `query`; `meta` → `fb`, `fbtypes`; `config`, `sqlparse` и `diag` ни от чего внутреннего; `fb` ни от чего внутреннего. Циклы запрещены.
+- Зависимости: `api` → любые; `script`, `complete`, `ddl` → `sqlparse`, `meta`, `fbtypes`; `search` → `meta`, `sqlparse`; `query` → `sqlparse`, `fb`; `export` → `query`; `meta` → `fb`, `fbtypes`; `config`, `sqlparse` и `diag` ни от чего внутреннего; `fb` ни от чего внутреннего. Циклы запрещены.
 - Каждая операция с базой принимает `context.Context`. Длинные операции — в горутинах, прогресс — событиями Wails.
 - Драйвер `nakagami/firebirdsql` подключён через `replace` на форк `github.com/demen1n/firebirdsql`, тег `v0.9.26-ember.N` с master форка (план запроса — `Conn.Plan` через `sql.Conn.Raw`). Форк постоянный: upstream не принимает возможности, без которых драйвер обходится (nakagami/firebirdsql#344 закрыт). Исправления ошибок драйвера — в форк отдельной веткой с тестами и PR в upstream; новые возможности — только в форк, изменения держать в отдельных файлах, чтобы переносить их на свежий upstream без конфликтов.
 - Ничего не коммитится неявно. Изменения метаданных — только через превью SQL и подтверждение.
