@@ -119,6 +119,9 @@ func (a *App) Execute(connID, docID, sql string, params map[string]*string) (out
 func endExecute(sp *diag.Span, out ExecResult, err error) {
 	r := out.Result
 	sp.Add("rows", len(r.Rows), "affected", r.Affected, "more", r.More, "serverMs", r.Elapsed)
+	if st := r.Stats; st != nil {
+		sp.Add(slog.Group("stats", "fetches", st.Fetches, "reads", st.Reads, "seq", st.SeqReads, "idx", st.IdxReads))
+	}
 	if err == nil && out.Error != nil {
 		sp.Add(slog.Group("sqlerr", "gds", out.Error.GDSCode, "sqlcode", out.Error.SQLCode))
 	}
@@ -132,6 +135,10 @@ func (a *App) remember(s *session, sql string, res query.Result, err error) {
 	}
 	if err != nil {
 		e.Error = err.Error()
+	}
+	if res.Stats != nil {
+		st := config.ExecStats(*res.Stats)
+		e.Stats = &st
 	}
 	if herr := a.history.Add(s.view.ProfileID, e); herr != nil {
 		a.log.Warn("save history", "err", herr)

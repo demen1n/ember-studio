@@ -8,6 +8,7 @@ import { BlobViewer } from '../results/BlobViewer';
 import type { BlobRef } from '../results/blob';
 import { QueryGrid } from '../results/QueryGrid';
 import type { Page } from '../results/useResultBuffer';
+import { statsSummary } from './stats';
 import type { ShownResult } from './useSqlRunner';
 
 interface ResultPanelProps {
@@ -22,22 +23,25 @@ interface ResultPanelProps {
   onTab: (tab: ResultTab) => void;
   plan: ReactNode;
   script: ReactNode;
+  history: ReactNode;
   prod: boolean;
   lastSql: string;
   again: () => Promise<api.ExecResult>;
   onTx: (tx: query.TxState) => void;
 }
 
-export type ResultTab = 'result' | 'plan' | 'script';
+export type ResultTab = 'result' | 'plan' | 'script' | 'history';
 
 const tabTitles: Record<ResultTab, string> = {
   result: 'Результат',
   plan: 'План',
   script: 'Скрипт',
+  history: 'История',
 };
 
 function summary(r: ShownResult): string {
-  const time = `${String(r.elapsedMs)} мс`;
+  const stats = statsSummary(r.stats);
+  const time = `${String(r.elapsedMs)} мс${stats ? ` · ${stats}` : ''}`;
   if (r.columns.length > 0) {
     return `${r.verb} · ${time}`;
   }
@@ -59,6 +63,7 @@ export function ResultPanel({
   onTab,
   plan,
   script,
+  history,
   prod,
   lastSql,
   again,
@@ -83,7 +88,7 @@ export function ResultPanel({
   return (
     <div className="result-panel">
       <div className="sub-tabs">
-        {(['result', 'plan', 'script'] as const).map((t) => (
+        {(['result', 'plan', 'script', 'history'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -134,6 +139,9 @@ export function ResultPanel({
       </div>
       <div className="result-body" hidden={tab !== 'script'}>
         {script}
+      </div>
+      <div className="result-body" hidden={tab !== 'history'}>
+        {history}
       </div>
       <div className="status-line">
         {running && 'Выполняется…'}

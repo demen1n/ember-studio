@@ -35,6 +35,22 @@ type HistoryEntry struct {
 	Elapsed int64     `json:"elapsedMs"`
 	Rows    int64     `json:"rows"` // affected or fetched rows, -1 if unknown
 	Error   string    `json:"error,omitempty"`
+	// Stats is the work on the server; nil for entries written before it
+	// was recorded or when the server did not report it.
+	Stats *ExecStats `json:"stats,omitempty"`
+}
+
+// ExecStats is the work of a statement on the server: pages and records.
+type ExecStats struct {
+	Reads    int64 `json:"reads"`
+	Writes   int64 `json:"writes"`
+	Fetches  int64 `json:"fetches"`
+	Marks    int64 `json:"marks"`
+	SeqReads int64 `json:"seqReads"` // records read without an index
+	IdxReads int64 `json:"idxReads"` // records read through an index
+	Inserts  int64 `json:"inserts"`
+	Updates  int64 `json:"updates"`
+	Deletes  int64 `json:"deletes"`
 }
 
 // History keeps executed statements per profile in JSON-lines files.

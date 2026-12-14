@@ -1099,6 +1099,34 @@ export namespace config {
 	        this.text = source["text"];
 	    }
 	}
+	export class ExecStats {
+	    reads: number;
+	    writes: number;
+	    fetches: number;
+	    marks: number;
+	    seqReads: number;
+	    idxReads: number;
+	    inserts: number;
+	    updates: number;
+	    deletes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExecStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reads = source["reads"];
+	        this.writes = source["writes"];
+	        this.fetches = source["fetches"];
+	        this.marks = source["marks"];
+	        this.seqReads = source["seqReads"];
+	        this.idxReads = source["idxReads"];
+	        this.inserts = source["inserts"];
+	        this.updates = source["updates"];
+	        this.deletes = source["deletes"];
+	    }
+	}
 	export class HistoryEntry {
 	    // Go type: time
 	    time: any;
@@ -1106,6 +1134,7 @@ export namespace config {
 	    elapsedMs: number;
 	    rows: number;
 	    error?: string;
+	    stats?: ExecStats;
 	
 	    static createFrom(source: any = {}) {
 	        return new HistoryEntry(source);
@@ -1118,6 +1147,7 @@ export namespace config {
 	        this.elapsedMs = source["elapsedMs"];
 	        this.rows = source["rows"];
 	        this.error = source["error"];
+	        this.stats = this.convertValues(source["stats"], ExecStats);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1441,6 +1471,39 @@ export namespace ddl {
 	        this.precision = source["precision"];
 	        this.text = source["text"];
 	        this.since = source["since"];
+	    }
+	}
+
+}
+
+export namespace fb {
+	
+	export class Stats {
+	    reads: number;
+	    writes: number;
+	    fetches: number;
+	    marks: number;
+	    seqReads: number;
+	    idxReads: number;
+	    inserts: number;
+	    updates: number;
+	    deletes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Stats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reads = source["reads"];
+	        this.writes = source["writes"];
+	        this.fetches = source["fetches"];
+	        this.marks = source["marks"];
+	        this.seqReads = source["seqReads"];
+	        this.idxReads = source["idxReads"];
+	        this.inserts = source["inserts"];
+	        this.updates = source["updates"];
+	        this.deletes = source["deletes"];
 	    }
 	}
 
@@ -1865,6 +1928,7 @@ export namespace query {
 	    more: boolean;
 	    affected: number;
 	    elapsedMs: number;
+	    stats?: fb.Stats;
 	    verb: string;
 	    tx: TxState;
 	    committedDdl: boolean;
@@ -1880,6 +1944,7 @@ export namespace query {
 	        this.more = source["more"];
 	        this.affected = source["affected"];
 	        this.elapsedMs = source["elapsedMs"];
+	        this.stats = this.convertValues(source["stats"], fb.Stats);
 	        this.verb = source["verb"];
 	        this.tx = this.convertValues(source["tx"], TxState);
 	        this.committedDdl = source["committedDdl"];

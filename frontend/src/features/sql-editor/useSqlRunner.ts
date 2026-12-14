@@ -9,7 +9,7 @@ import {
   PlanRun,
   Rollback,
 } from '../../wailsjs/go/api/App';
-import type { api, query } from '../../wailsjs/go/models';
+import type { api, fb, query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { clearMarkers, markError, selectionOffsets } from './markers';
 import type { CodeEditor } from './SqlEditor';
@@ -25,6 +25,7 @@ export interface ShownResult {
   affected: number;
   elapsedMs: number;
   verb: string;
+  stats?: fb.Stats; // work on the server, when reported
 }
 
 export interface TxView {
@@ -98,6 +99,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
           affected: r.affected,
           elapsedMs: r.elapsedMs,
           verb: r.verb,
+          stats: r.stats ?? undefined,
         });
       } catch (e) {
         setMessage(errorText(e));

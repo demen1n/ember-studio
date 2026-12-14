@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
@@ -16,6 +17,9 @@ type Result struct {
 	More     bool     `json:"more"`     // the cursor has more rows
 	Affected int64    `json:"affected"` // -1 when not reported
 	Elapsed  int64    `json:"elapsedMs"`
+	// Stats is the work of the statement on the server, with the first page
+	// of a result set; nil when the server did not report it.
+	Stats *fb.Stats `json:"stats"`
 	// Verb is the first keyword; COMMIT and ROLLBACK end the transaction.
 	Verb string  `json:"verb"`
 	Tx   TxState `json:"tx"`
@@ -83,6 +87,17 @@ func (d *Doc) run(res *Result, class sqlparse.Class, query string, args []any, p
 
 	ctx, cancel := context.WithCancel(d.ctx)
 	defer d.running(cancel)()
+
+	before, statsErr := d.att.Counters(ctx)
+	defer func() {
+		if statsErr != nil || d.att == nil {
+			return
+		}
+		if after, err := d.att.Counters(d.ctx); err == nil {
+			s := after.Since(before)
+			res.Stats = &s
+		}
+	}()
 
 	if class.Action != sqlparse.Query {
 		defer cancel()
