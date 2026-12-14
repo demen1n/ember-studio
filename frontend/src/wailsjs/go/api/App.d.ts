@@ -3,6 +3,7 @@
 import {importer} from '../models';
 import {api} from '../models';
 import {query} from '../models';
+import {compare} from '../models';
 import {meta} from '../models';
 import {complete} from '../models';
 import {config} from '../models';
@@ -15,6 +16,8 @@ export function BlobText(arg1:string,arg2:string,arg3:number,arg4:number):Promis
 
 export function Cancel(arg1:string,arg2:string):Promise<void>;
 
+export function CancelCompare(arg1:string):Promise<void>;
+
 export function CancelImport(arg1:string,arg2:string):Promise<void>;
 
 export function CancelScript(arg1:string,arg2:string):Promise<void>;
@@ -26,6 +29,8 @@ export function CheckRoutine(arg1:string,arg2:string,arg3:string,arg4:string):Pr
 export function CloseDoc(arg1:string,arg2:string,arg3:boolean):Promise<void>;
 
 export function Commit(arg1:string,arg2:string):Promise<query.TxState>;
+
+export function CompareSchemas(arg1:string,arg2:string,arg3:string,arg4:compare.Options):Promise<compare.Report>;
 
 export function CompileRoutine(arg1:string,arg2:meta.Routine):Promise<api.CompileResult>;
 

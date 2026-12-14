@@ -16,11 +16,6 @@ const compareTimeout = 15 * time.Minute
 // ErrSameConnection is returned for a database compared with itself.
 var ErrSameConnection = errors.New("source and target are the same connection")
 
-// CompareKinds lists the object kinds a comparison takes, in report order.
-func (a *App) CompareKinds() []meta.Kind {
-	return compare.Kinds
-}
-
 // CompareSchemas compares the structure of two open connections: the
 // source is the model, the target the database to bring in line with it.
 // Both schemas are read whole, with bodies, past the cache. compareID names
