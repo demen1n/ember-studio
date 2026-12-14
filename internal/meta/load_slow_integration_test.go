@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/demen1n/ember-studio/internal/fb"
@@ -59,6 +60,7 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = slow.Close() })
 
+	var bodiesBytes int64
 	for _, mode := range []struct {
 		name string
 		load func(context.Context, Querier, fb.Version) (*Schema, error)
@@ -75,7 +77,28 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 		t.Logf("5 ms round trip, %s: %s, %d round trips, %.1f MB", mode.name,
 			time.Since(start).Round(time.Millisecond), proxy.Requests.Load()-requests,
 			float64(proxy.Received.Load()-received)/1e6)
+		if mode.name == "with bodies" {
+			bodiesBytes = proxy.Received.Load() - received
+		}
 	}
+
+	// A search reads only the sources that contain the text.
+	all := []Kind{KindProcedure, KindFunction, KindPackage, KindTrigger, KindView}
+	tx, err := slow.BeginReadOnly(ctx)
+	require.NoError(t, err)
+	defer func() { _ = tx.Rollback() }()
+	requests, received := proxy.Requests.Load(), proxy.Received.Load()
+	start = time.Now()
+	found := 0
+	require.NoError(t, SearchSources(ctx, tx, all, "no such text anywhere", func(Source) error {
+		found++
+		return nil
+	}))
+	got := proxy.Received.Load() - received
+	t.Logf("5 ms round trip, search without matches: %s, %d round trips, %.3f MB",
+		time.Since(start).Round(time.Millisecond), proxy.Requests.Load()-requests, float64(got)/1e6)
+	assert.Zero(t, found)
+	assert.Less(t, got*50, bodiesBytes, "a search without matches reads no bodies")
 }
 
 // largeSchema returns DDL for 100*scale tables of 20 commented columns with

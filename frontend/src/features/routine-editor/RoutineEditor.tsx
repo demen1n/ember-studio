@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
+import type { Goto } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
 import { DepsView } from './DepsView';
 import { TriggerFormView } from './TriggerFormView';
@@ -12,6 +13,7 @@ interface RoutineEditorProps {
   docId: string;
   kind: string;
   name: string; // '' for a new object
+  goto?: Goto; // a place to show, e.g. a search hit
   onOpenObject: (kind: string, name: string) => void;
   onRenamed: (name: string) => void;
   onDirty: (dirty: boolean) => void;
@@ -21,7 +23,7 @@ const depsTab = -1;
 
 // RoutineEditor edits and compiles a procedure, function, package or trigger.
 export function RoutineEditor(props: RoutineEditorProps) {
-  const { connId, docId, kind, name, onOpenObject, onRenamed, onDirty } = props;
+  const { connId, docId, kind, name, goto, onOpenObject, onRenamed, onDirty } = props;
   const [tab, setTab] = useState(0);
   const editors = useRef<CodeEditor[]>([]);
   const events = useMemo<RoutineEvents>(
@@ -50,6 +52,26 @@ export function RoutineEditor(props: RoutineEditorProps) {
   useEffect(() => {
     onDirty(r.dirty);
   }, [r.dirty, onDirty]);
+
+  // Show the place asked for once the part is loaded and its editor mounted.
+  const loaded = !!r.base;
+  useEffect(() => {
+    if (!goto || !loaded) return;
+    let tries = 0;
+    const show = () => {
+      if (tries === 0) setTab(goto.part);
+      const ed = editors.current[goto.part];
+      if (!ed) {
+        if (++tries < 20) frame = requestAnimationFrame(show);
+        return;
+      }
+      revealHit(ed, goto);
+    };
+    let frame = requestAnimationFrame(show);
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [goto, loaded]);
 
   if (r.loadError) return <div className="tree-error">{r.loadError}</div>;
   const base = r.base;
@@ -151,4 +173,21 @@ export function RoutineEditor(props: RoutineEditorProps) {
       )}
     </div>
   );
+}
+
+// revealHit selects a hit in the editor. The source of the hit ends the
+// editor text: its line n is n + editor lines - source lines.
+function revealHit(ed: CodeEditor, g: Goto) {
+  const model = ed.getModel();
+  if (!model) return;
+  const line = Math.min(model.getLineCount(), Math.max(1, model.getLineCount() - g.lines + g.line));
+  const range = {
+    startLineNumber: line,
+    startColumn: g.column,
+    endLineNumber: line,
+    endColumn: g.column + g.length,
+  };
+  ed.setSelection(range);
+  ed.revealRangeInCenter(range);
+  ed.focus();
 }

@@ -2,6 +2,7 @@ import Editor from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor';
 import { useEffect, useRef } from 'react';
 
+import { joinLines, splitIndent, splitList } from './lists';
 import { bindModel, definitionAt } from './providers';
 import { useMonacoTheme } from '../../app/theme';
 
@@ -85,6 +86,7 @@ export function SqlEditor(props: SqlEditorProps) {
             },
           });
         }
+        addListActions(ed);
         const model = ed.getModel();
         if (model && connId) {
           unbind.current = bindModel(model, connId);
@@ -115,4 +117,39 @@ export function SqlEditor(props: SqlEditorProps) {
       }}
     />
   );
+}
+
+// addListActions adds Split and Join of the selection: a list such as
+// "col1, col2, col3" one item a line and back. Each is one undo step.
+function addListActions(ed: CodeEditor) {
+  const replace = (e: CodeEditor, edit: (text: string, sel: monaco.Selection) => string) => {
+    const m = e.getModel();
+    const sel = e.getSelection();
+    if (!m || !sel || sel.isEmpty() || e.getOption(monaco.editor.EditorOption.readOnly)) return;
+    const text = edit(m.getValueInRange(sel), sel);
+    e.pushUndoStop();
+    e.executeEdits('ember.lists', [{ range: sel, text, forceMoveMarkers: true }]);
+    e.pushUndoStop();
+  };
+  ed.addAction({
+    id: 'ember.splitList',
+    label: 'Разбить список по строкам',
+    keybindings: [monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyS],
+    contextMenuGroupId: '1_modification',
+    run: (e) => {
+      replace(e as CodeEditor, (text, sel) => {
+        const line = (e as CodeEditor).getModel()?.getLineContent(sel.startLineNumber) ?? '';
+        return splitList(text, splitIndent(line, sel.startColumn));
+      });
+    },
+  });
+  ed.addAction({
+    id: 'ember.joinLines',
+    label: 'Склеить строки в список',
+    keybindings: [monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyJ],
+    contextMenuGroupId: '1_modification',
+    run: (e) => {
+      replace(e as CodeEditor, joinLines);
+    },
+  });
 }
