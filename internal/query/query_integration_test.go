@@ -231,3 +231,34 @@ func TestPlan(t *testing.T) {
 	_, ok := fb.AsServerError(err)
 	assert.True(t, ok)
 }
+
+// TestStats: a statement reports its work on the server.
+func TestStats(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	res, err := d.Execute("insert into t (id, name) select rdb$relation_id + 10, 'x' from rdb$relations", nil, 200)
+	require.NoError(t, err)
+	require.NotNil(t, res.Stats)
+	assert.Equal(t, res.Affected, res.Stats.Inserts)
+	assert.Positive(t, res.Stats.Fetches)
+
+	res, err = d.Execute("select name from t", nil, 200)
+	require.NoError(t, err)
+	require.NotNil(t, res.Stats)
+	assert.Equal(t, int64(len(res.Rows)), res.Stats.SeqReads, "a natural scan of the whole table")
+	assert.Zero(t, res.Stats.IdxReads)
+
+	res, err = d.Execute("select name from t where id = 1", nil, 200)
+	require.NoError(t, err)
+	require.NotNil(t, res.Stats)
+	// Preparing may read system tables through their indices too.
+	assert.GreaterOrEqual(t, res.Stats.IdxReads, int64(1))
+	assert.Zero(t, res.Stats.SeqReads, "a primary key lookup")
+
+	res, err = d.Execute("update t set name = 'y' where id = 1", nil, 200)
+	require.NoError(t, err)
+	require.NotNil(t, res.Stats)
+	assert.Equal(t, int64(1), res.Stats.Updates)
+	assert.Positive(t, res.Stats.Marks)
+}
