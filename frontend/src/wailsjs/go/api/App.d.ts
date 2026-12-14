@@ -7,6 +7,7 @@ import {meta} from '../models';
 import {complete} from '../models';
 import {config} from '../models';
 import {ddl} from '../models';
+import {search} from '../models';
 
 export function AutoMapImport(arg1:Array<string>,arg2:Array<importer.Field>):Promise<Array<importer.FieldMap>>;
 
@@ -17,6 +18,8 @@ export function Cancel(arg1:string,arg2:string):Promise<void>;
 export function CancelImport(arg1:string,arg2:string):Promise<void>;
 
 export function CancelScript(arg1:string,arg2:string):Promise<void>;
+
+export function CancelSearch(arg1:string):Promise<void>;
 
 export function CheckRoutine(arg1:string,arg2:string,arg3:string,arg4:string):Promise<api.RoutineCheck>;
 
@@ -117,6 +120,8 @@ export function SaveProfile(arg1:api.ProfileInput):Promise<api.Profile>;
 export function SaveRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.RowEdit>,arg5:boolean):Promise<api.SaveResult>;
 
 export function SaveScriptFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptFile>;
+
+export function SearchMetadata(arg1:string,arg2:Array<string>,arg3:search.Options):Promise<Array<api.SearchResult>>;
 
 export function SelectQuery(arg1:string):Promise<string>;
 

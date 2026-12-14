@@ -5,13 +5,38 @@ import {
   themeQuartz,
   colorSchemeDark,
   colorSchemeLight,
+  type Theme,
 } from 'ag-grid-community';
 
+import { useGridFont } from './gridFont';
 import { useTheme } from './theme';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
-const dark = themeQuartz.withPart(colorSchemeDark);
-const light = themeQuartz.withPart(colorSchemeLight);
+const schemes = { dark: colorSchemeDark, light: colorSchemeLight };
+const cache = new Map<string, Theme>();
 
-export const useGridTheme = () => (useTheme() === 'light' ? light : dark);
+// gridTheme is a dense Quartz: rows a little taller than the text, small
+// paddings, no rounded corners. Rows and header follow the font size.
+function gridTheme(scheme: 'light' | 'dark', fontSize: number): Theme {
+  const id = `${scheme}:${String(fontSize)}`;
+  let t = cache.get(id);
+  if (!t) {
+    const rowHeight = Math.round(fontSize * 1.75);
+    t = themeQuartz.withPart(schemes[scheme]).withParams({
+      fontSize,
+      headerFontSize: fontSize,
+      iconSize: Math.max(10, fontSize),
+      rowHeight,
+      headerHeight: rowHeight + 4,
+      spacing: 4,
+      cellHorizontalPaddingScale: 0.8,
+      wrapperBorderRadius: 0,
+      borderRadius: 2,
+    });
+    cache.set(id, t);
+  }
+  return t;
+}
+
+export const useGridTheme = () => gridTheme(useTheme(), useGridFont());

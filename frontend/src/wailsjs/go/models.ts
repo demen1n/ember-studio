@@ -904,6 +904,48 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class SearchResult {
+	    connId: string;
+	    kind: string;
+	    name: string;
+	    part: string;
+	    hits: search.Hit[];
+	    total: number;
+	    lines: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SearchResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connId = source["connId"];
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.part = source["part"];
+	        this.hits = this.convertValues(source["hits"], search.Hit);
+	        this.total = source["total"];
+	        this.lines = source["lines"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	
 	export class SortKey {
 	    column: string;
@@ -1988,6 +2030,53 @@ export namespace script {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace search {
+	
+	export class Hit {
+	    line: number;
+	    column: number;
+	    length: number;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Hit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.line = source["line"];
+	        this.column = source["column"];
+	        this.length = source["length"];
+	        this.text = source["text"];
+	    }
+	}
+	export class Options {
+	    text: string;
+	    caseSensitive: boolean;
+	    wholeWords: boolean;
+	    regex: boolean;
+	    skipComments: boolean;
+	    descriptions: boolean;
+	    kinds: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Options(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.caseSensitive = source["caseSensitive"];
+	        this.wholeWords = source["wholeWords"];
+	        this.regex = source["regex"];
+	        this.skipComments = source["skipComments"];
+	        this.descriptions = source["descriptions"];
+	        this.kinds = source["kinds"];
+	    }
 	}
 
 }

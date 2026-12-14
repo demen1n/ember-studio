@@ -12,7 +12,18 @@ interface ScriptFile {
 }
 
 export type SqlDoc = { id: string; type: 'sql'; title: string; text: string; autorun?: boolean };
-export type ObjectDoc = { id: string; type: 'object'; kind: string; name: string };
+// Goto is a place in the source of a routine to show: a search hit. Line
+// counts from the start of the stored source, which ends the editor part
+// and has lines lines. seq changes to show the same place again.
+export interface Goto {
+  part: number;
+  line: number;
+  column: number;
+  length: number;
+  lines: number;
+  seq: number;
+}
+export type ObjectDoc = { id: string; type: 'object'; kind: string; name: string; goto?: Goto };
 // ScriptDoc is a script file; saved is the text as it is on disk.
 export type ScriptDoc = {
   id: string;
@@ -25,7 +36,9 @@ export type ScriptDoc = {
 };
 // ImportDoc is the wizard that loads a file into a table.
 export type ImportDoc = { id: string; type: 'import'; table: string };
-export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc;
+// SearchDoc is the metadata search, one per connection.
+export type SearchDoc = { id: string; type: 'search' };
+export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SearchDoc;
 
 // Doc IDs also name the tab transaction on the Go side: unique per session.
 const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
@@ -43,6 +56,7 @@ const newTitles: Record<string, string> = {
 export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
   if (d.type === 'import') return d.table;
+  if (d.type === 'search') return 'Поиск';
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
 
@@ -89,15 +103,18 @@ export function useDocs(profileId: string) {
   }, [docs, loaded, profileId]);
 
   const openObject = useCallback(
-    (kind: string, name: string) => {
+    (kind: string, name: string, goto?: Goto) => {
       // An empty name is a new object: always a tab of its own.
       const found =
         name !== '' && docs.find((d) => d.type === 'object' && d.kind === kind && d.name === name);
       if (found) {
+        if (goto) {
+          setDocs((list) => list.map((d) => (d.id === found.id ? { ...d, goto } : d)));
+        }
         setActiveId(found.id);
         return;
       }
-      const doc: Doc = { id: nextId(), type: 'object', kind, name };
+      const doc: Doc = { id: nextId(), type: 'object', kind, name, goto };
       setDocs((list) => [...list, doc]);
       setActiveId(doc.id);
     },
@@ -118,6 +135,18 @@ export function useDocs(profileId: string) {
     },
     [docs],
   );
+
+  // openSearch opens the metadata search, one tab per connection.
+  const openSearch = useCallback(() => {
+    const found = docs.find((d) => d.type === 'search');
+    if (found) {
+      setActiveId(found.id);
+      return;
+    }
+    const doc: SearchDoc = { id: nextId(), type: 'search' };
+    setDocs((list) => [...list, doc]);
+    setActiveId(doc.id);
+  }, [docs]);
 
   const openSql = useCallback((title: string, text: string, autorun = false) => {
     const doc: SqlDoc = { id: nextId(), type: 'sql', title, text, autorun };
@@ -174,6 +203,7 @@ export function useDocs(profileId: string) {
     openObject,
     openSql,
     openImport,
+    openSearch,
     setText,
     clearAutorun,
     renameObject,

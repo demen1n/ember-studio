@@ -22,6 +22,10 @@ export function CancelScript(arg1, arg2) {
   return window['go']['api']['App']['CancelScript'](arg1, arg2);
 }
 
+export function CancelSearch(arg1) {
+  return window['go']['api']['App']['CancelSearch'](arg1);
+}
+
 export function CheckRoutine(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CheckRoutine'](arg1, arg2, arg3, arg4);
 }
@@ -220,6 +224,10 @@ export function SaveRows(arg1, arg2, arg3, arg4, arg5) {
 
 export function SaveScriptFile(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['SaveScriptFile'](arg1, arg2, arg3, arg4);
+}
+
+export function SearchMetadata(arg1, arg2, arg3) {
+  return window['go']['api']['App']['SearchMetadata'](arg1, arg2, arg3);
 }
 
 export function SelectQuery(arg1) {

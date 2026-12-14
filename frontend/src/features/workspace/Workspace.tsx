@@ -10,16 +10,30 @@ import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
+import { SearchView } from '../search/SearchView';
 import { SqlDocView } from '../sql-editor/SqlDocView';
 import { CloseTxDialog } from './CloseTxDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { DocTabs } from './DocTabs';
-import { docTitle, useDocs } from './useDocs';
+import { docTitle, type Goto, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
 import { useExplorerActions } from './useExplorerActions';
 
+// OpenRequest asks a workspace to open an object: from a search in another
+// one. seq tells requests apart.
+export interface OpenRequest {
+  connId: string;
+  kind: string;
+  name: string;
+  goto?: Goto;
+  seq: number;
+}
+
 interface WorkspaceProps {
   connection: api.Connection;
+  connections: api.Connection[]; // all open ones
+  openRequest?: OpenRequest;
+  onOpenIn: (r: OpenRequest) => void;
   gen: number; // grows on every reconnect
   busy: boolean; // reconnecting
   hidden: boolean;
@@ -29,7 +43,8 @@ interface WorkspaceProps {
 }
 
 export function Workspace(props: WorkspaceProps) {
-  const { connection, gen, busy, hidden, onDisconnect, onReconnect, onDirty } = props;
+  const { connection, connections, openRequest, gen, busy, hidden } = props;
+  const { onOpenIn, onDisconnect, onReconnect, onDirty } = props;
   const env = asEnv(connection.env);
   const { server } = connection;
   const docs = useDocs(connection.profileId);
@@ -55,6 +70,30 @@ export function Workspace(props: WorkspaceProps) {
     reset();
   }, [gen, reset]);
 
+  // Objects found by a search of another workspace open here.
+  const { openObject, openSearch } = docs;
+  useEffect(() => {
+    if (openRequest?.connId === connection.id) {
+      openObject(openRequest.kind, openRequest.name, openRequest.goto);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a request is handled once
+  }, [openRequest]);
+
+  // Ctrl+Shift+F opens the search of the visible workspace.
+  useEffect(() => {
+    if (hidden) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyF') {
+        e.preventDefault();
+        openSearch();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [hidden, openSearch]);
+
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
       {env === 'prod' && (
@@ -72,6 +111,9 @@ export function Workspace(props: WorkspaceProps) {
           </span>
         </span>
         <span className="grow" />
+        <button type="button" title="Поиск в метаданных (Ctrl+Shift+F)" onClick={openSearch}>
+          🔍 Поиск
+        </button>
         <button
           type="button"
           disabled={busy}
@@ -175,12 +217,23 @@ export function Workspace(props: WorkspaceProps) {
                   }}
                 />
               )}
+              {d.type === 'search' && (
+                <SearchView
+                  connId={connection.id}
+                  connections={connections}
+                  onOpen={(connId, kind, name, goto) => {
+                    if (connId === connection.id) openObject(kind, name, goto);
+                    else onOpenIn({ connId, kind, name, goto, seq: Date.now() });
+                  }}
+                />
+              )}
               {d.type === 'object' && (
                 <ObjectView
                   connId={connection.id}
                   docId={d.id}
                   kind={d.kind}
                   name={d.name}
+                  goto={d.goto}
                   prod={env === 'prod'}
                   onOpenObject={docs.openObject}
                   onRenamed={docs.renameObject}

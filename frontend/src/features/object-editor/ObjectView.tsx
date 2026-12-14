@@ -1,4 +1,5 @@
 import { RoutineEditor } from '../routine-editor/RoutineEditor';
+import type { Goto } from '../workspace/useDocs';
 import { TableEditor } from '../table-editor/TableEditor';
 import { DdlView } from './DdlView';
 import { RelationCard } from './RelationCard';
@@ -8,6 +9,7 @@ interface ObjectViewProps {
   docId: string;
   kind: string;
   name: string;
+  goto?: Goto;
   prod: boolean;
   onOpenObject: (kind: string, name: string) => void;
   onRenamed: (docId: string, name: string) => void;
@@ -18,7 +20,8 @@ interface ObjectViewProps {
 const routineKinds = new Set(['procedure', 'function', 'package', 'trigger']);
 
 export function ObjectView(props: ObjectViewProps) {
-  const { connId, docId, kind, name, prod, onOpenObject, onRenamed, onDirty, onClose } = props;
+  const { connId, docId, kind, name, goto, prod, onOpenObject, onRenamed, onDirty, onClose } =
+    props;
   if (kind === 'table') {
     return (
       <TableEditor
@@ -50,6 +53,7 @@ export function ObjectView(props: ObjectViewProps) {
         docId={docId}
         kind={kind}
         name={name}
+        goto={goto}
         onOpenObject={onOpenObject}
         onRenamed={(n) => {
           onRenamed(docId, n);
