@@ -142,9 +142,13 @@ export function SaveRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.RowE
 
 export function SaveScriptFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptFile>;
 
+export function SaveSettings(arg1:config.Settings):Promise<void>;
+
 export function SearchMetadata(arg1:string,arg2:Array<string>,arg3:search.Options):Promise<Array<api.SearchResult>>;
 
 export function SelectQuery(arg1:string):Promise<string>;
+
+export function Settings():Promise<config.Settings>;
 
 export function StartImport(arg1:string,arg2:string,arg3:importer.FileOptions,arg4:importer.Job):Promise<void>;
 

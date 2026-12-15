@@ -2,60 +2,48 @@
 // reads it from <html data-theme>, Monaco and AG Grid from useTheme.
 import { useSyncExternalStore } from 'react';
 
-export type ThemeChoice = 'system' | 'light' | 'dark';
+import {
+  getSettings,
+  subscribeSettings,
+  type ThemeChoice,
+  updateSettings,
+  useSettings,
+} from './settings';
+
 export type Theme = 'light' | 'dark';
 
-const key = 'theme';
 const light = window.matchMedia('(prefers-color-scheme: light)');
-const listeners = new Set<() => void>();
 
-function stored(): ThemeChoice {
-  try {
-    const v = localStorage.getItem(key);
-    return v === 'light' || v === 'dark' ? v : 'system';
-  } catch {
-    return 'system';
-  }
-}
-
-let choice = stored();
-let theme = resolve();
-
-function resolve(): Theme {
-  if (choice !== 'system') return choice;
+function currentTheme(): Theme {
+  const { theme } = getSettings();
+  if (theme !== 'system') return theme;
   return light.matches ? 'light' : 'dark';
 }
 
-function update() {
-  theme = resolve();
-  document.documentElement.dataset.theme = theme;
-  listeners.forEach((f) => {
-    f();
-  });
+// applyTheme gives the theme to the CSS; main calls it before the first
+// render.
+export function applyTheme() {
+  document.documentElement.dataset.theme = currentTheme();
 }
 
-light.addEventListener('change', update);
-document.documentElement.dataset.theme = theme;
-
-export function setThemeChoice(c: ThemeChoice) {
-  choice = c;
-  try {
-    localStorage.setItem(key, c);
-  } catch {
-    // storage is unavailable: the choice lasts until the window closes
-  }
-  update();
-}
+subscribeSettings(applyTheme);
+light.addEventListener('change', applyTheme);
 
 const subscribe = (f: () => void) => {
-  listeners.add(f);
+  const unsubscribe = subscribeSettings(f);
+  light.addEventListener('change', f);
   return () => {
-    listeners.delete(f);
+    unsubscribe();
+    light.removeEventListener('change', f);
   };
 };
 
-export const useTheme = () => useSyncExternalStore(subscribe, () => theme);
-export const useThemeChoice = () => useSyncExternalStore(subscribe, () => choice);
+export const setThemeChoice = (theme: ThemeChoice) => {
+  updateSettings({ theme });
+};
+
+export const useTheme = () => useSyncExternalStore(subscribe, currentTheme);
+export const useThemeChoice = () => useSettings((s) => s.theme);
 
 // useMonacoTheme names the built-in Monaco theme for the current one.
 export const useMonacoTheme = () => (useTheme() === 'light' ? 'vs' : 'vs-dark');

@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import { joinLines, splitIndent, splitList } from './lists';
 import { bindModel, definitionAt } from './providers';
+import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor;
@@ -25,6 +26,7 @@ interface SqlEditorProps {
 export function SqlEditor(props: SqlEditorProps) {
   const { value, path, connId, onChange, onMount, readOnly = false } = props;
   const monacoTheme = useMonacoTheme();
+  const font = useCodeFontOptions();
   // Monaco keeps the first callbacks it is given; route them through refs.
   const runRef = useRef(props.onRun);
   const compileRef = useRef(props.onCompile);
@@ -108,7 +110,7 @@ export function SqlEditor(props: SqlEditorProps) {
       }}
       options={{
         minimap: { enabled: false },
-        fontSize: 14,
+        ...font,
         automaticLayout: true,
         readOnly,
         wordBasedSuggestions: 'off',

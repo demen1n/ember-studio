@@ -71,6 +71,7 @@ func newTestApp(t *testing.T) testApp {
 		Passwords: pw,
 		History:   config.NewHistory(filepath.Join(dir, "history"), 100),
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
+		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
 	}, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	return testApp{App: app, path: path, passwords: pw, logs: logs}

@@ -26,6 +26,7 @@ type Stores struct {
 	Passwords PasswordStore
 	History   *config.History
 	Drafts    *config.Drafts
+	Settings  *config.SettingsFile
 	LogDir    string // where the log files are, for "open logs"
 }
 
@@ -36,6 +37,7 @@ type App struct {
 	passwords PasswordStore
 	history   *config.History
 	drafts    *config.Drafts
+	settings  *config.SettingsFile
 	log       *slog.Logger
 	ops       *diag.Ops
 	logDir    string
@@ -57,6 +59,7 @@ func New(st Stores, log *slog.Logger) *App {
 		passwords: st.Passwords,
 		history:   st.History,
 		drafts:    st.Drafts,
+		settings:  st.Settings,
 		log:       log,
 		ops:       diag.NewOps(log, nil),
 		logDir:    st.LogDir,
