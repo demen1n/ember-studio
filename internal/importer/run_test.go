@@ -48,12 +48,15 @@ func TestStatement(t *testing.T) {
 	sql, _, err = statement(job, 2, true)
 	require.NoError(t, err)
 	assert.Equal(t, `INSERT INTO PEOPLE (ID, FULL_NAME, "Born", SOURCE) VALUES (NEXT VALUE FOR GEN_ID, ?, ?, ?)`, sql, "native types in a batch")
-	job.Fields = append([]Field{{Name: "SUM", Type: fbtypes.Type{Code: fbtypes.CodeInt64, SubType: fbtypes.SubTypeNumeric, Precision: 12, Scale: -2}}}, testFields...)
-	job.Map = append([]FieldMap{{Field: "SUM", Source: FromColumn, Column: 0}}, job.Map...)
+	job.Fields = append([]Field{
+		{Name: "SUM", Type: fbtypes.Type{Code: fbtypes.CodeInt64, SubType: fbtypes.SubTypeNumeric, Precision: 12, Scale: -2}},
+		{Name: "SEEN", Type: fbtypes.Type{Code: fbtypes.CodeTimestampTZ}},
+	}, testFields...)
+	job.Map = append([]FieldMap{{Field: "SUM", Source: FromColumn, Column: 0}, {Field: "SEEN", Source: FromColumn, Column: 1}}, job.Map...)
 	sql, _, err = statement(job, 2, true)
 	require.NoError(t, err)
-	assert.Equal(t, `INSERT INTO PEOPLE ("SUM", ID, FULL_NAME, "Born", SOURCE) VALUES (CAST(? AS VARCHAR(100)), NEXT VALUE FOR GEN_ID, ?, ?, ?)`, sql)
-	job.Fields, job.Map = testFields, job.Map[1:]
+	assert.Equal(t, `INSERT INTO PEOPLE ("SUM", SEEN, ID, FULL_NAME, "Born", SOURCE) VALUES (?, CAST(? AS VARCHAR(100)), NEXT VALUE FOR GEN_ID, ?, ?, ?)`, sql)
+	job.Fields, job.Map = testFields, job.Map[2:]
 
 	job.Mode, job.Match = ModeMerge, []string{"FULL_NAME"}
 	sql, err = SQL(job, 2)

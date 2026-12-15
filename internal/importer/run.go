@@ -111,9 +111,9 @@ func clearSQL(table string) string {
 }
 
 // statement builds the statement of a job and its parameters. For a
-// batch, castText sends parameters of types the driver cannot put in a
-// batch message as text, for the server to convert.
-func statement(job Job, columns int, castText bool) (string, []param, error) {
+// batch, castZoned declares time zone parameters as text, for the server to
+// convert.
+func statement(job Job, columns int, castZoned bool) (string, []param, error) {
 	fields := map[string]Field{}
 	for _, f := range job.Fields {
 		fields[f.Name] = f
@@ -129,7 +129,7 @@ func statement(job Job, columns int, castText bool) (string, []param, error) {
 		if err != nil {
 			return "", nil, err
 		}
-		if p != nil && castText && !native(f.Type) {
+		if p != nil && castZoned && zoned(f.Type) {
 			value = "CAST(? AS VARCHAR(100))"
 		}
 		if value == "" {
@@ -228,17 +228,8 @@ func convert(p param, s string, job Job) (any, error) {
 	return v, nil
 }
 
-// native says whether the driver encodes a value of the type in a batch
-// message itself. It does not scale NUMERIC and DECIMAL and has no binary
-// form for INT128, DECFLOAT and time zones: those go as text.
-func native(t fbtypes.Type) bool {
-	switch t.Code {
-	case fbtypes.CodeSmallint, fbtypes.CodeInteger, fbtypes.CodeInt64:
-		return t.Scale == 0 && t.SubType == 0
-	case fbtypes.CodeFloat, fbtypes.CodeDouble, fbtypes.CodeBoolean, fbtypes.CodeChar, fbtypes.CodeVarchar,
-		fbtypes.CodeDate, fbtypes.CodeTime, fbtypes.CodeTimestamp:
-		return true
-	default:
-		return false
-	}
+// zoned reports a type with a time zone. Its values stay text for the server
+// to parse, and the driver puts only time.Time in such a batch parameter.
+func zoned(t fbtypes.Type) bool {
+	return t.Code == fbtypes.CodeTimeTZ || t.Code == fbtypes.CodeTimestampTZ
 }

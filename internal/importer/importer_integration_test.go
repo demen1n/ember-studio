@@ -242,6 +242,42 @@ func testDryRunAndErrors(t *testing.T, batched bool) {
 	assert.Zero(t, res.Committed)
 }
 
+// Types the driver converts itself in a batch, and time zones, which go as text.
+func TestBatchTypes(t *testing.T) {
+	t.Parallel()
+	srv := fbtest.Servers(t)[0]
+	if srv.Major < 4 {
+		t.Skip("INT128, DECFLOAT and time zones need Firebird 4")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	conn := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, conn, `create table kinds (small numeric(4,2), money numeric(18,4), big numeric(38,2),
+    whole int128, d16 decfloat(16), d34 decfloat(34), seen timestamp with time zone, at_time time with time zone)`)
+
+	data := "small;money;big;whole;d16;d34;seen;at_time\n" +
+		"-1.25;12345678901234.5678;123456789012345678901234567890123456.78;-170141183460469231731687303715884105728;" +
+		"0.1;1.234567890123456789012345678901234;2024-07-01 12:30:15 Europe/Berlin;10:20:30 +05:30\n" +
+		";;;;;;;\n"
+	path := filepath.Join(t.TempDir(), "k.csv")
+	require.NoError(t, os.WriteFile(path, []byte(data), 0o600))
+	file := importer.FileOptions{Path: path, Format: importer.FormatCSV, Encoding: importer.EncodingAuto, Delimiter: ";", Header: true}
+	flds := fields(ctx, t, conn, "KINDS")
+	job := importer.Job{Table: "KINDS", Fields: flds, EmptyNull: true}
+	for i, f := range flds {
+		job.Map = append(job.Map, importer.FieldMap{Field: f.Name, Source: importer.FromColumn, Column: i})
+	}
+
+	res := load(ctx, t, conn, file, job, true)
+	require.NoError(t, res.Err)
+	assert.Equal(t, 2, res.Committed)
+	assert.EqualValues(t, 1, count(ctx, t, conn, `select count(*) from kinds where small = -1.25 and money = 12345678901234.5678
+    and big = 123456789012345678901234567890123456.78 and whole = cast('-170141183460469231731687303715884105728' as int128)
+    and d16 = cast('0.1' as decfloat(16)) and d34 = cast('1.234567890123456789012345678901234' as decfloat(34))
+    and seen = timestamp '2024-07-01 12:30:15 Europe/Berlin' and at_time = time '10:20:30 +05:30'`))
+	assert.EqualValues(t, 1, count(ctx, t, conn, "select count(*) from kinds where small is null and whole is null and d34 is null and seen is null"))
+}
+
 func TestBlobRowByRow(t *testing.T) {
 	t.Parallel()
 	srv := fbtest.Servers(t)[0]

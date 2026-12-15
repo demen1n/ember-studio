@@ -34,8 +34,8 @@ var encodings = map[string]encoding.Encoding{
 }
 
 // CheckText reports text that the driver would not convert to a
-// character set. The driver drops such text silently and sends an empty
-// string, so a value must be checked before it is sent.
+// character set. The driver refuses such text too, but only when the
+// statement runs and without naming the character.
 func CheckText(charset, s string) error {
 	enc := encodings[strings.ToUpper(charset)]
 	if enc == nil {
