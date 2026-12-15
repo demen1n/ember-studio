@@ -33,6 +33,7 @@ export interface CompareOptions {
   kinds: string[];
   ignorePositions: boolean;
   descriptions: boolean;
+  safeTypes: boolean;
 }
 
 export const defaultCompareOptions: CompareOptions = {
@@ -40,6 +41,7 @@ export const defaultCompareOptions: CompareOptions = {
   kinds: kindTitles.map(([k]) => k).filter((k) => k !== 'grant'),
   ignorePositions: false,
   descriptions: false,
+  safeTypes: false,
 };
 
 const newId = () => `c${crypto.randomUUID().slice(0, 8)}`;

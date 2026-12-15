@@ -25,6 +25,9 @@ func (b *builder) prepareTables() {
 		m := b.model(b.src, t)
 		target := b.dstT[name]
 		adoptNames(m, target, b.dstFK[name])
+		if target != nil && b.o.SafeTypes {
+			b.keepColumnTypes(name, m, target)
+		}
 		if target != nil && b.o.IgnorePositions {
 			m.Columns = inOrderOf(m.Columns, target.Columns)
 		}

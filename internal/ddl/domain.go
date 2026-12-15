@@ -113,6 +113,16 @@ func DropDomain(name string) Plan {
 	return p
 }
 
+// TypeLoss says what a type change may lose, "" when it is safe or the
+// server refuses it anyway.
+func TypeLoss(from, to TypeSpec) string {
+	block, danger := typeChange(from, to)
+	if block != "" {
+		return ""
+	}
+	return danger
+}
+
 // Exported pieces of the table script, for scripts that sync databases.
 
 // CreateIndex renders CREATE INDEX, and ALTER INDEX INACTIVE for an

@@ -1090,6 +1090,7 @@ export namespace compare {
 	    kinds: string[];
 	    ignorePositions: boolean;
 	    descriptions: boolean;
+	    safeTypes: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Options(source);
@@ -1100,6 +1101,7 @@ export namespace compare {
 	        this.kinds = source["kinds"];
 	        this.ignorePositions = source["ignorePositions"];
 	        this.descriptions = source["descriptions"];
+	        this.safeTypes = source["safeTypes"];
 	    }
 	}
 	export class Report {

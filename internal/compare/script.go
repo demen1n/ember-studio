@@ -157,6 +157,7 @@ type builder struct {
 	dstFK      map[string][]ddl.ForeignKey
 	readd      map[string]bool        // table NUL foreign key: dropped on the way, to add again
 	retypes    map[string]bool        // domains whose type changes
+	keepTypes  map[string]bool        // domains whose type change is unsafe and not wanted
 	granted    map[right][]meta.Grant // privileges left in the target after the revokes
 }
 
@@ -187,6 +188,8 @@ func (b *builder) domains(drop bool) {
 		sd, sok := b.src.Domain(name)
 		dd, dok := b.dst.Domain(name)
 		switch {
+		case drop && !sok && b.stillUsed(name):
+			b.out.Blocked = append(b.out.Blocked, "домен "+name+" не удаляется: на нём остаётся столбец")
 		case drop && !sok:
 			b.add(ddl.DropDomain(name))
 		case drop:
@@ -197,6 +200,9 @@ func (b *builder) domains(drop bool) {
 			if b.retypes[name] && !b.on(meta.KindTable) && b.inKey(name) {
 				b.out.Blocked = append(b.out.Blocked, "домен "+name+
 					": тип не меняется, пока столбец на нём входит в ключ — включите в скрипт таблицы, ключи снимутся и вернутся")
+				to.Type = from.Type
+			}
+			if b.keepTypes[name] {
 				to.Type = from.Type
 			}
 			b.add(ddl.DiffDomain(from, to, b.major))

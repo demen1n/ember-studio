@@ -11,16 +11,64 @@ import (
 // server refuses that while a column of the domain is in a primary, unique
 // or foreign key.
 func (b *builder) prepareDomains() {
-	b.retypes = map[string]bool{}
+	b.retypes, b.keepTypes = map[string]bool{}, map[string]bool{}
 	if !b.on(meta.KindDomain) {
 		return
 	}
 	for _, name := range names(b.dst, meta.KindDomain) {
 		dd, _ := b.dst.Domain(name)
-		if sd, ok := b.src.Domain(name); ok && ddl.DomainRetypes(b.domain(b.dst, dd), b.domain(b.src, sd)) {
-			b.retypes[name] = true
+		sd, ok := b.src.Domain(name)
+		if !ok {
+			continue
+		}
+		from, to := b.domain(b.dst, dd), b.domain(b.src, sd)
+		if !ddl.DomainRetypes(from, to) {
+			continue
+		}
+		if why := ddl.TypeLoss(from.Type, to.Type); b.o.SafeTypes && why != "" {
+			b.keepTypes[name] = true
+			b.unsafe("домен "+name, why)
+			continue
+		}
+		b.retypes[name] = true
+	}
+}
+
+// unsafe reports a type change left out by Options.SafeTypes.
+func (b *builder) unsafe(what, why string) {
+	b.out.Blocked = append(b.out.Blocked, what+": тип не меняется, разрешены только безопасные изменения ("+why+")")
+}
+
+// keepColumnTypes gives the columns of a source table the types of the
+// target where a change may lose data, for Options.SafeTypes.
+func (b *builder) keepColumnTypes(name string, m, target *ddl.Table) {
+	st, _ := b.src.Table(name)
+	dt, _ := b.dst.Table(name)
+	// With the types of domains, which the models leave out.
+	from, to := ddl.FromMeta(b.dst, dt), ddl.FromMeta(b.src, st)
+	for i := range m.Columns {
+		n := &m.Columns[i]
+		o := column(target, n.Name)
+		if o == nil || !ddl.TypeChanges(o, n) {
+			continue
+		}
+		if why := ddl.TypeLoss(column(from, n.Name).Type, column(to, n.Name).Type); why != "" {
+			n.Domain, n.Type, n.Collation = o.Domain, o.Type, o.Collation
+			if b.on(meta.KindTable) {
+				b.unsafe("столбец "+name+"."+n.Name, why)
+			}
 		}
 	}
+}
+
+// stillUsed reports whether a column keeps a domain that the source lacks.
+func (b *builder) stillUsed(domain string) bool {
+	for _, t := range b.srcT {
+		if slices.ContainsFunc(t.Columns, func(c ddl.Column) bool { return c.Domain == domain }) {
+			return true
+		}
+	}
+	return false
 }
 
 // onRetyped reports whether one of the columns of a target table is on a

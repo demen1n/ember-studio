@@ -60,6 +60,16 @@ export function CompareOptionsBar({ options: o, onChange }: CompareOptionsBarPro
         />{' '}
         сравнивать описания
       </label>
+      <label title="Изменения типов, которые могут потерять данные, скрипт перечислит, но не выполнит">
+        <input
+          type="checkbox"
+          checked={o.safeTypes}
+          onChange={(e) => {
+            onChange({ ...o, safeTypes: e.target.checked });
+          }}
+        />{' '}
+        в скрипте только безопасные изменения типов
+      </label>
     </div>
   );
 }

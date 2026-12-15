@@ -259,3 +259,36 @@ func TestScriptDomainKeys(t *testing.T) {
 	}
 	assert.Empty(t, compare.BuildScript(src, after, o, major).Statements, "nothing left to do")
 }
+
+// TestScriptSafeTypes: type changes that may lose data are left out on
+// demand, the rest of the script still applies.
+func TestScriptSafeTypes(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	srv := fbtest.Servers(t)[0]
+	a := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, a, "create domain d_sum as numeric(10,1)", "create domain d_name as varchar(20)",
+		"create table t (a d_sum, b numeric(10,1), c numeric(10,1), d d_name)")
+	conn := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, conn, "create domain d_sum as numeric(10,2)", "create domain d_name as varchar(10)",
+		"create domain d_old as numeric(10,2)", "create table t (a d_sum, b numeric(10,2), c d_old, d d_name)")
+	src, dst := load(ctx, t, a), load(ctx, t, conn)
+	major := conn.Info().Version.Major
+
+	all := compare.BuildScript(src, dst, compare.Options{}, major)
+	assert.Empty(t, all.Blocked)
+	assert.Contains(t, all.Text(), "ALTER DOMAIN D_SUM TYPE NUMERIC(10,1)")
+
+	o := compare.Options{SafeTypes: true}
+	sc := compare.BuildScript(src, dst, o, major)
+	blocked := strings.Join(sc.Blocked, "\n")
+	for _, what := range []string{"домен D_SUM: ", "столбец T.B: ", "столбец T.C: ", "домен D_OLD не удаляется"} {
+		assert.Contains(t, blocked, what)
+	}
+	assert.Len(t, sc.Blocked, 4)
+	require.Len(t, sc.Statements, 1)
+	assert.Equal(t, "ALTER DOMAIN D_NAME TYPE VARCHAR(20)", sc.Statements[0].SQL)
+	apply(ctx, t, conn, sc.Text())
+	assert.Empty(t, compare.BuildScript(src, load(ctx, t, conn), o, major).Statements, "nothing left to do")
+}
