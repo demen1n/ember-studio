@@ -1,46 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { RelationDetails } from '../../wailsjs/go/api/App';
-import type { api } from '../../wailsjs/go/models';
-import { errorText } from '../../shared/errors';
 import { ResultGrid, type Row } from '../results/ResultGrid';
-import { fieldColumns, indexColumns, keyColumns, triggerColumns } from './columns';
+import { TriggersTab } from '../table-editor/TriggersTab';
+import { fieldColumns } from './columns';
 import { DdlView } from './DdlView';
+import { useRelationDetails } from './useRelationDetails';
 
-type Tab = 'fields' | 'keys' | 'indices' | 'triggers' | 'ddl';
+type Tab = 'fields' | 'triggers' | 'ddl';
 
 const tabTitles: Record<Tab, string> = {
   fields: 'Поля',
-  keys: 'Ключи',
-  indices: 'Индексы',
   triggers: 'Триггеры',
   ddl: 'DDL',
 };
 
+const tabs: Tab[] = ['fields', 'triggers', 'ddl'];
+
 interface RelationCardProps {
   connId: string;
-  kind: string;
   name: string;
+  onOpenObject: (kind: string, name: string) => void;
 }
 
 // The generated models are classes; the grid takes plain rows.
 const rows = (list: object[]) => list as Row[];
 
-export function RelationCard({ connId, kind, name }: RelationCardProps) {
-  const [details, setDetails] = useState<api.RelationDetails>();
-  const [error, setError] = useState('');
+// RelationCard shows a view; tables have their own editor.
+export function RelationCard({ connId, name, onOpenObject }: RelationCardProps) {
   const [tab, setTab] = useState<Tab>('fields');
 
-  useEffect(() => {
-    RelationDetails(connId, kind, name).then(setDetails, (e: unknown) => {
-      setError(errorText(e));
-    });
-  }, [connId, kind, name]);
-
-  const tabs: Tab[] =
-    kind === 'table'
-      ? ['fields', 'keys', 'indices', 'triggers', 'ddl']
-      : ['fields', 'triggers', 'ddl'];
+  const { details, error } = useRelationDetails(connId, 'view', name, tab);
 
   return (
     <div className="object-card">
@@ -67,14 +56,10 @@ export function RelationCard({ connId, kind, name }: RelationCardProps) {
         {details && tab === 'fields' && (
           <ResultGrid columns={fieldColumns} rows={rows(details.fields)} />
         )}
-        {details && tab === 'keys' && <ResultGrid columns={keyColumns} rows={rows(details.keys)} />}
-        {details && tab === 'indices' && (
-          <ResultGrid columns={indexColumns} rows={rows(details.indices)} />
-        )}
         {details && tab === 'triggers' && (
-          <ResultGrid columns={triggerColumns} rows={rows(details.triggers)} />
+          <TriggersTab connId={connId} list={details.triggers} onOpen={onOpenObject} />
         )}
-        {tab === 'ddl' && <DdlView connId={connId} kind={kind} name={name} />}
+        {tab === 'ddl' && <DdlView connId={connId} kind="view" name={name} />}
       </div>
     </div>
   );

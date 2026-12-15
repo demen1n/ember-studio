@@ -1307,6 +1307,12 @@ button.danger {
   background: var(--border);
 }
 
+.splitter.horizontal {
+  width: auto;
+  height: 5px;
+  cursor: row-resize;
+}
+
 body.dragging {
   user-select: none;
   cursor: col-resize;
@@ -1473,10 +1479,6 @@ input.num {
   margin: 4px 8px;
 }
 
-.te-block {
-  border-bottom: 1px solid var(--border);
-}
-
 .te-line textarea.grow {
   flex: 1;
   min-width: 240px;
@@ -1526,6 +1528,80 @@ button.link {
   display: flex;
   flex-direction: column;
   height: 100%;
+}
+
+.te-triggers .te-scroll {
+  min-height: 60px;
+}
+
+.te-trigger-source {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.te-trigger-source .ddl {
+  flex: 1;
+  min-height: 0;
+}
+
+.te-grid tr.group td {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.te-grid tr.group.none td {
+  font-weight: normal;
+  color: var(--muted);
+  cursor: default;
+}
+
+.te-grid tr.item {
+  cursor: pointer;
+}
+
+.te-grid tr.item td:first-child {
+  padding-left: 28px;
+}
+
+.te-grid tr.locked td {
+  color: var(--muted);
+}
+
+.te-grid td.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-grid td select,
+.te-grid td textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+/* the column picker: as wide as its +, not as the longest name */
+.te-grid .chips select {
+  width: 40px;
+}
+
+.te-grid td textarea {
+  display: block;
+  width: 100%;
+  font-family: var(--mono, monospace);
+  resize: vertical;
+}
+
+.key-mark {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--warn);
+}
+
+.te-empty {
+  padding: 8px;
+  color: var(--muted);
 }
 
 .te-script {
