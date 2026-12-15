@@ -35,7 +35,8 @@ type Statement struct {
 //     nothing, package bodies are dropped; views only in the target go.
 //  2. Sequences, exceptions and roles are created and altered.
 //  3. Foreign keys that the source lacks or that stand in the way of a
-//     changing key, and indices to re-create are dropped; domains are
+//     changing key, keys over domains that change their type, and indices
+//     to re-create are dropped; domains are
 //     created and altered; new and changed routines get their headers as
 //     stubs; tables change; domains only in the target go; indices and
 //     foreign keys are created.
@@ -52,6 +53,7 @@ func BuildScript(src, dst *meta.Schema, o Options, major int) Script {
 		kinds = Kinds
 	}
 	b := &builder{src: src, dst: dst, o: o, major: major, kinds: kinds}
+	b.prepareDomains()
 	b.prepareTables()
 	b.prepareCode()
 	if b.on(KindGrant) {
@@ -78,6 +80,9 @@ func (b *builder) structure() {
 		b.dropIndices()
 	}
 	if b.on(meta.KindDomain) {
+		if b.on(meta.KindTable) {
+			b.dropDomainKeys()
+		}
 		b.domains(false)
 	}
 	b.stubs()
@@ -151,6 +156,8 @@ type builder struct {
 	srcFK      map[string][]ddl.ForeignKey
 	dstFK      map[string][]ddl.ForeignKey
 	readd      map[string]bool        // table NUL foreign key: dropped on the way, to add again
+	retypes    map[string]bool        // domains whose type changes
+	keepTypes  map[string]bool        // domains whose type change is unsafe and not wanted
 	granted    map[right][]meta.Grant // privileges left in the target after the revokes
 }
 
@@ -181,40 +188,24 @@ func (b *builder) domains(drop bool) {
 		sd, sok := b.src.Domain(name)
 		dd, dok := b.dst.Domain(name)
 		switch {
+		case drop && !sok && b.stillUsed(name):
+			b.out.Blocked = append(b.out.Blocked, "домен "+name+" не удаляется: на нём остаётся столбец")
 		case drop && !sok:
 			b.add(ddl.DropDomain(name))
 		case drop:
 		case !dok:
 			b.add(ddl.DiffDomain(nil, b.domain(b.src, sd), b.major))
 		case sok:
-			b.add(ddl.DiffDomain(b.domain(b.dst, dd), b.domain(b.src, sd), b.major))
-			if sd.Type != dd.Type {
-				b.keyDomain(name)
+			from, to := b.domain(b.dst, dd), b.domain(b.src, sd)
+			if b.retypes[name] && !b.on(meta.KindTable) && b.inKey(name) {
+				b.out.Blocked = append(b.out.Blocked, "домен "+name+
+					": тип не меняется, пока столбец на нём входит в ключ — включите в скрипт таблицы, ключи снимутся и вернутся")
+				to.Type = from.Type
 			}
-		}
-	}
-}
-
-// keyDomain warns about the key columns on a domain whose type changes:
-// the server does not change it under a primary, unique or foreign key.
-func (b *builder) keyDomain(domain string) {
-	for _, name := range names(b.dst, meta.KindTable) {
-		t := b.dstT[name]
-		keys := slices.Clone(t.Uniques)
-		if t.PrimaryKey != nil {
-			keys = append(keys, *t.PrimaryKey)
-		}
-		for _, fk := range b.dstFK[name] {
-			keys = append(keys, ddl.Key{Columns: fk.Columns})
-		}
-		for _, k := range keys {
-			for _, c := range k.Columns {
-				if col := column(t, c); col != nil && col.Domain == domain {
-					b.out.Warnings = append(b.out.Warnings, "домен "+domain+" меняет тип, а столбец "+name+"."+c+
-						" на нём входит в ключ: сервер откажет — снимите ключ на время смены типа")
-					return
-				}
+			if b.keepTypes[name] {
+				to.Type = from.Type
 			}
+			b.add(ddl.DiffDomain(from, to, b.major))
 		}
 	}
 }

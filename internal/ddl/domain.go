@@ -79,6 +79,12 @@ func DiffDomain(from, to *Domain, major int) Plan {
 	return p
 }
 
+// DomainRetypes reports whether DiffDomain changes the type of a domain.
+func DomainRetypes(from, to *Domain) bool {
+	block, _ := typeChange(from.Type, to.Type)
+	return from.Collation == to.Collation && from.Type != to.Type && block == ""
+}
+
 func createDomain(d *Domain, p *Plan) {
 	var b strings.Builder
 	b.WriteString("CREATE DOMAIN " + q(d.Name) + " AS " + d.Type.SQL())
@@ -105,6 +111,16 @@ func DropDomain(name string) Plan {
 	var p Plan
 	p.add("DROP DOMAIN " + q(name))
 	return p
+}
+
+// TypeLoss says what a type change may lose, "" when it is safe or the
+// server refuses it anyway.
+func TypeLoss(from, to TypeSpec) string {
+	block, danger := typeChange(from, to)
+	if block != "" {
+		return ""
+	}
+	return danger
 }
 
 // Exported pieces of the table script, for scripts that sync databases.

@@ -25,6 +25,9 @@ func (b *builder) prepareTables() {
 		m := b.model(b.src, t)
 		target := b.dstT[name]
 		adoptNames(m, target, b.dstFK[name])
+		if target != nil && b.o.SafeTypes {
+			b.keepColumnTypes(name, m, target)
+		}
 		if target != nil && b.o.IgnorePositions {
 			m.Columns = inOrderOf(m.Columns, target.Columns)
 		}
@@ -115,14 +118,15 @@ func inOrderOf(cols, target []ddl.Column) []ddl.Column {
 // dropForeignKeys drops the foreign keys of the target that the source
 // does not have, or has otherwise, and those that stand in the way of the
 // tables: over a column whose type changes or onto a key that changes.
-// Those of dropped tables go with them.
+// Those of dropped tables go first too: such tables may reference each
+// other.
 func (b *builder) dropForeignKeys() {
 	b.readd = map[string]bool{}
 	for _, name := range names(b.dst, meta.KindTable) {
-		if b.srcT[name] == nil {
-			continue
-		}
 		for _, fk := range b.dstFK[name] {
+			if b.srcT[name] == nil && fk.RefTable == name && !b.onRetyped(b.dstT[name], slices.Concat(fk.Columns, fk.RefColumns)) {
+				continue // goes with the table
+			}
 			kept := slices.ContainsFunc(b.srcFK[name], func(s ddl.ForeignKey) bool { return s.Name == fk.Name && sameFK(s, fk) })
 			if kept && !b.blocks(name, fk) {
 				continue
@@ -150,10 +154,17 @@ func (b *builder) blocks(table string, fk ddl.ForeignKey) bool {
 }
 
 // retyped reports whether the type of one of the columns of a table
-// changes; a column the source lacks counts too.
+// changes, its own or that of its domain; a column the source lacks counts
+// too.
 func (b *builder) retyped(table string, cols []string) bool {
 	dt, st := b.dstT[table], b.srcT[table]
-	if dt == nil || st == nil {
+	if dt == nil {
+		return false
+	}
+	if b.onRetyped(dt, cols) {
+		return true
+	}
+	if st == nil {
 		return false
 	}
 	return slices.ContainsFunc(cols, func(name string) bool {

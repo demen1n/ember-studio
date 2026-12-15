@@ -35,6 +35,7 @@ type Options struct {
 	Kinds           []meta.Kind `json:"kinds"`           // empty: all of Kinds
 	IgnorePositions bool        `json:"ignorePositions"` // the order of table columns
 	Descriptions    bool        `json:"descriptions"`    // compare COMMENT ON
+	SafeTypes       bool        `json:"safeTypes"`       // the script leaves out type changes that may lose data
 }
 
 // Item is an object of a report with its DDL in both databases: "" where

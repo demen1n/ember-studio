@@ -205,22 +205,90 @@ func TestScriptCode(t *testing.T) {
 	o := compare.Options{Descriptions: true}
 
 	sc := compare.BuildScript(src, dst, o, conn.Info().Version.Major)
-	require.Len(t, sc.Blocked, 1)
-	assert.Contains(t, sc.Blocked[0], "SEQ_START", "START WITH of a sequence does not change in place")
+	assert.Empty(t, sc.Blocked)
 	text := sc.Text()
 	t.Log(text)
+	assert.NotContains(t, text, "SEQ_START", "START WITH is not compared")
+	assert.Contains(t, text, "CREATE SEQUENCE SEQ_NEW START WITH 1 INCREMENT BY 1")
 	apply(ctx, t, conn, text)
 
 	after := load(ctx, t, conn)
 	r, err := compare.Run(ctx, src, after, o)
 	require.NoError(t, err)
 	for _, it := range r.Items {
-		if it.Name == "SEQ_START" {
-			assert.Equal(t, compare.Differs, it.Status, "blocked")
-			continue
-		}
 		assert.Equal(t, compare.Same, it.Status, "%s %s\nsource:\n%s\ntarget:\n%s", it.Kind, it.Name, it.Source, it.Target)
 	}
 	again := compare.BuildScript(src, after, o, conn.Info().Version.Major)
 	assert.Empty(t, again.Statements, "nothing left to do")
+}
+
+// TestScriptDomainKeys: the type of a domain changes under primary, unique
+// and foreign keys, with data in the tables.
+func TestScriptDomainKeys(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	srv := fbtest.Servers(t)[0]
+	src := schemaOf(ctx, t, srv, "domains_source.sql")
+	dst, conn := dbOf(ctx, t, srv, "domains_target.sql")
+	major := conn.Info().Version.Major
+
+	// Without the tables their keys stay, and so do the types.
+	alone := compare.BuildScript(src, dst, compare.Options{Kinds: []meta.Kind{meta.KindDomain}}, major)
+	assert.Empty(t, alone.Statements)
+	assert.Len(t, alone.Blocked, 3)
+
+	o := compare.Options{}
+	sc := compare.BuildScript(src, dst, o, major)
+	require.Len(t, sc.Blocked, 1)
+	assert.Contains(t, sc.Blocked[0], "D_LESS", "the server does not narrow an integer")
+	text := sc.Text()
+	t.Log(text)
+	assert.NotContains(t, text, "ALTER TABLE LESS", "its key stays: the domain does not change")
+	apply(ctx, t, conn, text)
+
+	after := load(ctx, t, conn)
+	r, err := compare.Run(ctx, src, after, o)
+	require.NoError(t, err)
+	for _, it := range r.Items {
+		want := compare.Same
+		if it.Name == "D_LESS" {
+			want = compare.Differs
+		}
+		assert.Equal(t, want, it.Status, "%s %s\nsource:\n%s\ntarget:\n%s", it.Kind, it.Name, it.Source, it.Target)
+	}
+	assert.Empty(t, compare.BuildScript(src, after, o, major).Statements, "nothing left to do")
+}
+
+// TestScriptSafeTypes: type changes that may lose data are left out on
+// demand, the rest of the script still applies.
+func TestScriptSafeTypes(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	srv := fbtest.Servers(t)[0]
+	a := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, a, "create domain d_sum as numeric(10,1)", "create domain d_name as varchar(20)",
+		"create table t (a d_sum, b numeric(10,1), c numeric(10,1), d d_name)")
+	conn := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, conn, "create domain d_sum as numeric(10,2)", "create domain d_name as varchar(10)",
+		"create domain d_old as numeric(10,2)", "create table t (a d_sum, b numeric(10,2), c d_old, d d_name)")
+	src, dst := load(ctx, t, a), load(ctx, t, conn)
+	major := conn.Info().Version.Major
+
+	all := compare.BuildScript(src, dst, compare.Options{}, major)
+	assert.Empty(t, all.Blocked)
+	assert.Contains(t, all.Text(), "ALTER DOMAIN D_SUM TYPE NUMERIC(10,1)")
+
+	o := compare.Options{SafeTypes: true}
+	sc := compare.BuildScript(src, dst, o, major)
+	blocked := strings.Join(sc.Blocked, "\n")
+	for _, what := range []string{"домен D_SUM: ", "столбец T.B: ", "столбец T.C: ", "домен D_OLD не удаляется"} {
+		assert.Contains(t, blocked, what)
+	}
+	assert.Len(t, sc.Blocked, 4)
+	require.Len(t, sc.Statements, 1)
+	assert.Equal(t, "ALTER DOMAIN D_NAME TYPE VARCHAR(20)", sc.Statements[0].SQL)
+	apply(ctx, t, conn, sc.Text())
+	assert.Empty(t, compare.BuildScript(src, load(ctx, t, conn), o, major).Statements, "nothing left to do")
 }

@@ -13,7 +13,9 @@ type DefinitionOptions struct {
 
 // Definition returns the DDL of one object on its own, for comparing
 // databases: a table without its indices and triggers, which are objects
-// of their own; the rest as CreateScript.
+// of their own; a sequence without START WITH, which only matters to a new
+// one and does not change without losing the current value; the rest as
+// CreateScript.
 func (s *Schema) Definition(kind Kind, name string, o DefinitionOptions) ([]Statement, error) {
 	var out []Statement
 	if kind == KindTable && s.Has(kind, name) {
@@ -29,6 +31,10 @@ func (s *Schema) Definition(kind Kind, name string, o DefinitionOptions) ([]Stat
 		if out, err = s.CreateScript(kind, name); err != nil {
 			return nil, err
 		}
+	}
+	if kind == KindGenerator {
+		g := s.generator(name)
+		out[0] = stmt("CREATE SEQUENCE %s INCREMENT BY %d", q(g.Name), g.Increment)
 	}
 	if !o.Comments {
 		out = slices.DeleteFunc(out, func(st Statement) bool { return isComment(st.SQL) })
