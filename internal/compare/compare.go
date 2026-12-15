@@ -27,7 +27,7 @@ const (
 var Kinds = []meta.Kind{
 	meta.KindDomain, meta.KindTable, meta.KindIndex, meta.KindView, meta.KindProcedure,
 	meta.KindFunction, meta.KindPackage, meta.KindTrigger, meta.KindGenerator,
-	meta.KindException, meta.KindRole,
+	meta.KindException, meta.KindRole, KindGrant,
 }
 
 // Options of a comparison.
@@ -64,6 +64,10 @@ func Run(ctx context.Context, src, dst *meta.Schema, o Options) (Report, error) 
 	out := Report{Items: []Item{}}
 	for _, k := range Kinds {
 		if !slices.Contains(kinds, k) {
+			continue
+		}
+		if k == KindGrant {
+			out.Items = append(out.Items, compareGrants(src, dst)...)
 			continue
 		}
 		for _, name := range union(names(src, k), names(dst, k)) {

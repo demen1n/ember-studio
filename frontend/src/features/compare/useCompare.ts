@@ -26,6 +26,7 @@ export const kindTitles: [string, string][] = [
   ['generator', 'Генераторы'],
   ['exception', 'Исключения'],
   ['role', 'Роли'],
+  ['grant', 'Права'],
 ];
 
 export interface CompareOptions {
@@ -35,7 +36,8 @@ export interface CompareOptions {
 }
 
 export const defaultCompareOptions: CompareOptions = {
-  kinds: kindTitles.map(([k]) => k),
+  // Privileges on demand: databases often differ in users on purpose.
+  kinds: kindTitles.map(([k]) => k).filter((k) => k !== 'grant'),
   ignorePositions: false,
   descriptions: false,
 };

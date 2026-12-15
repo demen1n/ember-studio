@@ -26,7 +26,9 @@ type Statement struct {
 }
 
 // BuildScript builds the script that brings dst in line with src on a
-// server of a major version, in phases:
+// server of a major version. Privileges that the source lacks are revoked
+// first and those that the target lacks are granted last; between them, in
+// phases:
 //
 //  1. Code that changes or goes lets go of everything: triggers are
 //     dropped, views, procedures and functions become stubs that read
@@ -52,12 +54,18 @@ func BuildScript(src, dst *meta.Schema, o Options, major int) Script {
 	b := &builder{src: src, dst: dst, o: o, major: major, kinds: kinds}
 	b.prepareTables()
 	b.prepareCode()
+	if b.on(KindGrant) {
+		b.revokes()
+	}
 	b.detach()
 	b.createSimple()
 	b.structure()
 	b.code()
 	b.dropCode()
 	b.dropSimple()
+	if b.on(KindGrant) {
+		b.grants()
+	}
 	return b.out
 }
 
@@ -142,7 +150,8 @@ type builder struct {
 	srcT, dstT map[string]*ddl.Table
 	srcFK      map[string][]ddl.ForeignKey
 	dstFK      map[string][]ddl.ForeignKey
-	readd      map[string]bool // table NUL foreign key: dropped on the way, to add again
+	readd      map[string]bool        // table NUL foreign key: dropped on the way, to add again
+	granted    map[right][]meta.Grant // privileges left in the target after the revokes
 }
 
 func (b *builder) on(k meta.Kind) bool { return slices.Contains(b.kinds, k) }

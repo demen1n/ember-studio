@@ -104,6 +104,7 @@ func (l *loader) load(ctx context.Context) (*Schema, error) {
 		{"generators", l.loadGenerators},
 		{"exceptions", l.loadExceptions},
 		{"roles", l.loadRoles},
+		{"grants", l.loadGrants},
 	}
 	for _, step := range steps {
 		start := time.Now()
@@ -114,6 +115,7 @@ func (l *loader) load(ctx context.Context) (*Schema, error) {
 		l.log.Debug("meta.load step", "step", step.name, "rows", l.rows, "took", time.Since(start))
 	}
 	s.sort()
+	slices.SortFunc(s.Grants, CompareGrants)
 	return s, nil
 }
 

@@ -243,10 +243,5 @@ func commentsOf(s *meta.Schema, k meta.Kind, name string) map[string]string {
 }
 
 func sortedKeys(m map[string]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
+	return slices.Sorted(maps.Keys(m))
 }
