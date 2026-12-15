@@ -262,12 +262,20 @@ export function SaveScriptFile(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['SaveScriptFile'](arg1, arg2, arg3, arg4);
 }
 
+export function SaveSettings(arg1) {
+  return window['go']['api']['App']['SaveSettings'](arg1);
+}
+
 export function SearchMetadata(arg1, arg2, arg3) {
   return window['go']['api']['App']['SearchMetadata'](arg1, arg2, arg3);
 }
 
 export function SelectQuery(arg1) {
   return window['go']['api']['App']['SelectQuery'](arg1);
+}
+
+export function Settings() {
+  return window['go']['api']['App']['Settings']();
 }
 
 export function StartImport(arg1, arg2, arg3, arg4) {

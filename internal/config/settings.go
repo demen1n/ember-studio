@@ -1,0 +1,85 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"sync"
+)
+
+// Settings are the choices that belong to the program, not to a profile.
+// A zero value means that nothing was chosen: the frontend has the
+// defaults. Fields of other versions are ignored.
+type Settings struct {
+	Theme    string   `json:"theme"` // light, dark or system
+	CodeFont CodeFont `json:"codeFont"`
+	GridFont GridFont `json:"gridFont"`
+	// Panels are sizes in pixels and flags (0, 1) of panels, by name.
+	Panels map[string]int `json:"panels"`
+}
+
+// CodeFont is the font of editors and other SQL texts.
+type CodeFont struct {
+	Family    string `json:"family"` // empty for the bundled font
+	Size      int    `json:"size"`
+	Ligatures bool   `json:"ligatures"`
+}
+
+// GridFont is the font of data grids.
+type GridFont struct {
+	Family string `json:"family"` // empty as the interface, "code" as the code
+	Size   int    `json:"size"`
+}
+
+// SettingsFile keeps the settings in a JSON file.
+type SettingsFile struct {
+	path string
+	mu   sync.Mutex
+}
+
+// NewSettingsFile returns the settings kept at path.
+func NewSettingsFile(path string) *SettingsFile {
+	return &SettingsFile{path: path}
+}
+
+// Load reads the settings; zero ones if there is no file. A file that is
+// not valid JSON is put aside as <path>.bad, so that the next save does not
+// destroy what somebody edited by hand, and the error is returned once.
+func (f *SettingsFile) Load() (Settings, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	empty := Settings{Panels: map[string]int{}}
+	data, err := os.ReadFile(f.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return empty, nil
+	}
+	if err != nil {
+		return empty, fmt.Errorf("read settings: %w", err)
+	}
+	var s Settings
+	if err := json.Unmarshal(data, &s); err != nil {
+		return empty, errors.Join(fmt.Errorf("parse settings: %w", err), os.Rename(f.path, f.path+".bad"))
+	}
+	if s.Panels == nil {
+		s.Panels = empty.Panels
+	}
+	return s, nil
+}
+
+// Save replaces the settings.
+func (f *SettingsFile) Save(s Settings) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode settings: %w", err)
+	}
+	if err := writeFile(f.path, append(data, '\n')); err != nil {
+		return fmt.Errorf("save settings: %w", err)
+	}
+	return nil
+}
