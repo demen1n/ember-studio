@@ -32,6 +32,7 @@ type Conn struct {
 	tx       TxMode
 	ddlLock  time.Duration
 	info     ServerInfo
+	params   Params // holds the password: for CreateTemp only
 }
 
 // Open connects to the database and reads the server info.
@@ -47,7 +48,7 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 	}
 	c := &Conn{
 		db: db, target: p.Target(), charset: charset, readOnly: p.ReadOnly,
-		tx: p.Tx, ddlLock: p.DDLLockTimeout,
+		tx: p.Tx, ddlLock: p.DDLLockTimeout, params: p,
 	}
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close()

@@ -17,6 +17,7 @@ type Params struct {
 	Password string
 	Role     string
 	Charset  string // connection charset, e.g. UTF8 or WIN1251
+	PageSize int    // of a database to create; 0 for the default of the server
 	ReadOnly bool   // every transaction is started READ ONLY
 	// Tx are the settings of data transactions: editor tabs, data loads
 	// and saves.
@@ -60,6 +61,10 @@ func (p Params) dsn() string {
 	}
 	if p.Role != "" {
 		q.Set("role", p.Role)
+	}
+
+	if p.PageSize != 0 {
+		q.Set("page_size", strconv.Itoa(p.PageSize))
 	}
 
 	u := url.URL{
