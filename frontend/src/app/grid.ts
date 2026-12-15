@@ -33,6 +33,8 @@ function gridTheme(scheme: 'light' | 'dark', fontSize: number): Theme {
       cellHorizontalPaddingScale: 0.8,
       wrapperBorderRadius: 0,
       borderRadius: 2,
+      columnBorder: true,
+      headerColumnBorder: true,
     });
     cache.set(id, t);
   }
