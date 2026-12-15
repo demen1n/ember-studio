@@ -334,8 +334,10 @@ button:disabled {
 
 /* dialogs */
 
+/* Above the grids: their headers and pinned columns have a z-index. */
 .modal-backdrop {
   position: fixed;
+  z-index: 100;
   inset: 0;
   display: flex;
   align-items: center;
@@ -347,8 +349,11 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  width: 460px;
+  box-sizing: border-box;
+  width: 494px;
+  max-height: 100vh;
   padding: 16px;
+  overflow: auto;
   background: var(--panel);
   border: 1px solid var(--overlay-border);
   border-radius: 6px;
