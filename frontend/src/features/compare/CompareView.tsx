@@ -1,10 +1,9 @@
-import { DiffEditor } from '@monaco-editor/react';
 import { useState } from 'react';
 
 import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api, compare } from '../../wailsjs/go/models';
+import { DiffView } from '../../shared/DiffView';
 import { errorText } from '../../shared/errors';
-import { useMonacoTheme } from '../../app/theme';
 import { formatMs } from '../import/model';
 import { CompareOptionsBar } from './CompareOptionsBar';
 import {
@@ -30,7 +29,6 @@ const itemKey = (it: compare.Item) => `${it.kind}\u0000${it.name}`;
 // another open one (the target): a report by object and the DDL of both. A
 // script file can be the source instead; then this database can be the target.
 export function CompareView({ connId, connections, onOpenScript }: CompareViewProps) {
-  const monacoTheme = useMonacoTheme();
   const [file, setFile] = useState<ScriptSource>();
   const targets = file ? connections : connections.filter((c) => c.id !== connId);
   const [targetId, setTargetId] = useState('');
@@ -231,18 +229,7 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
                 <span>Источник — {sourceName}</span>
               </div>
               <div className="compare-editor">
-                <DiffEditor
-                  language="sql"
-                  theme={monacoTheme}
-                  original={current.target}
-                  modified={current.source}
-                  options={{
-                    readOnly: true,
-                    renderSideBySide: true,
-                    minimap: { enabled: false },
-                    automaticLayout: true,
-                  }}
-                />
+                <DiffView original={current.target} modified={current.source} />
               </div>
             </>
           ) : (

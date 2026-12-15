@@ -1970,3 +1970,31 @@ input.mono {
 .status-differs {
   color: var(--warn);
 }
+
+/* version history of a routine */
+
+.version-history {
+  display: flex;
+  height: 100%;
+}
+
+.version-list {
+  flex: none;
+  overflow: auto;
+}
+
+.version-list .te-grid tbody tr {
+  cursor: pointer;
+}
+
+.version-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.version-text .text {
+  flex: 1;
+  min-height: 0;
+}

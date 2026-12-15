@@ -5,6 +5,7 @@ import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
 import type { Goto } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
 import { DepsView } from './DepsView';
+import { HistoryView } from '../history/HistoryView';
 import { TriggerFormView } from './TriggerFormView';
 import { type RoutineEvents, routineText, useRoutine } from './useRoutine';
 
@@ -20,6 +21,7 @@ interface RoutineEditorProps {
 }
 
 const depsTab = -1;
+const historyTab = -2;
 
 // RoutineEditor edits and compiles a procedure, function, package or trigger.
 export function RoutineEditor(props: RoutineEditorProps) {
@@ -132,6 +134,15 @@ export function RoutineEditor(props: RoutineEditorProps) {
         >
           Зависимости
         </button>
+        <button
+          type="button"
+          className={tab === historyTab ? 'active' : ''}
+          onClick={() => {
+            setTab(historyTab);
+          }}
+        >
+          История
+        </button>
       </div>
       <div className="routine-body">
         {base.parts.map((p, i) => (
@@ -159,6 +170,16 @@ export function RoutineEditor(props: RoutineEditorProps) {
             name={base.name}
             revision={base.stamp}
             onOpen={onOpenObject}
+          />
+        )}
+        {tab === historyTab && (
+          <HistoryView
+            key={base.name}
+            connId={connId}
+            kind={kind}
+            name={base.name}
+            revision={base.stamp}
+            partTitles={base.parts.map((p) => p.title)}
           />
         )}
       </div>

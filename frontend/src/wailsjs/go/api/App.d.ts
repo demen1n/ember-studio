@@ -9,6 +9,7 @@ import {complete} from '../models';
 import {config} from '../models';
 import {ddl} from '../models';
 import {search} from '../models';
+import {history} from '../models';
 
 export function AutoMapImport(arg1:Array<string>,arg2:Array<importer.Field>):Promise<Array<importer.FieldMap>>;
 
@@ -80,6 +81,8 @@ export function NewTable():Promise<ddl.Table>;
 
 export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
 
+export function ObjectHistory(arg1:string,arg2:string,arg3:string):Promise<api.ObjectHistory>;
+
 export function OpenLogs():Promise<void>;
 
 export function OpenRoutine(arg1:string,arg2:string,arg3:string):Promise<meta.Routine>;
@@ -143,3 +146,5 @@ export function TableEditorInfo(arg1:string):Promise<api.TableEditorInfo>;
 export function TestConnection(arg1:api.ProfileInput):Promise<api.ServerInfo>;
 
 export function Version():Promise<string>;
+
+export function VersionText(arg1:string,arg2:number):Promise<history.Text>;

@@ -1,8 +1,6 @@
-import { DiffEditor } from '@monaco-editor/react';
-
+import { DiffView } from '../../shared/DiffView';
 import type { meta } from '../../wailsjs/go/models';
 import { type Review, routineText } from './useRoutine';
-import { useMonacoTheme } from '../../app/theme';
 
 interface CompileDialogProps {
   review: Review;
@@ -21,7 +19,6 @@ export function CompileDialog({
   onTakeServer,
   onCancel,
 }: CompileDialogProps) {
-  const monacoTheme = useMonacoTheme();
   const { server, changed } = review;
   const original = server
     ? routineText(
@@ -45,18 +42,7 @@ export function CompileDialog({
           <span>В редакторе</span>
         </div>
         <div className="diff-view">
-          <DiffEditor
-            language="sql"
-            theme={monacoTheme}
-            original={original}
-            modified={edited}
-            options={{
-              readOnly: true,
-              renderSideBySide: true,
-              minimap: { enabled: false },
-              automaticLayout: true,
-            }}
-          />
+          <DiffView original={original} modified={edited} />
         </div>
         <div className="actions">
           {changed && server && (

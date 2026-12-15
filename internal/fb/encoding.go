@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
@@ -51,4 +52,29 @@ func CheckText(charset, s string) error {
 		}
 	}
 	return fmt.Errorf("%s: %w", charset, ErrUnencodable)
+}
+
+// DecodeText converts bytes of an unknown character set, such as text in a
+// binary BLOB, and returns the character set it took: UTF8 when the bytes
+// are valid UTF-8, otherwise the first of charsets that has a conversion.
+// Text in a one-byte character set is hardly ever valid UTF-8. For plain
+// ASCII, and when nothing fits, the returned character set is empty.
+func DecodeText(b []byte, charsets ...string) (text, charset string) {
+	if utf8.Valid(b) {
+		if utf8.RuneCount(b) != len(b) {
+			charset = "UTF8"
+		}
+		return string(b), charset
+	}
+	for _, cs := range charsets {
+		cs = strings.ToUpper(cs)
+		enc := encodings[cs]
+		if enc == nil {
+			continue
+		}
+		if out, err := enc.NewDecoder().Bytes(b); err == nil {
+			return string(out), cs
+		}
+	}
+	return strings.ToValidUTF8(string(b), "\uFFFD"), ""
 }

@@ -31,3 +31,31 @@ func TestCheckText(t *testing.T) {
 		assert.Contains(t, err.Error(), "«"+tt.bad+"»")
 	}
 }
+
+func TestDecodeText(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name          string
+		in            string
+		charsets      []string
+		text, charset string
+	}{
+		{name: "ascii", in: "AS BEGIN END", charsets: []string{"WIN1251"}, text: "AS BEGIN END"},
+		{name: "utf8 wins", in: "чай", charsets: []string{"WIN1251"}, text: "чай", charset: "UTF8"},
+		{name: "database charset", in: "\xf7\xe0\xe9", charsets: []string{"win1251"}, text: "чай", charset: "WIN1251"},
+		{
+			name: "connection charset after an unknown one", in: "\xf7\xe0\xe9", charsets: []string{"UTF8", "WIN1251"},
+			text: "чай", charset: "WIN1251",
+		},
+		{name: "nothing fits", in: "a\xf7b", charsets: []string{"UTF8", "NONE"}, text: "a\uFFFDb"},
+		{name: "empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			text, charset := DecodeText([]byte(tt.in), tt.charsets...)
+			assert.Equal(t, tt.text, text)
+			assert.Equal(t, tt.charset, charset)
+		})
+	}
+}

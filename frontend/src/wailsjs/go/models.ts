@@ -547,6 +547,40 @@ export namespace api {
 	        this.index = source["index"];
 	    }
 	}
+	export class ObjectHistory {
+	    available: boolean;
+	    versions: history.Version[];
+	    current: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ObjectHistory(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = source["available"];
+	        this.versions = this.convertValues(source["versions"], history.Version);
+	        this.current = source["current"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Page {
 	    rows: any[][];
 	    more: boolean;
@@ -1707,6 +1741,47 @@ export namespace fbtypes {
 	        this.Precision = source["Precision"];
 	        this.Scale = source["Scale"];
 	        this.SegmentSize = source["SegmentSize"];
+	    }
+	}
+
+}
+
+export namespace history {
+	
+	export class Text {
+	    sql: string;
+	    charset: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Text(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sql = source["sql"];
+	        this.charset = source["charset"];
+	    }
+	}
+	export class Version {
+	    id: number;
+	    time: string;
+	    user: string;
+	    address: string;
+	    part: number;
+	    size: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Version(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.time = source["time"];
+	        this.user = source["user"];
+	        this.address = source["address"];
+	        this.part = source["part"];
+	        this.size = source["size"];
 	    }
 	}
 
