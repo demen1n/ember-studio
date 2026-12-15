@@ -79,6 +79,12 @@ func DiffDomain(from, to *Domain, major int) Plan {
 	return p
 }
 
+// DomainRetypes reports whether DiffDomain changes the type of a domain.
+func DomainRetypes(from, to *Domain) bool {
+	block, _ := typeChange(from.Type, to.Type)
+	return from.Collation == to.Collation && from.Type != to.Type && block == ""
+}
+
 func createDomain(d *Domain, p *Plan) {
 	var b strings.Builder
 	b.WriteString("CREATE DOMAIN " + q(d.Name) + " AS " + d.Type.SQL())
