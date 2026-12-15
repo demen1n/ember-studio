@@ -7,6 +7,7 @@ import {compare} from '../models';
 import {meta} from '../models';
 import {complete} from '../models';
 import {config} from '../models';
+import {monitor} from '../models';
 import {ddl} from '../models';
 import {search} from '../models';
 import {history} from '../models';
@@ -24,6 +25,8 @@ export function CancelImport(arg1:string,arg2:string):Promise<void>;
 export function CancelScript(arg1:string,arg2:string):Promise<void>;
 
 export function CancelSearch(arg1:string):Promise<void>;
+
+export function CancelStatement(arg1:string,arg2:number):Promise<void>;
 
 export function CheckRoutine(arg1:string,arg2:string,arg3:string,arg4:string):Promise<api.RoutineCheck>;
 
@@ -51,6 +54,8 @@ export function Dependencies(arg1:string,arg2:string,arg3:string):Promise<meta.D
 
 export function Disconnect(arg1:string):Promise<void>;
 
+export function DisconnectAttachment(arg1:string,arg2:number):Promise<void>;
+
 export function Drafts(arg1:string):Promise<Array<config.Draft>>;
 
 export function DropDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
@@ -74,6 +79,10 @@ export function ImportSQL(arg1:string,arg2:importer.Job,arg3:number):Promise<str
 export function ImportTarget(arg1:string,arg2:string):Promise<api.ImportTarget>;
 
 export function LogClient(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function Monitor(arg1:string):Promise<monitor.Snapshot>;
+
+export function MonitorStatement(arg1:string,arg2:number):Promise<monitor.StatementText>;
 
 export function NewRoutine(arg1:string):Promise<meta.Routine>;
 

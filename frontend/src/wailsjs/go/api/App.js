@@ -30,6 +30,10 @@ export function CancelSearch(arg1) {
   return window['go']['api']['App']['CancelSearch'](arg1);
 }
 
+export function CancelStatement(arg1, arg2) {
+  return window['go']['api']['App']['CancelStatement'](arg1, arg2);
+}
+
 export function CheckRoutine(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CheckRoutine'](arg1, arg2, arg3, arg4);
 }
@@ -82,6 +86,10 @@ export function Disconnect(arg1) {
   return window['go']['api']['App']['Disconnect'](arg1);
 }
 
+export function DisconnectAttachment(arg1, arg2) {
+  return window['go']['api']['App']['DisconnectAttachment'](arg1, arg2);
+}
+
 export function Drafts(arg1) {
   return window['go']['api']['App']['Drafts'](arg1);
 }
@@ -128,6 +136,14 @@ export function ImportTarget(arg1, arg2) {
 
 export function LogClient(arg1, arg2, arg3) {
   return window['go']['api']['App']['LogClient'](arg1, arg2, arg3);
+}
+
+export function Monitor(arg1) {
+  return window['go']['api']['App']['Monitor'](arg1);
+}
+
+export function MonitorStatement(arg1, arg2) {
+  return window['go']['api']['App']['MonitorStatement'](arg1, arg2);
 }
 
 export function NewRoutine(arg1) {

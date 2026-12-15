@@ -8,6 +8,7 @@ import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import { asEnv } from '../connections/env';
 import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
+import { MonitorView } from '../monitoring/MonitorView';
 import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
@@ -128,6 +129,13 @@ export function Workspace(props: WorkspaceProps) {
         </button>
         <button
           type="button"
+          title="Подключения, транзакции и запросы на сервере"
+          onClick={docs.openMonitor}
+        >
+          ◔ Мониторинг
+        </button>
+        <button
+          type="button"
           disabled={busy}
           title="Закрыть соединение и открыть заново; вкладки остаются"
           onClick={() => {
@@ -245,6 +253,14 @@ export function Workspace(props: WorkspaceProps) {
                   onOpenScript={(connId, name, text) => {
                     onOpenIn({ connId, kind: 'script', name, text, seq: Date.now() });
                   }}
+                />
+              )}
+              {d.type === 'monitor' && (
+                <MonitorView
+                  connId={connection.id}
+                  prod={env === 'prod'}
+                  readOnly={connection.readOnly}
+                  visible={!hidden && d.id === active?.id}
                 />
               )}
               {d.type === 'object' && (

@@ -1086,6 +1086,7 @@ button.link {
 }
 
 button.danger {
+  color: var(--on-accent);
   background: var(--danger);
   border-color: var(--danger);
 }
@@ -1997,4 +1998,48 @@ input.mono {
 .version-text .text {
   flex: 1;
   min-height: 0;
+}
+
+/* monitoring */
+
+.monitor-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.monitor-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+.monitor-detail {
+  flex: none;
+  overflow: auto;
+}
+
+.monitor-detail pre {
+  margin: 0;
+  padding: 0 8px 8px;
+  font-family: var(--mono, monospace);
+  white-space: pre-wrap;
+}
+
+.monitor-database {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+.monitor-database dt {
+  color: var(--muted);
+}
+
+.monitor-database dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
