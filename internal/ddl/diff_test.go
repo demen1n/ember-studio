@@ -95,6 +95,15 @@ func TestDiff(t *testing.T) {
 			want: []string{"ALTER TABLE ORDERS ALTER COLUMN QTY TYPE BIGINT"},
 		},
 		{
+			name: "key column type: the key is re-created around it",
+			edit: func(t *Table) { t.Columns[0].Type.Name = "BIGINT" },
+			want: []string{
+				"ALTER TABLE ORDERS DROP CONSTRAINT PK_ORDERS",
+				"ALTER TABLE ORDERS ALTER COLUMN ID TYPE BIGINT",
+				"ALTER TABLE ORDERS ADD CONSTRAINT PK_ORDERS PRIMARY KEY (ID)",
+			},
+		},
+		{
 			name:    "integer to smallint is impossible",
 			edit:    func(t *Table) { t.Columns[2].Type.Name = "SMALLINT" },
 			blocked: "не уменьшает целую часть",
@@ -264,6 +273,26 @@ func TestDiff(t *testing.T) {
 				assert.Contains(t, strings.Join(p.Blocked, "\n"), tt.blocked)
 			}
 		})
+	}
+}
+
+// TestDiffRetypedForeignKey: a foreign key over a column whose type
+// changes, or over a key of its own table that does, is re-created.
+func TestDiffRetypedForeignKey(t *testing.T) {
+	t.Parallel()
+	from := base()
+	from.Columns = append(from.Columns, intCol("PARENT"))
+	from.ForeignKeys = []ForeignKey{{Name: "FK_PARENT", Columns: []string{"PARENT"}, RefTable: "ORDERS", RefColumns: []string{"ID"}}}
+	for _, col := range []int{0, 3} {
+		to := clonedTable(from)
+		to.Columns[col].Type.Name = "BIGINT"
+		stmts := Diff(from, to, 5).Statements
+		got := make([]string, 0, len(stmts))
+		for _, s := range stmts {
+			got = append(got, s.SQL)
+		}
+		assert.Contains(t, got, "ALTER TABLE ORDERS DROP CONSTRAINT FK_PARENT", col)
+		assert.Equal(t, "ALTER TABLE ORDERS ADD CONSTRAINT FK_PARENT FOREIGN KEY (PARENT) REFERENCES ORDERS (ID)", got[len(got)-1], col)
 	}
 }
 

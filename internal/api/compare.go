@@ -49,12 +49,11 @@ func (a *App) CompareSchemas(compareID, sourceID, targetID string, o compare.Opt
 // SyncScript is the script that brings the target in line with the
 // source, as text for the script runner, with what it holds.
 type SyncScript struct {
-	Text       string      `json:"text"`
-	Statements int         `json:"statements"`
-	Dangerous  int         `json:"dangerous"`
-	Blocked    []string    `json:"blocked"`
-	Warnings   []string    `json:"warnings"`
-	Pending    []meta.Kind `json:"pending"`
+	Text       string   `json:"text"`
+	Statements int      `json:"statements"`
+	Dangerous  int      `json:"dangerous"`
+	Blocked    []string `json:"blocked"`
+	Warnings   []string `json:"warnings"`
 }
 
 // CompareScript builds the script that brings the target in line with the
@@ -83,7 +82,7 @@ func (a *App) CompareScript(compareID, sourceID, targetID string, o compare.Opti
 	sc := compare.BuildScript(srcS, dstS, o, dst.conn.Info().Version.Major)
 	out := SyncScript{
 		Text: sc.Text(), Statements: len(sc.Statements),
-		Blocked: nonNil(sc.Blocked), Warnings: nonNil(sc.Warnings), Pending: nonNil(sc.Pending),
+		Blocked: nonNil(sc.Blocked), Warnings: nonNil(sc.Warnings),
 	}
 	for _, st := range sc.Statements {
 		if st.Danger != "" {

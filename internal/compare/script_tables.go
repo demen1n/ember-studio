@@ -113,26 +113,81 @@ func inOrderOf(cols, target []ddl.Column) []ddl.Column {
 }
 
 // dropForeignKeys drops the foreign keys of the target that the source
-// does not have, or has otherwise; those of dropped tables go with them.
+// does not have, or has otherwise, and those that stand in the way of the
+// tables: over a column whose type changes or onto a key that changes.
+// Those of dropped tables go with them.
 func (b *builder) dropForeignKeys() {
+	b.readd = map[string]bool{}
 	for _, name := range names(b.dst, meta.KindTable) {
 		if b.srcT[name] == nil {
 			continue
 		}
 		for _, fk := range b.dstFK[name] {
-			if !slices.ContainsFunc(b.srcFK[name], func(s ddl.ForeignKey) bool { return s.Name == fk.Name && sameFK(s, fk) }) {
-				b.sql("ALTER TABLE " + ddl.Quote(name) + " DROP CONSTRAINT " + ddl.Quote(fk.Name))
+			kept := slices.ContainsFunc(b.srcFK[name], func(s ddl.ForeignKey) bool { return s.Name == fk.Name && sameFK(s, fk) })
+			if kept && !b.blocks(name, fk) {
+				continue
+			}
+			b.sql("ALTER TABLE " + ddl.Quote(name) + " DROP CONSTRAINT " + ddl.Quote(fk.Name))
+			if kept {
+				b.readd[name+"\x00"+fk.Name] = true
 			}
 		}
 	}
 }
 
-// addForeignKeys adds the foreign keys the target lacks, once every table
-// exists.
+// blocks reports whether a foreign key of the target, the same in the
+// source, keeps the tables from changing: the server neither changes the
+// type of its columns nor drops the key it references.
+func (b *builder) blocks(table string, fk ddl.ForeignKey) bool {
+	if b.retyped(table, fk.Columns) || b.retyped(fk.RefTable, fk.RefColumns) {
+		return true
+	}
+	dt, st := b.dstT[fk.RefTable], b.srcT[fk.RefTable]
+	if dt == nil || st == nil {
+		return false
+	}
+	return keyName(dt, fk.RefColumns) != keyName(st, fk.RefColumns)
+}
+
+// retyped reports whether the type of one of the columns of a table
+// changes; a column the source lacks counts too.
+func (b *builder) retyped(table string, cols []string) bool {
+	dt, st := b.dstT[table], b.srcT[table]
+	if dt == nil || st == nil {
+		return false
+	}
+	return slices.ContainsFunc(cols, func(name string) bool {
+		o, n := column(dt, name), column(st, name)
+		return o != nil && (n == nil || ddl.TypeChanges(o, n))
+	})
+}
+
+func column(t *ddl.Table, name string) *ddl.Column {
+	if i := slices.IndexFunc(t.Columns, func(c ddl.Column) bool { return c.Name == name }); i >= 0 {
+		return &t.Columns[i]
+	}
+	return nil
+}
+
+// keyName names the primary or unique key of a table over the columns,
+// with its kind; "" when there is none.
+func keyName(t *ddl.Table, cols []string) string {
+	if k := t.PrimaryKey; k != nil && slices.Equal(k.Columns, cols) {
+		return "PRIMARY KEY " + k.Name
+	}
+	if i := slices.IndexFunc(t.Uniques, func(k ddl.Key) bool { return slices.Equal(k.Columns, cols) }); i >= 0 {
+		return "UNIQUE " + t.Uniques[i].Name
+	}
+	return ""
+}
+
+// addForeignKeys adds the foreign keys the target lacks and those dropped
+// on the way, once every table exists.
 func (b *builder) addForeignKeys() {
 	for _, name := range names(b.src, meta.KindTable) {
 		for i, fk := range b.srcFK[name] {
-			if fk.Name != "" && slices.ContainsFunc(b.dstFK[name], func(d ddl.ForeignKey) bool { return d.Name == fk.Name && sameFK(d, fk) }) {
+			same := fk.Name != "" && slices.ContainsFunc(b.dstFK[name], func(d ddl.ForeignKey) bool { return d.Name == fk.Name && sameFK(d, fk) })
+			if same && !b.readd[name+"\x00"+fk.Name] {
 				continue
 			}
 			b.sql("ALTER TABLE " + ddl.Quote(name) + " ADD " + ddl.ForeignKeySQL(&b.srcFK[name][i]))

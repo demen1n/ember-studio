@@ -81,13 +81,31 @@ func (d *differ) indices() {
 	}
 }
 
+// sameKey compares keys; a key over a column whose type changes is
+// re-created: the server does not change the type of a key column.
 func (d *differ) sameKey(o, n Key) bool {
-	return o.Name == n.Name && slices.Equal(d.renamed(o.Columns), n.Columns)
+	return o.Name == n.Name && slices.Equal(d.renamed(o.Columns), n.Columns) && !d.retyped(o.Columns)
 }
 
 func (d *differ) sameFK(o, n ForeignKey) bool {
+	self := o.RefTable == d.old.Name && d.retyped(o.RefColumns)
 	return o.Name == n.Name && slices.Equal(d.renamed(o.Columns), n.Columns) && o.RefTable == n.RefTable &&
-		slices.Equal(o.RefColumns, n.RefColumns) && o.OnUpdate == n.OnUpdate && o.OnDelete == n.OnDelete
+		slices.Equal(o.RefColumns, n.RefColumns) && o.OnUpdate == n.OnUpdate && o.OnDelete == n.OnDelete &&
+		!d.retyped(o.Columns) && !self
+}
+
+// retyped reports whether the type of one of the old columns changes.
+func (d *differ) retyped(cols []string) bool {
+	return slices.ContainsFunc(cols, func(name string) bool {
+		n := d.matched[name]
+		o := d.oldColumn(name)
+		return n != nil && o != nil && TypeChanges(o, n)
+	})
+}
+
+// TypeChanges reports whether turning column o into n changes its type.
+func TypeChanges(o, n *Column) bool {
+	return o.Computed == "" && n.Computed == "" && (o.Domain != n.Domain || o.Type != n.Type)
 }
 
 // sameIndex compares what needs a new index; activity and description are

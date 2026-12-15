@@ -154,9 +154,8 @@ func TestScript(t *testing.T) {
 	dst, conn := dbOf(ctx, t, srv, "target.sql")
 	kinds := []meta.Kind{meta.KindDomain, meta.KindTable, meta.KindIndex}
 
-	sc := compare.BuildScript(src, dst, compare.Options{}, conn.Info().Version.Major)
+	sc := compare.BuildScript(src, dst, compare.Options{Kinds: kinds}, conn.Info().Version.Major)
 	assert.Empty(t, sc.Blocked)
-	assert.Contains(t, sc.Pending, meta.KindProcedure, "routines come in the next parts")
 	var dangers []string
 	for _, st := range sc.Statements {
 		if st.Danger != "" {
@@ -169,13 +168,7 @@ func TestScript(t *testing.T) {
 	assert.Less(t, strings.Index(text, "DROP TABLE ONLY_DST"), strings.Index(text, "DROP DOMAIN D_OLD"), "the domain goes after its table")
 	assert.Less(t, strings.Index(text, "CREATE TABLE ONLY_SRC"), strings.Index(text, "ADD FOREIGN KEY (CLIENT_ID)"))
 
-	var stmts []string
-	for _, it := range script.Parse(text) {
-		if it.Kind == script.Exec {
-			stmts = append(stmts, it.SQL)
-		}
-	}
-	fbtest.Exec(ctx, t, conn, stmts...)
+	apply(ctx, t, conn, text)
 
 	after := load(ctx, t, conn)
 	r, err := compare.Run(ctx, src, after, compare.Options{Kinds: kinds})
@@ -184,5 +177,50 @@ func TestScript(t *testing.T) {
 		assert.Equal(t, compare.Same, it.Status, "%s %s\nsource:\n%s\ntarget:\n%s", it.Kind, it.Name, it.Source, it.Target)
 	}
 	again := compare.BuildScript(src, after, compare.Options{Kinds: kinds}, conn.Info().Version.Major)
+	assert.Empty(t, again.Statements, "nothing left to do")
+}
+
+// apply runs a sync script on the target.
+func apply(ctx context.Context, t *testing.T, conn *fb.Conn, text string) {
+	t.Helper()
+	var stmts []string
+	for _, it := range script.Parse(text) {
+		if it.Kind == script.Exec {
+			stmts = append(stmts, it.SQL)
+		}
+	}
+	fbtest.Exec(ctx, t, conn, stmts...)
+}
+
+// TestScriptCode: views, routines, packages, triggers, sequences,
+// exceptions and roles, ordered so that the target applies the script
+// with every kind of dependency between them in the way.
+func TestScriptCode(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	srv := fbtest.Servers(t)[0]
+	src := schemaOf(ctx, t, srv, "code_source.sql")
+	dst, conn := dbOf(ctx, t, srv, "code_target.sql")
+	o := compare.Options{Descriptions: true}
+
+	sc := compare.BuildScript(src, dst, o, conn.Info().Version.Major)
+	require.Len(t, sc.Blocked, 1)
+	assert.Contains(t, sc.Blocked[0], "SEQ_START", "START WITH of a sequence does not change in place")
+	text := sc.Text()
+	t.Log(text)
+	apply(ctx, t, conn, text)
+
+	after := load(ctx, t, conn)
+	r, err := compare.Run(ctx, src, after, o)
+	require.NoError(t, err)
+	for _, it := range r.Items {
+		if it.Name == "SEQ_START" {
+			assert.Equal(t, compare.Differs, it.Status, "blocked")
+			continue
+		}
+		assert.Equal(t, compare.Same, it.Status, "%s %s\nsource:\n%s\ntarget:\n%s", it.Kind, it.Name, it.Source, it.Target)
+	}
+	again := compare.BuildScript(src, after, o, conn.Info().Version.Major)
 	assert.Empty(t, again.Statements, "nothing left to do")
 }
