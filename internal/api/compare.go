@@ -16,34 +16,37 @@ const compareTimeout = 15 * time.Minute
 // ErrSameConnection is returned for a database compared with itself.
 var ErrSameConnection = errors.New("source and target are the same connection")
 
-// CompareSchemas compares the structure of two open connections: the
-// source is the model, the target the database to bring in line with it.
-// Both schemas are read whole, with bodies, past the cache. compareID names
-// the run for CancelCompare.
-func (a *App) CompareSchemas(compareID, sourceID, targetID string, o compare.Options) (_ compare.Report, err error) {
-	sp := a.op("meta.compare", sourceID, "kinds", len(o.Kinds))
-	defer func() { sp.End(err, errAttrs) }()
-	if sourceID == targetID {
-		return compare.Report{}, ErrSameConnection
-	}
-	src, err := a.session(sourceID)
-	if err != nil {
-		return compare.Report{}, err
-	}
-	dst, err := a.session(targetID)
-	if err != nil {
-		return compare.Report{}, err
-	}
+// CompareSource is the model of a comparison: an open connection or, when
+// ConnID is empty, the text of a script that creates a database.
+type CompareSource struct {
+	ConnID string `json:"connId"`
+	Script string `json:"script"`
+}
 
+// CompareReport is a report with notes about a script as the source.
+type CompareReport struct {
+	Items   []compare.Item `json:"items"`
+	Skipped int            `json:"skipped"` // statements of the script that are not structure
+	Warning string         `json:"warning"` // a temporary database left on the server
+}
+
+// CompareSchemas compares the structure of a source, the model, with an
+// open connection, the target to bring in line with it. Both schemas are
+// read whole, with bodies, past the cache. A script runs in a temporary
+// database on the server of the target. compareID names the run for
+// CancelCompare.
+func (a *App) CompareSchemas(compareID string, source CompareSource, targetID string, o compare.Options) (_ CompareReport, err error) {
+	sp := a.op("meta.compare", targetID, "kinds", len(o.Kinds), "script", source.ConnID == "")
+	defer func() { sp.End(err, errAttrs) }()
 	ctx, done := a.startCompare(compareID)
 	defer done()
-	srcS, dstS, err := loadPair(ctx, src, dst)
+	p, err := a.loadPair(ctx, source, targetID)
 	if err != nil {
-		return compare.Report{}, err
+		return CompareReport{}, err
 	}
-	rep, err := compare.Run(ctx, srcS, dstS, o)
+	rep, err := compare.Run(ctx, p.src, p.dst, o)
 	sp.Add("objects", len(rep.Items))
-	return rep, err
+	return CompareReport{Items: rep.Items, Skipped: p.skipped, Warning: p.warning}, err
 }
 
 // SyncScript is the script that brings the target in line with the
@@ -54,35 +57,25 @@ type SyncScript struct {
 	Dangerous  int      `json:"dangerous"`
 	Blocked    []string `json:"blocked"`
 	Warnings   []string `json:"warnings"`
+	Warning    string   `json:"warning"` // as in CompareReport
 }
 
 // CompareScript builds the script that brings the target in line with the
 // source, for the kinds of o. Both schemas are read again: the script
 // follows the databases as they are now, not the last report. Nothing runs.
-func (a *App) CompareScript(compareID, sourceID, targetID string, o compare.Options) (_ SyncScript, err error) {
-	sp := a.op("meta.compare.script", sourceID, "kinds", len(o.Kinds))
+func (a *App) CompareScript(compareID string, source CompareSource, targetID string, o compare.Options) (_ SyncScript, err error) {
+	sp := a.op("meta.compare.script", targetID, "kinds", len(o.Kinds), "script", source.ConnID == "")
 	defer func() { sp.End(err, errAttrs) }()
-	if sourceID == targetID {
-		return SyncScript{}, ErrSameConnection
-	}
-	src, err := a.session(sourceID)
-	if err != nil {
-		return SyncScript{}, err
-	}
-	dst, err := a.session(targetID)
-	if err != nil {
-		return SyncScript{}, err
-	}
 	ctx, done := a.startCompare(compareID)
 	defer done()
-	srcS, dstS, err := loadPair(ctx, src, dst)
+	p, err := a.loadPair(ctx, source, targetID)
 	if err != nil {
 		return SyncScript{}, err
 	}
-	sc := compare.BuildScript(srcS, dstS, o, dst.conn.Info().Version.Major)
+	sc := compare.BuildScript(p.src, p.dst, o, p.major)
 	out := SyncScript{
 		Text: sc.Text(), Statements: len(sc.Statements),
-		Blocked: nonNil(sc.Blocked), Warnings: nonNil(sc.Warnings),
+		Blocked: nonNil(sc.Blocked), Warnings: nonNil(sc.Warnings), Warning: p.warning,
 	}
 	for _, st := range sc.Statements {
 		if st.Danger != "" {
@@ -107,19 +100,47 @@ func (a *App) startCompare(compareID string) (context.Context, func()) {
 	}
 }
 
+// schemaPair is what a comparison works on.
+type schemaPair struct {
+	src, dst *meta.Schema
+	major    int // server version of the target
+	skipped  int
+	warning  string
+}
+
 // loadPair reads both schemas whole, in parallel.
-func loadPair(ctx context.Context, src, dst *session) (srcS, dstS *meta.Schema, err error) {
+func (a *App) loadPair(ctx context.Context, source CompareSource, targetID string) (p schemaPair, err error) {
+	if source.ConnID == targetID {
+		return p, ErrSameConnection
+	}
+	dst, err := a.session(targetID)
+	if err != nil {
+		return p, err
+	}
+	p.major = dst.conn.Info().Version.Major
+	loadSource := func() (err error) {
+		p.src, p.skipped, p.warning, err = a.scriptSchema(ctx, dst, source.Script)
+		return err
+	}
+	if source.ConnID != "" {
+		src, err := a.session(source.ConnID)
+		if err != nil {
+			return p, err
+		}
+		loadSource = func() (err error) {
+			p.src, err = src.meta.Full(ctx)
+			return err
+		}
+	}
+
 	var (
 		wg             sync.WaitGroup
 		srcErr, dstErr error
 	)
-	wg.Go(func() { srcS, srcErr = src.meta.Full(ctx) })
-	wg.Go(func() { dstS, dstErr = dst.meta.Full(ctx) })
+	wg.Go(func() { srcErr = loadSource() })
+	wg.Go(func() { p.dst, dstErr = dst.meta.Full(ctx) })
 	wg.Wait()
-	if err := errors.Join(srcErr, dstErr); err != nil {
-		return nil, nil, err
-	}
-	return srcS, dstS, nil
+	return p, errors.Join(srcErr, dstErr)
 }
 
 // CancelCompare stops a running comparison; CompareSchemas returns the error.

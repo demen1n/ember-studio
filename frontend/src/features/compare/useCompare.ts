@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 
 import { CancelCompare, CompareSchemas, CompareScript } from '../../wailsjs/go/api/App';
-import { type api, compare } from '../../wailsjs/go/models';
+import { api, compare } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 
 export type Status = 'source' | 'target' | 'differs' | 'same';
@@ -44,11 +44,21 @@ export const defaultCompareOptions: CompareOptions = {
   safeTypes: false,
 };
 
+const sourceOf = (connId: string, file?: ScriptSource) =>
+  api.CompareSource.createFrom(file ? { connId: '', script: file.text } : { connId, script: '' });
+
 const newId = () => `c${crypto.randomUUID().slice(0, 8)}`;
 
-// useCompare runs comparisons of a source connection with a target.
-export function useCompare(sourceId: string) {
-  const [report, setReport] = useState<compare.Report>();
+// ScriptSource is a script file that serves as the source.
+export interface ScriptSource {
+  name: string;
+  text: string;
+}
+
+// useCompare runs comparisons of a source, a connection or a script, with a
+// target connection.
+export function useCompare(connId: string, file?: ScriptSource) {
+  const [report, setReport] = useState<api.CompareReport>();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState('');
   const [took, setTook] = useState(0);
@@ -61,7 +71,7 @@ export function useCompare(sourceId: string) {
       setRunning(true);
       setError('');
       const started = performance.now();
-      CompareSchemas(id, sourceId, targetId, compare.Options.createFrom(o))
+      CompareSchemas(id, sourceOf(connId, file), targetId, compare.Options.createFrom(o))
         .then(
           (r) => {
             if (runId.current !== id) return;
@@ -76,7 +86,7 @@ export function useCompare(sourceId: string) {
           if (runId.current === id) setRunning(false);
         });
     },
-    [sourceId],
+    [connId, file],
   );
 
   // script builds the sync script of the target; undefined when it failed
@@ -88,7 +98,12 @@ export function useCompare(sourceId: string) {
       setRunning(true);
       setError('');
       try {
-        return await CompareScript(id, sourceId, targetId, compare.Options.createFrom(o));
+        return await CompareScript(
+          id,
+          sourceOf(connId, file),
+          targetId,
+          compare.Options.createFrom(o),
+        );
       } catch (e: unknown) {
         if (runId.current === id) setError(errorText(e));
         return undefined;
@@ -96,12 +111,18 @@ export function useCompare(sourceId: string) {
         if (runId.current === id) setRunning(false);
       }
     },
-    [sourceId],
+    [connId, file],
   );
 
   const cancel = useCallback(() => {
     if (runId.current !== '') void CancelCompare(runId.current);
   }, []);
 
-  return { report, running, error, took, run, script, cancel };
+  // reset forgets the report: it is of another source.
+  const reset = useCallback(() => {
+    setReport(undefined);
+    setError('');
+  }, []);
+
+  return { report, running, error, took, run, script, cancel, reset, setError };
 }

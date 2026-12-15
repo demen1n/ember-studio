@@ -52,12 +52,13 @@ type session struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
-	mu      sync.Mutex
-	docs    map[string]*query.Doc // editor transactions by editor ID
-	index   *complete.Index       // completion index of indexOf
-	indexOf *meta.Schema
-	runs    map[string]context.CancelFunc // running scripts and loads by run ID
-	imports map[string]*importReport      // failed rows of finished loads
+	mu       sync.Mutex
+	docs     map[string]*query.Doc // editor transactions by editor ID
+	index    *complete.Index       // completion index of indexOf
+	indexOf  *meta.Schema
+	runs     map[string]context.CancelFunc // running scripts and loads by run ID
+	imports  map[string]*importReport      // failed rows of finished loads
+	scriptOf keptSchema                    // of the last script compared
 }
 
 // doc returns the execution state of an editor, creating it, and the key

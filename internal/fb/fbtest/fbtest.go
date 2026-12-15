@@ -53,9 +53,8 @@ func Servers(t testing.TB) []Server {
 }
 
 // CreateDB creates a fresh database with the given default charset on srv
-// and returns its params. The driver cannot drop a database: make test-int
-// removes the database directory, the docker stand discards it with the
-// container.
+// and returns its params. The database is dropped at the end of the test:
+// connections to it must be closed by then.
 func CreateDB(ctx context.Context, t testing.TB, srv Server, charset string) fb.Params {
 	t.Helper()
 
@@ -82,6 +81,11 @@ func CreateDB(ctx context.Context, t testing.TB, srv Server, charset string) fb.
 		Charset:  charset,
 	}
 	require.NoError(t, fb.CreateDatabase(ctx, p))
+	t.Cleanup(func() {
+		if err := fb.DropDatabase(context.WithoutCancel(ctx), p); err != nil {
+			t.Errorf("drop the test database: %v", err)
+		}
+	})
 	return p
 }
 
