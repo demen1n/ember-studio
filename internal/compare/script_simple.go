@@ -1,7 +1,6 @@
 package compare
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/demen1n/ember-studio/internal/ddl"
@@ -33,19 +32,10 @@ func (b *builder) createSimple() {
 	}
 }
 
-// alterGenerator changes the increment of a sequence. The server changes
-// its START WITH only by re-creating it, which loses the current value.
+// alterGenerator changes the increment of a sequence.
 func (b *builder) alterGenerator(name string) {
-	s, _ := b.src.Generator(name)
-	d, _ := b.dst.Generator(name)
-	if s.Increment != d.Increment {
-		b.sql("ALTER SEQUENCE " + ddl.Quote(name) + " INCREMENT BY " + strconv.FormatInt(s.Increment, 10))
-	}
-	if s.Start != d.Start {
-		b.out.Blocked = append(b.out.Blocked, fmt.Sprintf(
-			"последовательность %s: START WITH %d вместо %d меняется только пересозданием, а оно сбрасывает текущее значение",
-			name, s.Start, d.Start))
-	}
+	g, _ := b.src.Generator(name)
+	b.sql("ALTER SEQUENCE " + ddl.Quote(name) + " INCREMENT BY " + strconv.FormatInt(g.Increment, 10))
 	b.syncComments(meta.KindGenerator, name, false)
 }
 
