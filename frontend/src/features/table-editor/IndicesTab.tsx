@@ -1,149 +1,86 @@
 import type { api } from '../../wailsjs/go/models';
-import { ColumnList } from './ColumnList';
+import { EditorGrid } from './EditorGrid';
+import { ConstraintIndexRow, IndexRow } from './IndexRows';
 import { type Index, type Table, uniqueName } from './model';
 
 interface IndicesTabProps {
   info: api.TableEditorInfo;
   table: Table;
+  details?: api.RelationDetails; // what the server has; none for a new table
   onChange: (t: Table) => void;
 }
 
-// IndicesTab edits the indices that do not belong to constraints.
-export function IndicesTab({ info, table, onChange }: IndicesTabProps) {
+const gridColumns = [
+  { title: '', width: 32 },
+  { title: 'Индекс', width: 240 },
+  { title: 'На поле' },
+  { title: 'Выражение', width: 170 },
+  { title: 'Условие', width: 170 },
+  { title: 'Уникальный', width: 94 },
+  { title: 'Активный', width: 78 },
+  { title: 'Сортировка', width: 150 },
+  { title: 'Статистика', width: 100 },
+  { title: 'Описание', width: 160 },
+  { title: '', width: 28 },
+];
+
+const newIndex = (name: string): Index => ({
+  name,
+  unique: false,
+  descending: false,
+  active: true,
+  columns: [],
+  expression: '',
+  condition: '',
+  description: '',
+});
+
+// IndicesTab edits the indices of the table. The ones that belong to
+// constraints are listed after them, for reading only.
+export function IndicesTab({ info, table, details, onChange }: IndicesTabProps) {
   const list = table.indices ?? [];
-  const names = table.columns.map((c) => c.name);
-  const set = (i: number, ix: Index) => {
-    onChange({ ...table, indices: list.map((o, j) => (j === i ? ix : o)) });
+  const columns = table.columns.map((c) => c.name);
+  const server = details?.indices ?? [];
+  const kinds = new Map(details?.keys.map((k) => [k.name, k.kind]));
+  const setList = (indices: Index[]) => {
+    onChange({ ...table, indices });
   };
-  const flag = (i: number, ix: Index, key: 'unique' | 'descending' | 'active', title: string) => (
-    <label className="check">
-      <input
-        type="checkbox"
-        checked={ix[key]}
-        onChange={(e) => {
-          set(i, { ...ix, [key]: e.target.checked });
-        }}
-      />
-      {title}
-    </label>
-  );
+  const add = () => {
+    const taken = [...list, ...server].map((x) => x.name);
+    setList([...list, newIndex(uniqueName(`IX_${table.name}_`, taken))]);
+  };
+
   return (
-    <div className="te-form">
-      {list.map((ix, i) => (
-        <div key={i} className="te-block">
-          <div className="te-line">
-            <input
-              value={ix.name}
-              placeholder="имя"
-              onChange={(e) => {
-                set(i, { ...ix, name: e.target.value.toUpperCase() });
+    <div className="te-list">
+      <div className="te-actions">
+        <button type="button" onClick={add}>
+          + индекс
+        </button>
+      </div>
+      <div className="te-scroll">
+        <EditorGrid columns={gridColumns}>
+          {list.map((ix, i) => (
+            <IndexRow
+              key={i}
+              ix={ix}
+              columns={columns}
+              partial={info.major >= 5}
+              statistics={server.find((s) => s.name === ix.name)?.statistics}
+              onChange={(next) => {
+                setList(list.map((o, j) => (j === i ? next : o)));
+              }}
+              onRemove={() => {
+                setList(list.filter((_, j) => j !== i));
               }}
             />
-            {flag(i, ix, 'unique', 'UNIQUE')}
-            {flag(i, ix, 'descending', 'DESC')}
-            {flag(i, ix, 'active', 'активен')}
-            <button
-              type="button"
-              className="icon"
-              title="Удалить индекс"
-              onClick={() => {
-                onChange({ ...table, indices: list.filter((_, j) => j !== i) });
-              }}
-            >
-              ✕
-            </button>
-          </div>
-          <div className="te-line">
-            {ix.expression === '' ? (
-              <>
-                <span className="muted">столбцы</span>
-                <ColumnList
-                  value={ix.columns}
-                  options={names}
-                  onChange={(columns) => {
-                    set(i, { ...ix, columns });
-                  }}
-                />
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => {
-                    set(i, {
-                      ...ix,
-                      columns: [],
-                      expression: (ix.columns ?? []).join(' || ') || '1',
-                    });
-                  }}
-                >
-                  выражение…
-                </button>
-              </>
-            ) : (
-              <label className="wide">
-                COMPUTED BY
-                <input
-                  value={ix.expression}
-                  onChange={(e) => {
-                    set(i, { ...ix, expression: e.target.value });
-                  }}
-                />
-              </label>
-            )}
-          </div>
-          <div className="te-line">
-            <label
-              className="wide"
-              title={info.major < 5 ? 'Частичные индексы — с Firebird 5' : ''}
-            >
-              WHERE
-              <input
-                value={ix.condition}
-                placeholder="условие частичного индекса"
-                disabled={info.major < 5 && ix.condition === ''}
-                onChange={(e) => {
-                  set(i, { ...ix, condition: e.target.value });
-                }}
-              />
-            </label>
-            <label className="wide">
-              Описание
-              <input
-                value={ix.description}
-                onChange={(e) => {
-                  set(i, { ...ix, description: e.target.value });
-                }}
-              />
-            </label>
-          </div>
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => {
-          const name = uniqueName(
-            `IX_${table.name}_`,
-            list.map((x) => x.name),
-          );
-          onChange({
-            ...table,
-            indices: [
-              ...list,
-              {
-                name,
-                unique: false,
-                descending: false,
-                active: true,
-                columns: [],
-                expression: '',
-                condition: '',
-                description: '',
-              },
-            ],
-          });
-        }}
-      >
-        + индекс
-      </button>
+          ))}
+          {server
+            .filter((ix) => ix.constraint !== '')
+            .map((ix) => (
+              <ConstraintIndexRow key={ix.name} ix={ix} kind={kinds.get(ix.constraint) ?? ''} />
+            ))}
+        </EditorGrid>
+      </div>
     </div>
   );
 }

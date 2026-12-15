@@ -28,6 +28,8 @@ func TestExplorerFlow(t *testing.T) {
 		"CREATE TABLE CUSTOMER (ID INTEGER NOT NULL PRIMARY KEY, NAME VARCHAR(40))",
 		"CREATE INDEX IX_NAME ON CUSTOMER (NAME)",
 		"CREATE VIEW V_CUSTOMER AS SELECT ID, NAME FROM CUSTOMER",
+		"CREATE TRIGGER TR_CUSTOMER FOR CUSTOMER BEFORE INSERT OR UPDATE POSITION 5 AS BEGIN END",
+		"COMMENT ON TRIGGER TR_CUSTOMER IS 'both events'",
 	)
 	require.NoError(t, setup.Close())
 
@@ -59,7 +61,14 @@ func TestExplorerFlow(t *testing.T) {
 	assert.Equal(t, FieldRow{Position: 1, Name: "ID", Type: "INTEGER", NotNull: true}, d.Fields[0])
 	require.Len(t, d.Keys, 1)
 	assert.Equal(t, "PRIMARY KEY", d.Keys[0].Kind)
-	assert.Len(t, d.Indices, 2)
+	require.Len(t, d.Indices, 2)
+	for _, ix := range d.Indices {
+		assert.NotNil(t, ix.Statistics, ix.Name)
+	}
+	assert.Equal(t, []TriggerRow{{
+		Name: "TR_CUSTOMER", Type: "BEFORE INSERT OR UPDATE", Phase: "BEFORE", Events: []string{"INSERT", "UPDATE"},
+		Position: 5, Active: true, Description: "both events",
+	}}, d.Triggers)
 
 	ddl, err := app.ObjectDDL(conn.ID, "table", "CUSTOMER")
 	require.NoError(t, err)

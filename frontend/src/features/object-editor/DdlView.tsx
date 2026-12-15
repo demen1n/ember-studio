@@ -16,9 +16,16 @@ export function DdlView({ connId, kind, name }: DdlViewProps) {
   const [ddl, setDdl] = useState('');
 
   useEffect(() => {
-    ObjectDDL(connId, kind, name).then(setDdl, (e: unknown) => {
-      setDdl(`-- ${errorText(e)}`);
+    let current = true; // a late answer must not replace the next object
+    const show = (text: string) => {
+      if (current) setDdl(text);
+    };
+    ObjectDDL(connId, kind, name).then(show, (e: unknown) => {
+      show(`-- ${errorText(e)}`);
     });
+    return () => {
+      current = false;
+    };
   }, [connId, kind, name]);
 
   return (

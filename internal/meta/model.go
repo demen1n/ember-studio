@@ -146,9 +146,10 @@ type Index struct {
 	Descending  bool
 	Inactive    bool
 	Fields      []string
-	Expression  string // COMPUTED BY source, with parentheses
-	Condition   string // partial index, WHERE ... (FB5)
-	Constraint  string // the constraint the index supports
+	Expression  string   // COMPUTED BY source, with parentheses
+	Condition   string   // partial index, WHERE ... (FB5)
+	Constraint  string   // the constraint the index supports
+	Statistics  *float64 // selectivity when it was last computed, nil if never
 	Description string
 	System      bool
 }

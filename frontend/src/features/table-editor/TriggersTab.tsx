@@ -1,59 +1,95 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { RelationDetails } from '../../wailsjs/go/api/App';
+import { Splitter } from '../../shared/Splitter';
+import { useStoredSize } from '../../shared/useStoredSize';
 import type { api } from '../../wailsjs/go/models';
-import { errorText } from '../../shared/errors';
-import { triggerColumns } from '../object-editor/columns';
-import { ResultGrid, type Row } from '../results/ResultGrid';
+import { DdlView } from '../object-editor/DdlView';
+import { EditorGrid } from './EditorGrid';
+import { TriggerGroup } from './TriggerGroup';
 
 interface TriggersTabProps {
   connId: string;
-  table: string;
-  revision: unknown; // changes when the table is re-read
+  list: api.TriggerRow[];
   onOpen: (kind: string, name: string) => void;
 }
 
-// TriggersTab lists the triggers of the table; they open in the routine
-// editor.
-export function TriggersTab({ connId, table, revision, onOpen }: TriggersTabProps) {
-  const [list, setList] = useState<api.TriggerRow[]>([]);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    RelationDetails(connId, 'table', table).then(
-      (d) => {
-        setList(d.triggers);
-      },
-      (e: unknown) => {
-        setError(errorText(e));
-      },
-    );
-  }, [connId, table, revision]);
+const gridColumns = [
+  { title: 'Триггеры' },
+  { title: 'Активный', width: 78 },
+  { title: 'Порядок', width: 72 },
+  { title: 'Описание', width: 300 },
+];
+
+const groups = [
+  { title: 'Перед вставкой', phase: 'BEFORE', event: 'INSERT' },
+  { title: 'После вставки', phase: 'AFTER', event: 'INSERT' },
+  { title: 'Перед обновлением', phase: 'BEFORE', event: 'UPDATE' },
+  { title: 'После обновления', phase: 'AFTER', event: 'UPDATE' },
+  { title: 'Перед удалением', phase: 'BEFORE', event: 'DELETE' },
+  { title: 'После удаления', phase: 'AFTER', event: 'DELETE' },
+];
+
+// TriggersTab lists the triggers of a table or view by the moment they fire,
+// in the order they fire; a trigger on several events is in several groups.
+// The source of the selected one is below, editing is in the routine editor.
+export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
+  const [selected, setSelected] = useState('');
+  const [height, setHeight] = useStoredSize('te.trigger', 260, 80, 1200);
+  const current = list.find((t) => t.name === selected);
+  const open = (name: string) => {
+    onOpen('trigger', name);
+  };
   return (
     <div className="te-triggers">
-      {error && <div className="tree-error">{error}</div>}
-      <div className="te-line">
-        {list.map((t) => (
-          <button
-            key={t.name}
-            type="button"
-            className="link"
-            onClick={() => {
-              onOpen('trigger', t.name);
-            }}
-          >
-            {t.name}
-          </button>
-        ))}
+      <div className="te-actions">
         <button
           type="button"
           onClick={() => {
-            onOpen('trigger', '');
+            open('');
           }}
         >
           + триггер
         </button>
+        <span className="muted">двойной щелчок — открыть в редакторе</span>
       </div>
-      <ResultGrid columns={triggerColumns} rows={list as object[] as Row[]} />
+      <div className="te-scroll">
+        <EditorGrid columns={gridColumns}>
+          {groups.map((g) => (
+            <TriggerGroup
+              key={g.title}
+              title={g.title}
+              list={list
+                .filter((t) => t.phase === g.phase && t.events.includes(g.event))
+                .sort((a, b) => a.position - b.position || (a.name < b.name ? -1 : 1))}
+              selected={selected}
+              onSelect={setSelected}
+              onOpen={open}
+            />
+          ))}
+        </EditorGrid>
+      </div>
+      {current && (
+        <>
+          <Splitter size={height} onResize={setHeight} after horizontal />
+          <div className="te-trigger-source" style={{ height, maxHeight: '70%' }}>
+            <div className="te-actions">
+              <strong>{current.name}</strong>
+              <span className="muted">{current.type}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  open(current.name);
+                }}
+              >
+                Открыть в редакторе
+              </button>
+            </div>
+            <div className="ddl">
+              <DdlView connId={connId} kind="trigger" name={current.name} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

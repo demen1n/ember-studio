@@ -20,15 +20,16 @@ func (l *loader) loadIndices(ctx context.Context, s *Schema) error {
 	err := l.each(ctx, `select trim(rdb$index_name), trim(rdb$relation_name), coalesce(rdb$unique_flag, 0),
        coalesce(rdb$index_type, 0), coalesce(rdb$index_inactive, 0),
        `+l.text("rdb$expression_source", shortChars)+`, `+condition+`,
-       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
+       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), rdb$statistics
   from rdb$indices`, func(r *sql.Rows) error {
 		var (
 			ix                            Index
 			unique, typ, inactive, system int64
 			expr, cond, desc              blobText
+			stat                          sql.NullFloat64
 		)
 		if err := r.Scan(&ix.Name, &ix.Table, &unique, &typ, &inactive, &expr.short, &expr.long,
-			&cond.short, &cond.long, &desc.short, &desc.long, &system); err != nil {
+			&cond.short, &cond.long, &desc.short, &desc.long, &system, &stat); err != nil {
 			return err
 		}
 		ix.Unique = unique == 1
@@ -38,6 +39,9 @@ func (l *loader) loadIndices(ctx context.Context, s *Schema) error {
 		ix.Condition = cond.trimmed()
 		ix.Description = desc.String()
 		ix.System = system != 0
+		if stat.Valid {
+			ix.Statistics = &stat.Float64
+		}
 
 		byName[ix.Name] = &ix
 		s.Indices = append(s.Indices, &ix)

@@ -44,7 +44,7 @@ export function ObjectView(props: ObjectViewProps) {
     );
   }
   if (kind === 'view') {
-    return <RelationCard connId={connId} kind={kind} name={name} />;
+    return <RelationCard connId={connId} name={name} onOpenObject={onOpenObject} />;
   }
   if (routineKinds.has(kind)) {
     return (

@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { DdlView } from '../object-editor/DdlView';
+import { useRelationDetails } from '../object-editor/useRelationDetails';
 import { ApplyDialog } from './ApplyDialog';
-import { ChecksTab } from './ChecksTab';
 import { ColumnsTab } from './ColumnsTab';
+import { ConstraintsTab } from './ConstraintsTab';
 import { DataTab } from './DataTab';
 import { IndicesTab } from './IndicesTab';
-import { KeysTab } from './KeysTab';
 import { TriggersTab } from './TriggersTab';
 import { type TableEvents, useTableEditor } from './useTableEditor';
 
-type Tab = 'columns' | 'keys' | 'indices' | 'checks' | 'triggers' | 'data' | 'ddl';
+type Tab = 'columns' | 'constraints' | 'indices' | 'triggers' | 'data' | 'ddl';
 
 const tabTitles: Record<Tab, string> = {
   columns: 'Поля',
-  keys: 'Ключи',
+  constraints: 'Ограничения',
   indices: 'Индексы',
-  checks: 'CHECK',
   triggers: 'Триггеры',
   data: 'Данные',
   ddl: 'DDL',
@@ -43,6 +42,10 @@ export function TableEditor(props: TableEditorProps) {
   const events = useMemo<TableEvents>(() => ({ onRenamed, onDropped }), [onRenamed, onDropped]);
   const e = useTableEditor(connId, name, events);
   const { info, base, table } = e;
+  // Read again with the server version and on a tab change: triggers are
+  // edited in documents of their own.
+  const revision = useMemo(() => ({ base, tab }), [base, tab]);
+  const { details, error } = useRelationDetails(connId, 'table', base?.name ?? '', revision);
 
   useEffect(() => {
     onDirty(e.dirty || dataDirty);
@@ -53,8 +56,8 @@ export function TableEditor(props: TableEditorProps) {
 
   const isNew = base === null;
   const tabs: Tab[] = isNew
-    ? ['columns', 'keys', 'indices', 'checks']
-    : ['columns', 'keys', 'indices', 'checks', 'triggers', 'data', 'ddl'];
+    ? ['columns', 'constraints', 'indices']
+    : ['columns', 'constraints', 'indices', 'triggers', 'data', 'ddl'];
 
   return (
     <div className="table-editor">
@@ -139,11 +142,15 @@ export function TableEditor(props: TableEditorProps) {
         {tab === 'columns' && (
           <ColumnsTab info={info} base={base} table={table} setTable={e.setTable} />
         )}
-        {tab === 'keys' && <KeysTab info={info} table={table} onChange={e.setTable} />}
-        {tab === 'indices' && <IndicesTab info={info} table={table} onChange={e.setTable} />}
-        {tab === 'checks' && <ChecksTab table={table} onChange={e.setTable} />}
-        {tab === 'triggers' && base && (
-          <TriggersTab connId={connId} table={base.name} revision={base} onOpen={onOpenObject} />
+        {error && <div className="tree-error">{error}</div>}
+        {tab === 'constraints' && (
+          <ConstraintsTab info={info} table={table} details={details} onChange={e.setTable} />
+        )}
+        {tab === 'indices' && (
+          <IndicesTab info={info} table={table} details={details} onChange={e.setTable} />
+        )}
+        {tab === 'triggers' && details && (
+          <TriggersTab connId={connId} list={details.triggers} onOpen={onOpenObject} />
         )}
         {dataOpened && base && (
           <div className="te-data-host" hidden={tab !== 'data'}>
