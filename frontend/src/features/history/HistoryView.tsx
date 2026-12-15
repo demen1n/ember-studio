@@ -1,0 +1,90 @@
+import { useState } from 'react';
+
+import { Splitter } from '../../shared/Splitter';
+import { useStoredSize } from '../../shared/useStoredSize';
+import { useHistory } from './useHistory';
+import { VersionText } from './VersionText';
+
+interface HistoryViewProps {
+  connId: string;
+  kind: string;
+  name: string; // '' for a new object
+  revision: string; // reload when it changes, e.g. after a compile
+  partTitles: string[]; // a package has two parts, with versions of their own
+}
+
+// HistoryView lists the versions of an object that IBExpert kept in the
+// database, and shows or compares them.
+export function HistoryView({ connId, kind, name, revision, partTitles }: HistoryViewProps) {
+  const { value, error } = useHistory(connId, kind, name, revision);
+  const [selectedId, setSelectedId] = useState<number>();
+  const [width, setWidth] = useStoredSize('history.list', 420, 200, 900);
+
+  if (!name) return <div className="empty muted">Объект ещё не создан</div>;
+  if (error) return <div className="tree-error">{error}</div>;
+  if (!value) return <div className="empty muted">загрузка…</div>;
+  if (!value.available) {
+    return (
+      <div className="empty muted">
+        В базе нет истории версий: таблицу IBE$VERSION_HISTORY создаёт IBExpert
+      </div>
+    );
+  }
+  if (value.versions.length === 0) {
+    return (
+      <div className="empty muted">
+        Версий нет. История привязана к имени: версии под прежним именем объекта сюда не попадают
+      </div>
+    );
+  }
+
+  const selected = value.versions.find((v) => v.id === selectedId) ?? value.versions[0];
+  const manyParts = partTitles.length > 1;
+  return (
+    <div className="version-history">
+      <div className="version-list" style={{ width }}>
+        <table className="te-grid">
+          <thead>
+            <tr>
+              <th style={{ width: 140 }}>Время</th>
+              {manyParts && <th style={{ width: 80 }}>Часть</th>}
+              <th>Кто</th>
+              <th>Адрес</th>
+              <th style={{ width: 70 }}>Байт</th>
+            </tr>
+          </thead>
+          <tbody>
+            {value.versions.map((v) => (
+              <tr
+                key={v.id}
+                className={v === selected ? 'selected' : ''}
+                onClick={() => {
+                  setSelectedId(v.id);
+                }}
+              >
+                <td className="text">{v.time}</td>
+                {manyParts && <td className="text">{partTitles[v.part]}</td>}
+                <td className="text" title={v.user}>
+                  {v.user}
+                </td>
+                <td className="text" title={v.address}>
+                  {v.address}
+                </td>
+                <td className="num">{v.size}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Splitter size={width} onResize={setWidth} />
+      {selected && (
+        <VersionText
+          connId={connId}
+          version={selected}
+          others={value.versions.filter((v) => v.part === selected.part && v !== selected)}
+          current={value.current[selected.part] ?? ''}
+        />
+      )}
+    </div>
+  );
+}

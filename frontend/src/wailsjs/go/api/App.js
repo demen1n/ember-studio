@@ -142,6 +142,10 @@ export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
 }
 
+export function ObjectHistory(arg1, arg2, arg3) {
+  return window['go']['api']['App']['ObjectHistory'](arg1, arg2, arg3);
+}
+
 export function OpenLogs() {
   return window['go']['api']['App']['OpenLogs']();
 }
@@ -268,4 +272,8 @@ export function TestConnection(arg1) {
 
 export function Version() {
   return window['go']['api']['App']['Version']();
+}
+
+export function VersionText(arg1, arg2) {
+  return window['go']['api']['App']['VersionText'](arg1, arg2);
 }
