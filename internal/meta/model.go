@@ -21,6 +21,7 @@ type Schema struct {
 	Exceptions []*Exception
 	Roles      []*Role
 	Indices    []*Index // all indices, including those of constraints
+	Grants     []Grant  // in the order of CompareGrants; empty without bodies
 
 	outline bool      // loaded without bodies, see LoadOutline
 	filled  objectRef // the object WithBodies filled in
