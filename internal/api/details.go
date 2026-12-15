@@ -36,22 +36,26 @@ type KeyRow struct {
 
 // IndexRow is an index of the table.
 type IndexRow struct {
-	Name        string `json:"name"`
-	Unique      bool   `json:"unique"`
-	Descending  bool   `json:"descending"`
-	Active      bool   `json:"active"`
-	Fields      string `json:"fields"` // columns or COMPUTED BY expression
-	Condition   string `json:"condition"`
-	Constraint  string `json:"constraint"`
-	Description string `json:"description"`
+	Name        string   `json:"name"`
+	Unique      bool     `json:"unique"`
+	Descending  bool     `json:"descending"`
+	Active      bool     `json:"active"`
+	Fields      string   `json:"fields"` // columns or COMPUTED BY expression
+	Condition   string   `json:"condition"`
+	Constraint  string   `json:"constraint"`
+	Description string   `json:"description"`
+	Statistics  *float64 `json:"statistics,omitempty"` // selectivity, nil if never computed
 }
 
 // TriggerRow is a trigger of the table.
 type TriggerRow struct {
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Position int    `json:"position"`
-	Active   bool   `json:"active"`
+	Name        string   `json:"name"`
+	Type        string   `json:"type"`
+	Phase       string   `json:"phase"`  // BEFORE or AFTER
+	Events      []string `json:"events"` // INSERT, UPDATE, DELETE
+	Position    int      `json:"position"`
+	Active      bool     `json:"active"`
+	Description string   `json:"description"`
 }
 
 // RelationDetails is the card of a table or view.
@@ -161,6 +165,7 @@ func indexRows(list []*meta.Index) []IndexRow {
 			Condition:   ix.Condition,
 			Constraint:  ix.Constraint,
 			Description: ix.Description,
+			Statistics:  ix.Statistics,
 		})
 	}
 	return out
@@ -169,7 +174,10 @@ func indexRows(list []*meta.Index) []IndexRow {
 func triggerRows(list []*meta.Trigger) []TriggerRow {
 	out := make([]TriggerRow, 0, len(list))
 	for _, t := range list {
-		out = append(out, TriggerRow{Name: t.Name, Type: t.Type.SQL(), Position: t.Position, Active: !t.Inactive})
+		out = append(out, TriggerRow{
+			Name: t.Name, Type: t.Type.SQL(), Phase: t.Type.Phase, Events: append([]string{}, t.Type.Events...),
+			Position: t.Position, Active: !t.Inactive, Description: t.Description,
+		})
 	}
 	return out
 }

@@ -502,6 +502,7 @@ export namespace api {
 	    condition: string;
 	    constraint: string;
 	    description: string;
+	    statistics?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new IndexRow(source);
@@ -517,6 +518,7 @@ export namespace api {
 	        this.condition = source["condition"];
 	        this.constraint = source["constraint"];
 	        this.description = source["description"];
+	        this.statistics = source["statistics"];
 	    }
 	}
 	export class KeyRow {
@@ -702,8 +704,11 @@ export namespace api {
 	export class TriggerRow {
 	    name: string;
 	    type: string;
+	    phase: string;
+	    events: string[];
 	    position: number;
 	    active: boolean;
+	    description: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new TriggerRow(source);
@@ -713,8 +718,11 @@ export namespace api {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.type = source["type"];
+	        this.phase = source["phase"];
+	        this.events = source["events"];
 	        this.position = source["position"];
 	        this.active = source["active"];
+	        this.description = source["description"];
 	    }
 	}
 	export class RelationDetails {
