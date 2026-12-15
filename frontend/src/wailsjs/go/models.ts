@@ -2114,6 +2114,305 @@ export namespace meta {
 
 }
 
+export namespace monitor {
+	
+	export class Stats {
+	    reads: number;
+	    writes: number;
+	    fetches: number;
+	    marks: number;
+	    seqReads: number;
+	    idxReads: number;
+	    inserts: number;
+	    updates: number;
+	    deletes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Stats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.reads = source["reads"];
+	        this.writes = source["writes"];
+	        this.fetches = source["fetches"];
+	        this.marks = source["marks"];
+	        this.seqReads = source["seqReads"];
+	        this.idxReads = source["idxReads"];
+	        this.inserts = source["inserts"];
+	        this.updates = source["updates"];
+	        this.deletes = source["deletes"];
+	    }
+	}
+	export class Attachment {
+	    id: number;
+	    state: number;
+	    system: boolean;
+	    own: boolean;
+	    user: string;
+	    role: string;
+	    address: string;
+	    host: string;
+	    osUser: string;
+	    process: string;
+	    pid: number;
+	    serverPid: number;
+	    protocol: string;
+	    client: string;
+	    charset: string;
+	    since: string;
+	    age: number;
+	    stats: Stats;
+	
+	    static createFrom(source: any = {}) {
+	        return new Attachment(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.state = source["state"];
+	        this.system = source["system"];
+	        this.own = source["own"];
+	        this.user = source["user"];
+	        this.role = source["role"];
+	        this.address = source["address"];
+	        this.host = source["host"];
+	        this.osUser = source["osUser"];
+	        this.process = source["process"];
+	        this.pid = source["pid"];
+	        this.serverPid = source["serverPid"];
+	        this.protocol = source["protocol"];
+	        this.client = source["client"];
+	        this.charset = source["charset"];
+	        this.since = source["since"];
+	        this.age = source["age"];
+	        this.stats = this.convertValues(source["stats"], Stats);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Database {
+	    pageSize: number;
+	    pages: number;
+	    pageBuffers: number;
+	    oldestTransaction: number;
+	    oldestActive: number;
+	    oldestSnapshot: number;
+	    nextTransaction: number;
+	    sweepInterval: number;
+	    forcedWrites: boolean;
+	    readOnly: boolean;
+	    backupState: number;
+	    created: string;
+	    stats: Stats;
+	
+	    static createFrom(source: any = {}) {
+	        return new Database(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.pageSize = source["pageSize"];
+	        this.pages = source["pages"];
+	        this.pageBuffers = source["pageBuffers"];
+	        this.oldestTransaction = source["oldestTransaction"];
+	        this.oldestActive = source["oldestActive"];
+	        this.oldestSnapshot = source["oldestSnapshot"];
+	        this.nextTransaction = source["nextTransaction"];
+	        this.sweepInterval = source["sweepInterval"];
+	        this.forcedWrites = source["forcedWrites"];
+	        this.readOnly = source["readOnly"];
+	        this.backupState = source["backupState"];
+	        this.created = source["created"];
+	        this.stats = this.convertValues(source["stats"], Stats);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Statement {
+	    id: number;
+	    attachmentId: number;
+	    transactionId: number;
+	    state: number;
+	    since: string;
+	    age: number;
+	    sql: string;
+	    stats: Stats;
+	
+	    static createFrom(source: any = {}) {
+	        return new Statement(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.attachmentId = source["attachmentId"];
+	        this.transactionId = source["transactionId"];
+	        this.state = source["state"];
+	        this.since = source["since"];
+	        this.age = source["age"];
+	        this.sql = source["sql"];
+	        this.stats = this.convertValues(source["stats"], Stats);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Transaction {
+	    id: number;
+	    attachmentId: number;
+	    state: number;
+	    since: string;
+	    age: number;
+	    isolation: string;
+	    lockTimeout: number;
+	    readOnly: boolean;
+	    autoCommit: boolean;
+	    oldestActive: number;
+	    stats: Stats;
+	
+	    static createFrom(source: any = {}) {
+	        return new Transaction(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.attachmentId = source["attachmentId"];
+	        this.state = source["state"];
+	        this.since = source["since"];
+	        this.age = source["age"];
+	        this.isolation = source["isolation"];
+	        this.lockTimeout = source["lockTimeout"];
+	        this.readOnly = source["readOnly"];
+	        this.autoCommit = source["autoCommit"];
+	        this.oldestActive = source["oldestActive"];
+	        this.stats = this.convertValues(source["stats"], Stats);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class Snapshot {
+	    taken: string;
+	    database: Database;
+	    attachments: Attachment[];
+	    transactions: Transaction[];
+	    statements: Statement[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Snapshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.taken = source["taken"];
+	        this.database = this.convertValues(source["database"], Database);
+	        this.attachments = this.convertValues(source["attachments"], Attachment);
+	        this.transactions = this.convertValues(source["transactions"], Transaction);
+	        this.statements = this.convertValues(source["statements"], Statement);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class StatementText {
+	    sql: string;
+	    plan: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StatementText(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sql = source["sql"];
+	        this.plan = source["plan"];
+	    }
+	}
+	
+
+}
+
 export namespace query {
 	
 	export class Column {

@@ -40,7 +40,7 @@ func (a *App) ObjectHistory(connID, kind, name string) (_ ObjectHistory, err err
 	if out.Current, err = currentSource(r); err != nil {
 		return ObjectHistory{}, err
 	}
-	err = a.readHistory(connID, func(ctx context.Context, tx *sql.Tx, _ *session) error {
+	err = a.readOnly(connID, func(ctx context.Context, tx *sql.Tx, _ *session) error {
 		out.Versions, err = history.List(ctx, tx, meta.Kind(kind), name)
 		return err
 	})
@@ -55,26 +55,11 @@ func (a *App) VersionText(connID string, id int64) (out history.Text, err error)
 	sp := a.op("history.text", connID)
 	defer func() { sp.Add("size", len(out.SQL)); sp.End(err, errAttrs) }()
 
-	err = a.readHistory(connID, func(ctx context.Context, tx *sql.Tx, sess *session) error {
+	err = a.readOnly(connID, func(ctx context.Context, tx *sql.Tx, sess *session) error {
 		out, err = history.Read(ctx, tx, id, sess.conn.Info().Charset, sess.conn.Charset())
 		return err
 	})
 	return out, err
-}
-
-func (a *App) readHistory(connID string, read func(context.Context, *sql.Tx, *session) error) error {
-	sess, err := a.session(connID)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
-	defer cancel()
-	tx, err := sess.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	return read(ctx, tx, sess)
 }
 
 // currentSource returns the parts of a routine as whole statements: the

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
 
@@ -95,6 +96,22 @@ func (a *App) schema(connID string, reload bool) (_ *meta.Schema, err error) {
 		return sess.meta.Reload(ctx)
 	}
 	return sess.meta.Schema(ctx)
+}
+
+// readOnly runs read in a read-only transaction of its own.
+func (a *App) readOnly(connID string, read func(context.Context, *sql.Tx, *session) error) error {
+	sess, err := a.session(connID)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
+	defer cancel()
+	tx, err := sess.conn.BeginReadOnly(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	return read(ctx, tx, sess)
 }
 
 func buildExplorer(s *meta.Schema) Explorer {
