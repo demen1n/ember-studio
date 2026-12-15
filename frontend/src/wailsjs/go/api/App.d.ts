@@ -30,9 +30,9 @@ export function CloseDoc(arg1:string,arg2:string,arg3:boolean):Promise<void>;
 
 export function Commit(arg1:string,arg2:string):Promise<query.TxState>;
 
-export function CompareSchemas(arg1:string,arg2:string,arg3:string,arg4:compare.Options):Promise<compare.Report>;
+export function CompareSchemas(arg1:string,arg2:api.CompareSource,arg3:string,arg4:compare.Options):Promise<api.CompareReport>;
 
-export function CompareScript(arg1:string,arg2:string,arg3:string,arg4:compare.Options):Promise<api.SyncScript>;
+export function CompareScript(arg1:string,arg2:api.CompareSource,arg3:string,arg4:compare.Options):Promise<api.SyncScript>;
 
 export function CompileRoutine(arg1:string,arg2:meta.Routine):Promise<api.CompileResult>;
 
