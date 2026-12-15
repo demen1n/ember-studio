@@ -145,6 +145,7 @@ button:disabled {
 
 .app-theme {
   margin-left: auto;
+  margin-right: 8px;
   padding: 1px 4px;
 }
 
@@ -858,7 +859,7 @@ button:disabled {
 
 .blob-viewer textarea {
   flex: 1;
-  font-family: monospace;
+  font-family: var(--mono, monospace);
   resize: none;
 }
 
@@ -954,7 +955,7 @@ button:disabled {
 
 .plan-text {
   margin: 0;
-  font-family: monospace;
+  font-family: var(--mono, monospace);
   white-space: pre;
 }
 
@@ -2042,4 +2043,36 @@ input.mono {
   margin: 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+/* settings */
+
+.settings fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.settings fieldset > label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.settings pre,
+.settings-sample {
+  margin: 0;
+  padding: 6px 8px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
 }

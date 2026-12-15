@@ -1,0 +1,159 @@
+import { useState } from 'react';
+
+import {
+  familyCss,
+  installedFonts,
+  setCodeFont,
+  setGridFont,
+  useCodeFont,
+  useGridFont,
+  useGridFontCss,
+} from '../../app/fonts';
+import { codeFontSize, defaultFonts, gridFontSize, updateSettings } from '../../app/settings';
+import { FontFamilyField } from './FontFamilyField';
+
+const preview = `SELECT ID, NAME FROM CUSTOMER -- заказчики
+ WHERE ID <> 0 AND TOTAL >= 100.50 || 'Il1 O0'`;
+
+const sizes = ({ min, max }: { min: number; max: number }) =>
+  Array.from({ length: max - min + 1 }, (_, i) => min + i);
+
+interface SizeSelectProps {
+  value: number;
+  range: { min: number; max: number };
+  onChange: (n: number) => void;
+}
+
+function SizeSelect({ value, range, onChange }: SizeSelectProps) {
+  return (
+    <select
+      value={value}
+      onChange={(e) => {
+        onChange(Number(e.target.value));
+      }}
+    >
+      {sizes(range).map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+// SettingsDialog changes the fonts; a change shows at once everywhere.
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const code = useCodeFont();
+  const grid = useGridFont();
+  const gridCss = useGridFontCss();
+  const [fonts] = useState(installedFonts);
+  const [custom, setCustom] = useState(grid.family !== '' && grid.family !== 'code');
+  return (
+    <div className="modal-backdrop">
+      <div className="modal settings">
+        <h2>Настройки</h2>
+        <fieldset>
+          <legend>Шрифт кода</legend>
+          <label>
+            Семейство
+            <FontFamilyField
+              value={code.family}
+              fonts={fonts}
+              onChange={(family) => {
+                setCodeFont({ family });
+              }}
+            />
+          </label>
+          <div className="settings-row">
+            <label title="В редакторе: Ctrl+колёсико, Ctrl+=, Ctrl+−, Ctrl+0">
+              Размер{' '}
+              <SizeSelect
+                value={code.size}
+                range={codeFontSize}
+                onChange={(size) => {
+                  setCodeFont({ size });
+                }}
+              />
+            </label>
+            <label title="Знаки вроде <> и >= одним символом, если они есть в шрифте">
+              <input
+                type="checkbox"
+                checked={code.ligatures}
+                onChange={(e) => {
+                  setCodeFont({ ligatures: e.target.checked });
+                }}
+              />{' '}
+              лигатуры
+            </label>
+          </div>
+          <pre
+            style={{
+              fontFamily: familyCss(code.family),
+              fontSize: code.size,
+              fontVariantLigatures: code.ligatures ? 'normal' : 'none',
+            }}
+          >
+            {preview}
+          </pre>
+        </fieldset>
+        <fieldset>
+          <legend>Шрифт таблиц с данными</legend>
+          <div className="settings-row">
+            <label>
+              Семейство{' '}
+              <select
+                value={custom ? 'custom' : grid.family}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setCustom(v === 'custom');
+                  setGridFont({ family: v === 'custom' ? '' : v });
+                }}
+              >
+                <option value="">как у интерфейса</option>
+                <option value="code">как у кода</option>
+                <option value="custom">другой…</option>
+              </select>
+            </label>
+            <label>
+              Размер{' '}
+              <SizeSelect
+                value={grid.size}
+                range={gridFontSize}
+                onChange={(size) => {
+                  setGridFont({ size });
+                }}
+              />
+            </label>
+          </div>
+          {custom && (
+            <FontFamilyField
+              value={grid.family}
+              fonts={fonts}
+              onChange={(family) => {
+                setGridFont({ family });
+              }}
+            />
+          )}
+          <div className="settings-sample" style={{ fontFamily: gridCss, fontSize: grid.size }}>
+            1 234 567.50 · 2026-12-15 · Текст в таблице
+          </div>
+        </fieldset>
+        <div className="actions">
+          <button
+            type="button"
+            onClick={() => {
+              setCustom(false);
+              updateSettings(defaultFonts);
+            }}
+          >
+            По умолчанию
+          </button>
+          <span className="grow" />
+          <button type="button" className="primary" onClick={onClose}>
+            Закрыть
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { ObjectDDL } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 
 interface DdlViewProps {
@@ -13,6 +14,7 @@ interface DdlViewProps {
 
 export function DdlView({ connId, kind, name }: DdlViewProps) {
   const monacoTheme = useMonacoTheme();
+  const font = useCodeFontOptions();
   const [ddl, setDdl] = useState('');
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function DdlView({ connId, kind, name }: DdlViewProps) {
       language="sql"
       theme={monacoTheme}
       value={ddl}
-      options={{ readOnly: true, minimap: { enabled: false }, fontSize: 14, automaticLayout: true }}
+      options={{ readOnly: true, minimap: { enabled: false }, ...font, automaticLayout: true }}
     />
   );
 }

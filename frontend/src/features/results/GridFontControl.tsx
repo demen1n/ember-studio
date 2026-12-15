@@ -1,15 +1,16 @@
-import { gridFontMax, gridFontMin, setGridFont, useGridFont } from '../../app/gridFont';
+import { setGridFont, useGridFont } from '../../app/fonts';
+import { gridFontSize } from '../../app/settings';
 
 // GridFontControl changes the font size of all data grids.
 export function GridFontControl() {
-  const size = useGridFont();
+  const { size } = useGridFont();
   return (
     <span className="grid-font" title="Размер шрифта таблиц">
       <button
         type="button"
-        disabled={size <= gridFontMin}
+        disabled={size <= gridFontSize.min}
         onClick={() => {
-          setGridFont(size - 1);
+          setGridFont({ size: size - 1 });
         }}
       >
         A−
@@ -17,9 +18,9 @@ export function GridFontControl() {
       <span>{size}</span>
       <button
         type="button"
-        disabled={size >= gridFontMax}
+        disabled={size >= gridFontSize.max}
         onClick={() => {
-          setGridFont(size + 1);
+          setGridFont({ size: size + 1 });
         }}
       >
         A+

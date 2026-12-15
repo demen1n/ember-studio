@@ -11,7 +11,9 @@ import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { report } from '../shared/report';
 import { Splitter } from '../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../shared/useStoredSize';
-import { setThemeChoice, type ThemeChoice, useThemeChoice } from './theme';
+import { SettingsDialog } from '../features/settings/SettingsDialog';
+import type { ThemeChoice } from './settings';
+import { setThemeChoice, useThemeChoice } from './theme';
 import './App.css';
 
 export function App() {
@@ -19,6 +21,7 @@ export function App() {
   const [version, setVersion] = useState('');
   const [openRequest, setOpenRequest] = useState<OpenRequest>();
   const themeChoice = useThemeChoice();
+  const [settings, setSettings] = useState(false);
   const [listW, setListW] = useStoredSize('profiles', 260, 160, 600);
   const [listOpen, setListOpen] = useStoredFlag('profiles', true);
 
@@ -46,6 +49,16 @@ export function App() {
           <option value="light">светлая тема</option>
           <option value="dark">тёмная тема</option>
         </select>
+        <button
+          type="button"
+          className="link"
+          title="Шрифты кода и таблиц"
+          onClick={() => {
+            setSettings(true);
+          }}
+        >
+          настройки
+        </button>
         <button
           type="button"
           className="link app-logs"
@@ -133,6 +146,13 @@ export function App() {
             />
           </div>
         </div>
+      )}
+      {settings && (
+        <SettingsDialog
+          onClose={() => {
+            setSettings(false);
+          }}
+        />
       )}
       {panel.dropping && (
         <DropDialog

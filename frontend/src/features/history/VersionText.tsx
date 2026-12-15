@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react';
 import { useState } from 'react';
 
+import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 import { DiffView } from '../../shared/DiffView';
 import type { history } from '../../wailsjs/go/models';
@@ -16,7 +17,6 @@ interface VersionTextProps {
 const options = {
   readOnly: true,
   minimap: { enabled: false },
-  fontSize: 14,
   automaticLayout: true,
 };
 
@@ -28,6 +28,7 @@ type Against = 'none' | 'server' | 'previous' | number;
 // older text is on the left.
 export function VersionText({ connId, version, others, current }: VersionTextProps) {
   const theme = useMonacoTheme();
+  const font = useCodeFontOptions();
   const [against, setAgainst] = useState<Against>('server');
 
   const previous = others.find((v) => v.id < version.id);
@@ -82,7 +83,7 @@ export function VersionText({ connId, version, others, current }: VersionTextPro
       {!error && !ready && <div className="empty muted">загрузка…</div>}
       {!error && ready && mode === 'none' && (
         <div className="text">
-          <Editor language="sql" theme={theme} value={own} options={options} />
+          <Editor language="sql" theme={theme} value={own} options={{ ...options, ...font }} />
         </div>
       )}
       {!error && ready && mode !== 'none' && (

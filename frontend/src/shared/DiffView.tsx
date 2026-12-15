@@ -1,6 +1,7 @@
 import { DiffEditor, type DiffOnMount } from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
 
+import { useCodeFontOptions } from '../app/fonts';
 import { useMonacoTheme } from '../app/theme';
 
 interface DiffViewProps {
@@ -20,6 +21,7 @@ const options = {
 // DiffView shows two SQL texts side by side.
 export function DiffView({ original, modified }: DiffViewProps) {
   const theme = useMonacoTheme();
+  const font = useCodeFontOptions();
   const editor = useRef<Parameters<DiffOnMount>[0]>(null);
 
   // DiffEditor disposes the models while its widget still holds them, and
@@ -40,7 +42,7 @@ export function DiffView({ original, modified }: DiffViewProps) {
       theme={theme}
       original={original}
       modified={modified}
-      options={options}
+      options={{ ...options, ...font }}
       onMount={(e) => {
         editor.current = e;
       }}
