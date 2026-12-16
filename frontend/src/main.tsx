@@ -5,9 +5,11 @@ import './monaco/setup';
 import { App } from './app/App';
 import { initCodeZoom } from './app/codeZoom';
 import { initFonts } from './app/fonts';
+import { reloadWindow } from './app/reload';
 import { initSettings } from './app/settings';
 import { applyTheme } from './app/theme';
 import { registerSqlProviders } from './features/sql-editor/providers';
+import { ErrorBoundary } from './shared/ErrorBoundary';
 import { reportUncaught } from './shared/report';
 
 reportUncaught();
@@ -25,6 +27,16 @@ initCodeZoom();
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary
+      where="app"
+      title="Окно не удалось показать"
+      hint="Перезагрузка закроет соединения и откатит открытые транзакции. Текст SQL-редакторов сохранён в черновиках."
+      action="Перезагрузить окно"
+      onRestart={() => {
+        void reloadWindow();
+      }}
+    >
+      {() => <App />}
+    </ErrorBoundary>
   </StrictMode>,
 );

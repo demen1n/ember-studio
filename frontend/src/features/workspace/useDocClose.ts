@@ -77,8 +77,19 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     setError('');
   }, []);
 
+  // restarted keeps what still holds for a tab whose view crashed: the
+  // transaction lives in the core, unsaved edits were in the view.
+  const restarted = useCallback(
+    (id: string) => {
+      onEdited(id, false);
+    },
+    [onEdited],
+  );
+
   return {
     reset,
+    restarted,
+    txOf: (id: string): TxView | undefined => tx[id],
     onTx,
     onEdited,
     discard: () => {

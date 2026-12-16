@@ -14,6 +14,7 @@ interface SqlDocViewProps {
   profileId: string;
   prod: boolean;
   doc: SqlDoc;
+  initialTx?: TxView; // of a view started again after a crash
   onPatch: (id: string, patch: (d: SqlDoc) => SqlDoc) => void;
   onTx: (id: string, tx: TxView) => void;
   onOpenObject: (kind: string, name: string) => void;
@@ -26,15 +27,19 @@ export function SqlDocView({
   profileId,
   prod,
   doc,
+  initialTx = noTx,
   onPatch,
   onTx,
   onOpenObject,
 }: SqlDocViewProps) {
-  const [tx, setTxState] = useState<TxView>(noTx);
+  const [tx, setTxState] = useState<TxView>(initialTx);
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const busyTab = Object.keys(running).find((k) => running[k]);
   // Tabs that ran statements in the open transaction: closing one asks.
-  const [used, setUsed] = useState<Record<string, boolean>>({});
+  // After a crash it is not known which ones did: all of them ask.
+  const [used, setUsed] = useState<Record<string, boolean>>(() =>
+    initialTx.active ? Object.fromEntries(doc.tabs.map((t) => [t.id, true])) : {},
+  );
   const [asking, setAsking] = useState<string>();
   const [closeError, setCloseError] = useState('');
 
