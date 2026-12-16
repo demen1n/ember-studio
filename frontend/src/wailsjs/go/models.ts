@@ -2578,6 +2578,9 @@ export namespace query {
 	    inserts: number;
 	    updates: number;
 	    deletes: number;
+	    backouts: number;
+	    purges: number;
+	    expunges: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new TableWork(source);
@@ -2592,6 +2595,9 @@ export namespace query {
 	        this.inserts = source["inserts"];
 	        this.updates = source["updates"];
 	        this.deletes = source["deletes"];
+	        this.backouts = source["backouts"];
+	        this.purges = source["purges"];
+	        this.expunges = source["expunges"];
 	    }
 	}
 	export class Analysis {

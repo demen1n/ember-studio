@@ -32,6 +32,12 @@ type TableWork struct {
 	Inserts  int64  `json:"inserts"`
 	Updates  int64  `json:"updates"`
 	Deletes  int64  `json:"deletes"`
+	// Record versions removed: not work the statement asked for, so they do
+	// not count in total. The garbage collector thread of the server does its
+	// part of it unseen.
+	Backouts int64 `json:"backouts"` // undone changes
+	Purges   int64 `json:"purges"`   // old versions of records
+	Expunges int64 `json:"expunges"` // deleted records
 }
 
 func (t TableWork) total() int64 {
@@ -67,6 +73,7 @@ func (w *work) add(s fb.Stats, tables map[int]fb.TableStats) {
 		w.tables[id] = fb.TableStats{
 			SeqReads: o.SeqReads + t.SeqReads, IdxReads: o.IdxReads + t.IdxReads,
 			Inserts: o.Inserts + t.Inserts, Updates: o.Updates + t.Updates, Deletes: o.Deletes + t.Deletes,
+			Backouts: o.Backouts + t.Backouts, Purges: o.Purges + t.Purges, Expunges: o.Expunges + t.Expunges,
 		}
 	}
 }
@@ -107,6 +114,7 @@ func (d *Doc) analysis(w *work) *Analysis {
 		out.Tables = append(out.Tables, TableWork{
 			Name: n.name, System: n.system,
 			SeqReads: t.SeqReads, IdxReads: t.IdxReads, Inserts: t.Inserts, Updates: t.Updates, Deletes: t.Deletes,
+			Backouts: t.Backouts, Purges: t.Purges, Expunges: t.Expunges,
 		})
 	}
 	slices.SortFunc(out.Tables, func(a, b TableWork) int {

@@ -1025,7 +1025,7 @@ button:disabled {
 }
 
 .analysis-tables {
-  min-width: 780px;
+  min-width: 1130px;
 }
 
 .analysis-tables th.name {
@@ -1035,6 +1035,10 @@ button:disabled {
 .analysis-tables th.num {
   width: 100px;
   text-align: right;
+}
+
+.analysis-tables th.garbage {
+  width: 76px;
 }
 
 .analysis-tables td.name {

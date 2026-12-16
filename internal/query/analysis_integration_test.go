@@ -82,3 +82,31 @@ end`, 1)
 	require.NotNil(t, res.Analysis)
 	assert.NotNil(t, res.Analysis.Stats)
 }
+
+// Record versions removed by a statement are counted by table: those of a
+// failed insert, and of deleted records when the next statement meets them.
+func TestAnalysisGarbage(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+	exec := func(sql string) query.Result {
+		t.Helper()
+		res, err := d.Execute("", sql, nil, 10)
+		require.NoError(t, err, sql)
+		return res
+	}
+	exec("create table g (id integer not null primary key)")
+	exec("commit")
+	exec("insert into g select first 20 row_number() over () from rdb$relations")
+	exec("commit")
+
+	res, err := d.Execute("", "insert into g select 100 from rdb$database union all select 100 from rdb$database", nil, 1)
+	require.Error(t, err)
+	failed := userTables(res.Analysis)
+	require.Len(t, failed, 1)
+	assert.Positive(t, failed[0].Backouts)
+	exec("rollback")
+
+	exec("delete from g")
+	exec("commit")
+	assert.Equal(t, []query.TableWork{{Name: "G", Expunges: 20}}, userTables(exec("select count(*) from g").Analysis))
+}

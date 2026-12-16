@@ -38,9 +38,11 @@ func (c Counters) Since(prev Counters) Stats {
 	}
 }
 
-// TableStats are the records of one table that a statement read and changed.
+// TableStats are the records of one table that a statement read and changed,
+// and the record versions it removed on the way.
 type TableStats struct {
 	SeqReads, IdxReads, Inserts, Updates, Deletes int64
+	Backouts, Purges, Expunges                    int64
 }
 
 // TablesSince returns the records read and changed between prev and c by
