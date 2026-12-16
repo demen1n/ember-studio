@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -47,6 +48,12 @@ func (u *recordUI) seen() []string {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return append([]string(nil), u.events...)
+}
+
+// waitMetaChanged waits for the end of a reload in the background.
+func (u *recordUI) waitMetaChanged(t *testing.T) {
+	t.Helper()
+	require.Eventually(t, func() bool { return slices.Contains(u.seen(), EventMetaChanged) }, 10*time.Second, 5*time.Millisecond)
 }
 
 func connectStand(t *testing.T) (testApp, Connection) {
@@ -91,7 +98,6 @@ func TestEditorFlow(t *testing.T) {
 	tx, err := app.Commit(conn.ID, "d1")
 	require.NoError(t, err)
 	assert.False(t, tx.Active)
-	assert.Equal(t, []string{EventMetaChanged}, ui.seen())
 	tree, err := app.Explorer(conn.ID)
 	require.NoError(t, err)
 	var tables []ExplorerItem
@@ -100,7 +106,9 @@ func TestEditorFlow(t *testing.T) {
 			tables = g.Items
 		}
 	}
-	assert.Contains(t, tables, ExplorerItem{Name: "T"})
+	assert.Contains(t, tables, ExplorerItem{Name: "T"}, "the tree waits for the reload")
+	ui.waitMetaChanged(t)
+	assert.Equal(t, []string{EventMetaChanged}, ui.seen())
 
 	// Named parameter and NULL.
 	id := "7"
@@ -201,6 +209,9 @@ func TestEditorCompletion(t *testing.T) {
 	_, err = app.Commit(conn.ID, "d")
 	require.NoError(t, err)
 
+	_, err = app.Explorer(conn.ID) // completion does not wait for the reload, this does
+	require.NoError(t, err)
+
 	// Offsets are UTF-16: the Cyrillic text before the cursor counts by characters.
 	text := `select 'ё', k. from "Клиенты" k`
 	cursor := len([]rune("select 'ё', k."))
@@ -227,6 +238,8 @@ func TestEditorCompletion(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, res.Error)
 	_, err = app.Commit(conn.ID, "d")
+	require.NoError(t, err)
+	_, err = app.Explorer(conn.ID)
 	require.NoError(t, err)
 	c, err = app.Complete(conn.ID, "select * from later", len("select * from later"), "")
 	require.NoError(t, err)

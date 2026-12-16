@@ -87,6 +87,7 @@ func (s *session) close() error {
 		_ = d.Close()
 	}
 	s.cancel()
+	s.meta.Close()
 	return s.conn.Close()
 }
 

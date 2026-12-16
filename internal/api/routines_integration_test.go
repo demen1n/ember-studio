@@ -48,7 +48,7 @@ func TestRoutineCompile(t *testing.T) {
 	require.NotNil(t, res.Routine)
 	assert.Equal(t, "NEW_PROCEDURE", res.Routine.Name)
 	assert.NotEmpty(t, res.Routine.Stamp)
-	assert.Contains(t, ui.seen(), EventMetaChanged)
+	ui.waitMetaChanged(t)
 
 	// A compile error lands on the right word; nothing is changed.
 	r = res.Routine

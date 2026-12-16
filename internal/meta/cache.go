@@ -21,6 +21,10 @@ type Cache struct {
 	log  *slog.Logger
 	read func(context.Context) (*Schema, error) // c.load; tests replace it
 
+	life  context.Context // ends with Close; nil in tests: never
+	end   context.CancelFunc
+	loads sync.WaitGroup
+
 	mu      sync.Mutex
 	schema  *Schema
 	pending *pendingLoad // the load in progress, if any
@@ -37,12 +41,37 @@ type pendingLoad struct {
 // NewCache returns an empty cache for conn; loads are logged to log.
 func NewCache(conn *fb.Conn, log *slog.Logger) *Cache {
 	c := &Cache{conn: conn, log: log}
+	c.life, c.end = context.WithCancel(context.Background())
 	c.read = c.load
 	return c
 }
 
-// Schema returns the cached schema. Before the first load ends, it waits
-// for that load instead of starting another.
+// closeWait bounds the wait of Close: a load on a dead network may not
+// notice that it is stopped.
+const closeWait = 2 * time.Second
+
+// Close stops the loads in progress and waits a little until they let go of
+// the connection; later ones fail at once. Call it before closing the
+// connection.
+func (c *Cache) Close() {
+	c.mu.Lock()
+	c.end()
+	c.mu.Unlock()
+
+	stopped := make(chan struct{})
+	go func() {
+		c.loads.Wait()
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(closeWait):
+	}
+}
+
+// Schema returns the schema as of the last change the cache was told of: it
+// waits for a load in progress instead of starting another. When a reload
+// fails, the schema before it is still better than none.
 func (c *Cache) Schema(ctx context.Context) (*Schema, error) {
 	c.mu.Lock()
 	s, p := c.schema, c.pending
@@ -50,31 +79,60 @@ func (c *Cache) Schema(ctx context.Context) (*Schema, error) {
 		p = c.start(ctx)
 	}
 	c.mu.Unlock()
-	if s != nil {
+	if p == nil {
 		return s, nil
 	}
-	return p.wait(ctx)
+	fresh, err := p.wait(ctx)
+	if err != nil && s != nil && ctx.Err() == nil {
+		return s, nil
+	}
+	return fresh, err
 }
 
-// Reload reads the schema from the server and replaces the cached one. It
-// starts a new load even when one is in progress: that one may predate the
-// change the caller wants to see.
-func (c *Cache) Reload(ctx context.Context) (*Schema, error) {
+// Current returns the schema at hand without waiting, nil before the first
+// load ends; it starts that load if nobody did. It may lack the last change.
+func (c *Cache) Current(ctx context.Context) *Schema {
 	c.mu.Lock()
-	p := c.start(ctx)
-	c.mu.Unlock()
-	return p.wait(ctx)
+	defer c.mu.Unlock()
+	if c.schema == nil && c.pending == nil {
+		c.start(ctx)
+	}
+	return c.schema
+}
+
+// Reload reads the schema from the server and replaces the cached one.
+func (c *Cache) Reload(ctx context.Context) (*Schema, error) {
+	return c.StartReload(ctx)(ctx)
+}
+
+// StartReload begins a reload and returns a function that waits for it.
+// From now on Schema waits for it too. It starts a new load even when one is
+// in progress: that one may predate the change the caller wants to see.
+func (c *Cache) StartReload(ctx context.Context) func(context.Context) (*Schema, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.start(ctx).wait
 }
 
 // start begins a load; c.mu must be held. The load does not stop when the
 // caller gives up: others may wait for it.
 func (c *Cache) start(ctx context.Context) *pendingLoad {
 	p := &pendingLoad{done: make(chan struct{})}
+	if c.life != nil && c.life.Err() != nil {
+		p.err = c.life.Err()
+		close(p.done)
+		return p
+	}
 	c.pending = p
 
+	c.loads.Add(1)
 	go func() {
+		defer c.loads.Done()
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), loadTimeout)
 		defer cancel()
+		if c.life != nil {
+			defer context.AfterFunc(c.life, cancel)()
+		}
 		start := time.Now()
 		p.schema, p.err = c.safeRead(ctx)
 		c.logLoad(p, time.Since(start))

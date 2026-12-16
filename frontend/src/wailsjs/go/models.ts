@@ -135,6 +135,7 @@ export namespace api {
 	export class Completion {
 	    from: number;
 	    items: complete.Item[];
+	    loading: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Completion(source);
@@ -144,6 +145,7 @@ export namespace api {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.from = source["from"];
 	        this.items = this.convertValues(source["items"], complete.Item);
+	        this.loading = source["loading"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
