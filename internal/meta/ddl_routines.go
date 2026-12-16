@@ -110,9 +110,8 @@ func (s *Schema) functionHeader(f *Function, stub bool) string {
 }
 
 func (s *Schema) functionScript(f *Function) []Statement {
-	if f.Module != "" {
-		return []Statement{stmt("-- %s is a legacy UDF from %s: DDL extraction is not supported",
-			q(f.Name), fbtypes.QuoteString(f.Module))}
+	if f.IsUDF() {
+		return s.udfScript(f)
 	}
 	return append([]Statement{psql("CREATE OR ALTER FUNCTION %s\nAS\n%s", s.functionHeader(f, false), f.Source)},
 		functionComments(f)...)

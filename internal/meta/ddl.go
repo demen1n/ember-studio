@@ -178,5 +178,9 @@ func (s *Schema) DropScript(kind Kind, name string) ([]Statement, error) {
 	if !s.Has(kind, name) {
 		return nil, fmt.Errorf("%w: %s %s", ErrNotFound, kind, name)
 	}
-	return []Statement{stmt("DROP %s %s", dropWords[kind], q(name))}, nil
+	word := dropWords[kind]
+	if kind == KindFunction && s.function(name).IsUDF() {
+		word = "EXTERNAL FUNCTION"
+	}
+	return []Statement{stmt("DROP %s %s", word, q(name))}, nil
 }

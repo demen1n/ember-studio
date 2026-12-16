@@ -24,7 +24,7 @@ func (s *Schema) Stub(kind Kind, name string, detached bool) (Statement, error) 
 		return psql("CREATE OR ALTER PROCEDURE %s\nAS\n%s", s.routineHeader(p, nil, detached), body), nil
 	case KindFunction:
 		f := s.function(name)
-		if f.Module != "" {
+		if f.IsUDF() {
 			return Statement{}, fmt.Errorf("%w: stub of the legacy UDF %s", ErrNotEditable, name)
 		}
 		return psql("CREATE OR ALTER FUNCTION %s\nAS\nBEGIN RETURN NULL; END", s.routineHeader(nil, f, detached)), nil

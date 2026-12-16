@@ -130,7 +130,7 @@ func buildExplorer(s *meta.Schema) Explorer {
 		})),
 		g(meta.KindFunction, "Функции", items(s.Functions, func(f *meta.Function) ExplorerItem {
 			detail := ""
-			if f.Module != "" {
+			if f.IsUDF() {
 				detail = "UDF"
 			}
 			return ExplorerItem{Name: f.Name, System: f.System, Detail: detail}

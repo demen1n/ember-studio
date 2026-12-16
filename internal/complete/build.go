@@ -203,7 +203,13 @@ func (b *builder) routine(group int, name, kind, detail string, inputs []*meta.P
 	}
 	args := make([]string, len(inputs))
 	for i, p := range inputs {
-		args[i] = "${" + strconv.Itoa(i+1) + ":" + escapeSnippet(b.ident(p.Name)) + "}"
+		n, arg := strconv.Itoa(i+1), ""
+		if p.Name == "" { // an argument of a legacy UDF
+			arg = "arg" + n
+		} else {
+			arg = escapeSnippet(b.ident(p.Name))
+		}
+		args[i] = "${" + n + ":" + arg + "}"
 	}
 	b.addSnippet(group, name, kind, detail, escapeSnippet(b.ident(name))+"("+strings.Join(args, ", ")+")")
 }

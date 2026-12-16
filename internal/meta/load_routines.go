@@ -137,6 +137,9 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 		key := routineKey{f.Package, f.Name}
 		all[key] = &f
 		returnArg[key] = ret
+		if f.IsUDF() {
+			f.ReturnArg = int(ret)
+		}
 		return nil
 	})
 	if err != nil {
@@ -153,17 +156,24 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 	return l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name), trim(rdb$argument_name),
        coalesce(rdb$argument_position, 0), trim(rdb$field_source), rdb$null_flag,
        `+l.text("rdb$default_source", shortChars)+`, rdb$argument_mechanism, trim(rdb$relation_name),
-       trim(rdb$field_name), `+l.text("rdb$description", shortChars)+`
+       trim(rdb$field_name), `+l.text("rdb$description", shortChars)+`,
+       coalesce(rdb$mechanism, 0), coalesce(rdb$field_type, 0), coalesce(rdb$field_sub_type, 0),
+       coalesce(rdb$field_length, 0), coalesce(rdb$character_length, 0), coalesce(rdb$field_precision, 0),
+       coalesce(rdb$field_scale, 0), rdb$character_set_id
   from rdb$function_arguments
  order by rdb$function_name, rdb$package_name, rdb$argument_position`, func(r *sql.Rows) error {
 		var (
-			fn  string
-			pkg sql.NullString
-			pos int64
-			p   paramRow
+			fn   string
+			pkg  sql.NullString
+			pos  int64
+			p    paramRow
+			mech int64
+			udf  fieldSource // type of a UDF argument, kept in the row itself
 		)
 		err := r.Scan(&fn, &pkg, &p.name, &pos, &p.source, &p.notNull, &p.def.short, &p.def.long,
-			&p.mechanism, &p.relName, &p.fieldName, &p.desc.short, &p.desc.long)
+			&p.mechanism, &p.relName, &p.fieldName, &p.desc.short, &p.desc.long,
+			&mech, &udf.typ.Code, &udf.typ.SubType, &udf.typ.Length, &udf.typ.CharLength, &udf.typ.Precision,
+			&udf.typ.Scale, &udf.charsetID)
 		if err != nil {
 			return err
 		}
@@ -172,11 +182,15 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 		if !ok {
 			return nil
 		}
+		arg := l.param(p)
+		if owner.IsUDF() {
+			arg.Type, arg.Mechanism = l.dataType(&udf, sql.NullInt64{}), Mechanism(mech)
+		}
 		if pos == returnArg[key] {
-			owner.Returns = l.param(p)
+			owner.Returns = arg
 			return nil
 		}
-		owner.Inputs = append(owner.Inputs, l.param(p))
+		owner.Inputs = append(owner.Inputs, arg)
 		return nil
 	})
 }

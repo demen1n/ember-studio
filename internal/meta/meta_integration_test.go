@@ -315,12 +315,13 @@ func TestOutline(t *testing.T) {
 			outline, err := cache.Schema(ctx)
 			require.NoError(t, err)
 
+			functions, _ := userFunctions(full.Functions)
 			objects := []struct {
 				kind Kind
 				name string
 			}{
 				{KindProcedure, userProcedures(full.Procedures)[0].Name},
-				{KindFunction, psqlFunctions(full.Functions)[0].Name},
+				{KindFunction, functions[0].Name},
 				{KindPackage, firstUser(full.Packages, func(p *Package) bool { return p.System }).Name},
 				{KindView, firstUser(full.Views, func(v *View) bool { return v.System }).Name},
 				{KindTrigger, userTriggers(full.Triggers)[0].Name},

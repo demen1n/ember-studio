@@ -165,6 +165,7 @@ type Param struct {
 	NotNull     bool
 	Default     string // source after = or DEFAULT
 	Description string
+	Mechanism   Mechanism // arguments of legacy UDFs only; they have no names
 }
 
 // ProcedureKind is selectable or executable.
@@ -197,6 +198,7 @@ type Function struct {
 	Private       bool // packaged, declared only in the body
 	Inputs        []*Param
 	Returns       *Param
+	ReturnArg     int // RETURNS PARAMETER n of a legacy UDF, 0 for a plain result
 	Deterministic bool
 	Source        string // body after AS; empty for a UDF
 	Module        string // UDF library; set for legacy UDFs only
