@@ -17,6 +17,25 @@ const kinds = [
   { key: 'deletes', title: 'Удалено', hint: 'Записей удалено' },
 ] as const;
 
+// Record versions removed on the way; they are not part of the bar.
+const garbage = [
+  {
+    key: 'backouts',
+    title: 'Backouts',
+    hint: 'Версий записей убрано при отмене изменений: ошибка оператора, откат',
+  },
+  {
+    key: 'purges',
+    title: 'Purges',
+    hint: 'Старых версий записей вычищено самим оператором. В SuperServer это обычно делает фоновый поток сервера, тогда здесь 0',
+  },
+  {
+    key: 'expunges',
+    title: 'Expunges',
+    hint: 'Ранее удалённых записей вычищено окончательно самим оператором. В SuperServer до версии 4 это тоже делает фоновый поток',
+  },
+] as const;
+
 function total(t: query.TableWork): number {
   return kinds.reduce((n, k) => n + t[k.key], 0);
 }
@@ -109,6 +128,11 @@ export function AnalysisPanel({ analysis, more }: AnalysisPanelProps) {
                   {k.title}
                 </th>
               ))}
+              {garbage.map((k) => (
+                <th key={k.key} className="num garbage" title={k.hint}>
+                  {k.title}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
@@ -120,7 +144,7 @@ export function AnalysisPanel({ analysis, more }: AnalysisPanelProps) {
                 <td>
                   <WorkBar table={t} max={max} />
                 </td>
-                {kinds.map((k) => (
+                {[...kinds, ...garbage].map((k) => (
                   <td key={k.key} className={t[k.key] === 0 ? 'num muted' : 'num'}>
                     {groupThousands(t[k.key])}
                   </td>

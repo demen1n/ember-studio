@@ -262,7 +262,7 @@ SOFTWARE.
 
 
 ================================================================================
-github.com/nakagami/firebirdsql github.com/demen1n/firebirdsql@v0.9.26-ember.4
+github.com/nakagami/firebirdsql github.com/demen1n/firebirdsql@v0.9.26-ember.5
 --------------------------------------------------------------------------------
 
 The MIT License (MIT)
