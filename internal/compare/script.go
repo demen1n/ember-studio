@@ -60,6 +60,7 @@ func BuildScript(src, dst *meta.Schema, o Options, major int) Script {
 		b.revokes()
 	}
 	b.detach()
+	b.udfs()
 	b.createSimple()
 	b.structure()
 	b.code()

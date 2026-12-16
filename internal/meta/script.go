@@ -8,11 +8,16 @@ func (s *Schema) Script() []Statement {
 	if s.outline {
 		panic("meta: Script of a schema loaded without bodies")
 	}
-	functions := psqlFunctions(s.Functions)
+	functions, udfs := userFunctions(s.Functions)
 	procedures := userProcedures(s.Procedures)
 	tables := userTables(s.Tables)
 
-	out := s.scriptStandalone()
+	// UDFs use nothing, and a CHECK of a domain may call them.
+	out := make([]Statement, 0, len(udfs))
+	for _, f := range udfs {
+		out = append(out, s.udfScript(f)...)
+	}
+	out = append(out, s.scriptStandalone()...)
 	for _, f := range functions {
 		out = append(out, s.functionStub(f))
 	}
@@ -109,14 +114,18 @@ func userGenerators(list []*Generator) []*Generator {
 	return out
 }
 
-func psqlFunctions(list []*Function) []*Function {
-	var out []*Function
+// userFunctions separates PSQL functions from legacy UDFs.
+func userFunctions(list []*Function) (psql, udfs []*Function) {
 	for _, f := range list {
-		if !f.System && f.Module == "" {
-			out = append(out, f)
+		switch {
+		case f.System:
+		case f.IsUDF():
+			udfs = append(udfs, f)
+		default:
+			psql = append(psql, f)
 		}
 	}
-	return out
+	return psql, udfs
 }
 
 func userProcedures(list []*Procedure) []*Procedure {

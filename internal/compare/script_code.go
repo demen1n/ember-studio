@@ -59,6 +59,10 @@ func (b *builder) changeOf(k meta.Kind, name string) change {
 		return keep
 	}
 	if s != d {
+		if why := b.udfConflict(k, name); why != "" {
+			b.out.Blocked = append(b.out.Blocked, string(k)+" "+name+": "+why)
+			return keep
+		}
 		return alter
 	}
 	if b.o.Descriptions && !maps.Equal(commentsOf(b.src, k, name), commentsOf(b.dst, k, name)) {
@@ -110,12 +114,10 @@ func (b *builder) detach() {
 func (b *builder) stubs() {
 	for _, k := range []meta.Kind{meta.KindFunction, meta.KindProcedure} {
 		for _, name := range b.sorted(k, create, alter) {
-			st, err := b.src.Stub(k, name, false)
-			if err != nil {
-				b.out.Blocked = append(b.out.Blocked, string(k)+" "+name+": устаревшая UDF не переносится")
-				continue
+			// Only a legacy UDF has no stub: udfs declared it.
+			if st, err := b.src.Stub(k, name, false); err == nil {
+				b.stmt(st)
 			}
-			b.stmt(st)
 		}
 	}
 }
@@ -135,8 +137,8 @@ func (b *builder) code() {
 	}
 	for _, k := range []meta.Kind{meta.KindFunction, meta.KindProcedure} {
 		for _, name := range b.sorted(k, create, alter) {
-			if f, ok := b.src.Function(name); k == meta.KindFunction && ok && f.Module != "" {
-				continue // blocked in stubs
+			if f, ok := b.src.Function(name); k == meta.KindFunction && ok && f.IsUDF() {
+				continue // declared in udfs
 			}
 			b.object(k, name, b.definition(k, name))
 		}
@@ -164,7 +166,7 @@ func (b *builder) dropCode() {
 		b.sql("DROP PROCEDURE " + ddl.Quote(name))
 	}
 	for _, name := range b.sorted(meta.KindFunction, drop) {
-		if f, ok := b.dst.Function(name); ok && f.Module != "" {
+		if f, ok := b.dst.Function(name); ok && f.IsUDF() {
 			b.sql("DROP EXTERNAL FUNCTION " + ddl.Quote(name))
 			continue
 		}

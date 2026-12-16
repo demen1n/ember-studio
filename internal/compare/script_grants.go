@@ -156,9 +156,6 @@ func (b *builder) present(k meta.Kind, name string) bool {
 	if !b.on(k) || systemObject(b.dst, k, name) {
 		return b.dst.Has(k, name)
 	}
-	if f, ok := b.src.Function(name); k == meta.KindFunction && ok && f.Module != "" {
-		return b.dst.Has(k, name) // legacy UDFs are not created
-	}
 	return b.src.Has(k, name)
 }
 

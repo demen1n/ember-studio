@@ -60,7 +60,7 @@ func (s *Schema) Routine(kind Kind, name string) (*Routine, error) {
 		r.Parts = []SourcePart{{Title: "Процедура", SQL: s.procedureScript(p)[0].SQL}}
 	case KindFunction:
 		f := s.function(name)
-		r.ReadOnly = f.System || f.Module != ""
+		r.ReadOnly = f.System || f.IsUDF()
 		r.Parts = []SourcePart{{Title: "Функция", SQL: s.functionScript(f)[0].SQL}}
 	case KindPackage:
 		p := s.pkg(name)

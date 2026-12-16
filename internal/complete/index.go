@@ -176,7 +176,7 @@ func (x *Index) function(pkg, name string) (*meta.Function, bool) {
 func signature(inputs []*meta.Param) string {
 	parts := make([]string, len(inputs))
 	for i, p := range inputs {
-		parts[i] = p.Name + " " + paramType(p)
+		parts[i] = strings.TrimSpace(p.Name + " " + paramType(p)) // UDF arguments have no names
 	}
 	return "(" + strings.Join(parts, ", ") + ")"
 }
