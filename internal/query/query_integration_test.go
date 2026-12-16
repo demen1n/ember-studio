@@ -240,6 +240,7 @@ func TestStats(t *testing.T) {
 	res, err := d.Execute("", "insert into t (id, name) select rdb$relation_id + 10, 'x' from rdb$relations", nil, 200)
 	require.NoError(t, err)
 	require.NotNil(t, res.Stats)
+	assert.NotNil(t, res.Columns, "null columns break the frontend")
 	assert.Equal(t, res.Affected, res.Stats.Inserts)
 	assert.Positive(t, res.Stats.Fetches)
 

@@ -22,6 +22,7 @@ interface ResultPanelProps {
   tab: ResultTab;
   onTab: (tab: ResultTab) => void;
   plan: ReactNode;
+  analysis: ReactNode;
   script: ReactNode;
   history: ReactNode;
   prod: boolean;
@@ -30,11 +31,12 @@ interface ResultPanelProps {
   onTx: (tx: query.TxState) => void;
 }
 
-export type ResultTab = 'result' | 'plan' | 'script' | 'history';
+export type ResultTab = 'result' | 'plan' | 'analysis' | 'script' | 'history';
 
 const tabTitles: Record<ResultTab, string> = {
   result: 'Результат',
   plan: 'План',
+  analysis: 'Анализ',
   script: 'Скрипт',
   history: 'История',
 };
@@ -62,6 +64,7 @@ export function ResultPanel({
   tab,
   onTab,
   plan,
+  analysis,
   script,
   history,
   prod,
@@ -88,7 +91,7 @@ export function ResultPanel({
   return (
     <div className="result-panel">
       <div className="sub-tabs">
-        {(['result', 'plan', 'script', 'history'] as const).map((t) => (
+        {(['result', 'plan', 'analysis', 'script', 'history'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -136,6 +139,9 @@ export function ResultPanel({
       </div>
       <div className="result-body" hidden={tab !== 'plan'}>
         {plan}
+      </div>
+      <div className="result-body" hidden={tab !== 'analysis'}>
+        {analysis}
       </div>
       <div className="result-body" hidden={tab !== 'script'}>
         {script}

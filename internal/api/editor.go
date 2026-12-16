@@ -99,7 +99,7 @@ func (a *App) Execute(connID, docID, sql string, params map[string]*string) (out
 	}
 	d, tab := s.doc(docID)
 	if err := checkParams(s.conn.Charset(), params); err != nil {
-		return ExecResult{Result: query.Result{Rows: [][]any{}, Affected: -1, Tx: d.State()}, Error: sqlError(err, sql, false)}, nil
+		return ExecResult{Result: query.Result{Columns: []query.Column{}, Rows: [][]any{}, Affected: -1, Tx: d.State()}, Error: sqlError(err, sql, false)}, nil
 	}
 
 	res, err := d.Execute(tab, sql, params, pageSize)
@@ -130,7 +130,7 @@ func endExecute(sp *diag.Span, out ExecResult, err error) {
 
 func (a *App) remember(s *session, sql string, res query.Result, err error) {
 	e := config.HistoryEntry{Time: time.Now(), SQL: sql, Elapsed: res.Elapsed, Rows: res.Affected}
-	if res.Columns != nil {
+	if len(res.Columns) > 0 {
 		e.Rows = int64(len(res.Rows))
 	}
 	if err != nil {
@@ -174,6 +174,8 @@ func (a *App) reloadMeta(s *session) {
 type Page struct {
 	Rows [][]any `json:"rows"`
 	More bool    `json:"more"`
+	// Analysis is the work of the statement so far, this page included.
+	Analysis *query.Analysis `json:"analysis"`
 }
 
 // Fetch reads up to n more rows of the last result of a query tab.
@@ -186,7 +188,7 @@ func (a *App) Fetch(connID, docID string, n int) (_ Page, err error) {
 	}
 	d, tab := s.doc(docID)
 	rows, more, err := d.Fetch(tab, min(max(n, 1), maxFetch))
-	return Page{Rows: rows, More: more}, err
+	return Page{Rows: rows, More: more, Analysis: d.Analysis(tab)}, err
 }
 
 // Commit commits the transaction of an editor.

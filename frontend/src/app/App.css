@@ -1,5 +1,11 @@
 :root,
 :root[data-theme='dark'] {
+  /* kinds of work in the query analysis, checked for color blindness */
+  --work-idx: #338ced;
+  --work-seq: #e76624;
+  --work-ins: #00a888;
+  --work-upd: #d28e05;
+  --work-del: #e24d8b;
   color-scheme: dark;
   --bg: #1e1e1e;
   --panel: #252526;
@@ -39,6 +45,11 @@
 }
 
 :root[data-theme='light'] {
+  --work-idx: #257de0;
+  --work-seq: #f47230;
+  --work-ins: #00b894;
+  --work-upd: #f2a600;
+  --work-del: #ee7fac;
   color-scheme: light;
   --bg: #fff;
   --panel: #f3f3f3;
@@ -957,6 +968,101 @@ button:disabled {
   margin: 0;
   font-family: var(--mono, monospace);
   white-space: pre;
+}
+
+/* query analysis */
+
+.analysis-panel {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 12px;
+}
+
+.analysis-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 0 0 8px;
+}
+
+.analysis-summary dt {
+  color: var(--muted);
+}
+
+.analysis-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-tables {
+  min-width: 780px;
+}
+
+.analysis-tables th.name {
+  width: 150px;
+}
+
+.analysis-tables th.num {
+  width: 100px;
+  text-align: right;
+}
+
+.analysis-tables td.name {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.analysis-tables td.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.work-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+
+.work-bar {
+  display: flex;
+  gap: 2px;
+  min-width: 2px;
+  height: 12px;
+}
+
+.work-bar span {
+  flex: 0 0 0;
+  min-width: 2px;
+}
+
+.work-bar span:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.work-bar .idxReads,
+.work-swatch.idxReads {
+  background: var(--work-idx);
+}
+
+.work-bar .seqReads,
+.work-swatch.seqReads {
+  background: var(--work-seq);
+}
+
+.work-bar .inserts,
+.work-swatch.inserts {
+  background: var(--work-ins);
+}
+
+.work-bar .updates,
+.work-swatch.updates {
+  background: var(--work-upd);
+}
+
+.work-bar .deletes,
+.work-swatch.deletes {
+  background: var(--work-del);
 }
 
 /* routine editor */

@@ -4,6 +4,7 @@ import type { ScriptDone, ScriptEvent } from '../script-runner/events';
 import { ScriptProgressView } from '../script-runner/ScriptProgressView';
 import { SummaryDialog } from '../script-runner/SummaryDialog';
 import { useScriptRun } from '../script-runner/useScriptRun';
+import { AnalysisPanel } from './AnalysisPanel';
 import { HistoryView } from './HistoryView';
 import { clearMarkers, markError, selectRange } from './markers';
 import { ParamsDialog } from './ParamsDialog';
@@ -257,6 +258,7 @@ export function QueryTabView({
                 }}
               />
             }
+            analysis={<AnalysisPanel analysis={runner.analysis} more={runner.more} />}
             plan={
               <PlanPanel
                 view={plan.view}

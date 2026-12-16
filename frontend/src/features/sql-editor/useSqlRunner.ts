@@ -41,6 +41,10 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ShownResult>();
   const [error, setError] = useState<api.SQLError>();
+  // The work of the last statement, failed ones too; it grows with the
+  // fetched pages, as more tells whether there are some left.
+  const [analysis, setAnalysis] = useState<query.Analysis>();
+  const [more, setMore] = useState(false);
   const [message, setMessage] = useState('');
   const [lastSql, setLastSql] = useState('');
   const last = useRef<{ sql: string; params: ParamValues }>(undefined);
@@ -79,6 +83,8 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       try {
         const res = await Execute(connId, docId, plan.sql, params);
         setTx(res.result.tx);
+        setAnalysis(res.result.analysis ?? undefined);
+        setMore(!res.error && res.result.more);
         if (res.error) {
           setError(res.error);
           if (res.error.offset >= 0) {
@@ -120,7 +126,19 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     [connId, docId, setTx],
   );
 
-  const fetch = useCallback((n: number) => Fetch(connId, docId, n), [connId, docId]);
+  const fetch = useCallback(
+    async (n: number) => {
+      const key = seq.current;
+      const page = await Fetch(connId, docId, n);
+      if (key === seq.current) {
+        // else a later statement has its own
+        if (page.analysis) setAnalysis(page.analysis);
+        setMore(page.more);
+      }
+      return page;
+    },
+    [connId, docId],
+  );
 
   // again runs the last statement once more, for the editable result.
   const again = useCallback(() => {
@@ -151,6 +169,8 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   return {
     running,
     result,
+    analysis,
+    more,
     error,
     message,
     setTx,
