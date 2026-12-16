@@ -13,7 +13,7 @@
 
 | Команда | Что делает |
 | --- | --- |
-| `make check` | линтеры Go, юнит-тесты, typecheck и lint фронтенда — то, что гоняет CI |
+| `make check` | линтеры Go, юнит-тесты, typecheck, lint и тесты фронтенда — то, что гоняет CI |
 | `make test` | юнит-тесты без базы |
 | `make test-int` | поднимает локальный Firebird 5 из `$FB_HOME` (по умолчанию `~/fb5`, порт 3050), гоняет тесты с тегом `integration`, гасит сервер и удаляет тестовые базы |
 | `make test-int-docker` | то же на полном стенде `docker-compose.test.yml`: FB 5.0 :3055, 4.0 :3054, 3.0 :3053 |
@@ -50,6 +50,7 @@ Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...
 ## Фронтенд
 
 - TypeScript strict, `npm run typecheck` и `npm run lint` (ESLint + Prettier) без ошибок.
+- Логика без DOM — в отдельном модуле с тестом рядом (`model.ts` → `model.test.ts`): Vitest, `npm test`, тесты табличные (`test.each`).
 - Папки по фичам (`src/features/*`), маленькие компоненты, логика в хуках.
 - `src/wailsjs` сгенерирован Wails — не править руками.
 - Никаких внешних URL: Monaco, воркеры, шрифты — из бандла.
