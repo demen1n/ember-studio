@@ -21,7 +21,7 @@ export function PlanPanel({ view, detailed, onDetailed }: PlanPanelProps) {
       </label>
       {!view && (
         <div className="muted">
-          Выполните оператор или нажмите «План», чтобы увидеть план без выполнения.
+          Выполните оператор или нажмите «Подготовить» (Ctrl+F9), чтобы увидеть план без выполнения.
         </div>
       )}
       {view?.loading && <div className="muted">Запрос плана…</div>}

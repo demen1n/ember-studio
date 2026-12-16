@@ -750,11 +750,17 @@ button:disabled {
 }
 
 .sql-toolbar {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 4px;
   padding: 4px 6px;
   border-bottom: 1px solid var(--border);
+}
+
+.sql-toolbar button,
+.sql-toolbar .tx-state {
+  white-space: nowrap;
 }
 
 .sql-toolbar .sep {

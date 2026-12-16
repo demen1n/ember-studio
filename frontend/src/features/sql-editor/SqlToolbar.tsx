@@ -14,7 +14,7 @@ interface SqlToolbarProps {
   onRollback: () => void;
   onExport: (format: 'csv' | 'xlsx') => void;
   onHistory: () => void;
-  onPlan: () => void;
+  onPrepare: () => void;
 }
 
 export function SqlToolbar(p: SqlToolbarProps) {
@@ -25,28 +25,28 @@ export function SqlToolbar(p: SqlToolbarProps) {
         className="primary"
         disabled={p.running || p.locked}
         onClick={p.onRun}
-        title="Ctrl+Enter"
+        title="F9 или Ctrl+Enter: оператор под курсором или выделение"
       >
         ▶ Выполнить
       </button>
       <button
         type="button"
+        disabled={p.running || p.locked}
+        onClick={p.onPrepare}
+        title="Ctrl+F9: проверить оператор на сервере и показать план, не выполняя"
+      >
+        Подготовить
+      </button>
+      <button
+        type="button"
         disabled={p.scriptRunning}
         onClick={p.onRunScript}
-        title="F9: весь текст как скрипт, в отдельной транзакции"
+        title="Ctrl+Shift+Enter: весь текст как скрипт, в отдельной транзакции"
       >
         ▶▶ Скрипт
       </button>
       <button type="button" disabled={!p.running} onClick={p.onCancel}>
         ■ Прервать
-      </button>
-      <button
-        type="button"
-        disabled={p.running || p.locked}
-        onClick={p.onPlan}
-        title="План оператора под курсором без выполнения"
-      >
-        План
       </button>
       <span className="sep" />
       <button

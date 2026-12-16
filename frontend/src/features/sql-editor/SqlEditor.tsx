@@ -16,9 +16,11 @@ interface SqlEditorProps {
   path?: string;
   connId?: string;
   onChange?: (value: string) => void;
-  onRun?: (editor: CodeEditor) => void;
-  onCompile?: () => void; // Ctrl+F9
-  onRunScript?: () => void; // F9, Ctrl+Shift+Enter: the whole text as a script
+  onRun?: (editor: CodeEditor) => void; // Ctrl+Enter, F9
+  onPrepare?: () => void; // Ctrl+F9
+  onCompile?: () => void; // Ctrl+F9 too: an editor has one of them
+  // The whole text as a script: Ctrl+Shift+Enter, without onRun F9 too.
+  onRunScript?: () => void;
   onMount?: (editor: CodeEditor) => void;
   onOpenObject?: (kind: string, name: string) => void;
   readOnly?: boolean;
@@ -30,15 +32,17 @@ export function SqlEditor(props: SqlEditorProps) {
   const font = useCodeFontOptions();
   // Monaco keeps the first callbacks it is given; route them through refs.
   const runRef = useRef(props.onRun);
+  const prepareRef = useRef(props.onPrepare);
   const compileRef = useRef(props.onCompile);
   const scriptRef = useRef(props.onRunScript);
   const openRef = useRef(props.onOpenObject);
   useEffect(() => {
     runRef.current = props.onRun;
+    prepareRef.current = props.onPrepare;
     compileRef.current = props.onCompile;
     scriptRef.current = props.onRunScript;
     openRef.current = props.onOpenObject;
-  }, [props.onRun, props.onCompile, props.onRunScript, props.onOpenObject]);
+  }, [props.onRun, props.onPrepare, props.onCompile, props.onRunScript, props.onOpenObject]);
 
   const unbind = useRef<() => void>(undefined);
   useEffect(
@@ -64,7 +68,10 @@ export function SqlEditor(props: SqlEditorProps) {
         ed.addAction({
           id: 'ember.run',
           label: 'Выполнить оператор',
-          keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+          keybindings: [
+            monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
+            ...(props.onRun ? [monaco.KeyCode.F9] : []),
+          ],
           run: (e) => {
             runRef.current?.(e as CodeEditor);
           },
@@ -74,11 +81,21 @@ export function SqlEditor(props: SqlEditorProps) {
             id: 'ember.runScript',
             label: 'Выполнить как скрипт',
             keybindings: [
-              monaco.KeyCode.F9,
+              ...(props.onRun ? [] : [monaco.KeyCode.F9]),
               monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
             ],
             run: () => {
               scriptRef.current?.();
+            },
+          });
+        }
+        if (props.onPrepare) {
+          ed.addAction({
+            id: 'ember.prepare',
+            label: 'Подготовить и показать план',
+            keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
+            run: () => {
+              prepareRef.current?.();
             },
           });
         }
