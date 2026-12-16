@@ -1,5 +1,5 @@
-// Package history reads the version history that IBExpert keeps in a
-// database: the table IBE$VERSION_HISTORY, one row per compile.
+// Package history reads and writes the version history that IBExpert keeps
+// in a database: the table IBE$VERSION_HISTORY, one row per compile.
 package history
 
 import (
@@ -14,6 +14,9 @@ import (
 
 // Table is the history table of IBExpert.
 const Table = "IBE$VERSION_HISTORY"
+
+// TimeFormat is how Version.Time is written; such times sort as text.
+const TimeFormat = "2006-01-02 15:04:05"
 
 // ErrNotFound is returned for a version that is not in the history.
 var ErrNotFound = errors.New("no such version")
@@ -35,6 +38,7 @@ type Version struct {
 	Address string `json:"address"` // of the client that made the change
 	Part    int    `json:"part"`    // source part: 1 for a package body, else 0
 	Size    int64  `json:"size"`    // of the text, in bytes
+	Local   bool   `json:"local"`   // kept on this computer, not in the database
 }
 
 // Text is the source of a version, as IBExpert stored it.
@@ -73,7 +77,7 @@ func List(ctx context.Context, q meta.Querier, kind meta.Kind, name string) ([]V
 			return nil, fmt.Errorf("read the version history: %w", err)
 		}
 		if at.Valid {
-			v.Time = at.Time.Format("2006-01-02 15:04:05")
+			v.Time = at.Time.Format(TimeFormat)
 		}
 		v.User, v.Address, v.Size = user.String, address.String, size.Int64
 		if typ == typePackageBody {

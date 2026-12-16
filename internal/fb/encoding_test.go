@@ -59,3 +59,28 @@ func TestDecodeText(t *testing.T) {
 		})
 	}
 }
+
+func TestEncodeText(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name     string
+		text     string
+		charsets []string
+		want     string
+	}{
+		{"database charset", "чай", []string{"WIN1251", "UTF8"}, "\xf7\xe0\xe9"},
+		{"UTF8 database", "чай", []string{"UTF8", "WIN1251"}, "чай"},
+		{"NONE: the connection tells", "чай", []string{"NONE", "win1251"}, "\xf7\xe0\xe9"},
+		{"does not fit", "чай ☕", []string{"WIN1251"}, "чай ☕"},
+		{"nothing known", "чай", nil, "чай"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := EncodeText(tt.text, tt.charsets...)
+			assert.Equal(t, tt.want, string(got))
+			back, _ := DecodeText(got, tt.charsets...)
+			assert.Equal(t, tt.text, back)
+		})
+	}
+}
