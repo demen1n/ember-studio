@@ -39,6 +39,8 @@ func (u *recordUI) OpenFile(string, string) (string, error) { return u.path, nil
 
 func (u *recordUI) OpenDir(string) error { return nil }
 
+func (u *recordUI) RejectCall(string, string) {}
+
 func (u *recordUI) ClipboardText() (string, error) { return u.clip, nil }
 
 func (u *recordUI) seen() []string {

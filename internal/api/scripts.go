@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/demen1n/ember-studio/internal/diag"
 	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/script"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
@@ -124,6 +125,7 @@ func (a *App) RunScript(connID, runID, text string, continueOnError, autoDDL boo
 			delete(sess.runs, runID)
 			sess.mu.Unlock()
 		}()
+		defer a.logPanic("script.run")
 		res := r.run(ctx, script.Options{ContinueOnError: continueOnError, AutoDDL: autoDDL})
 		sp.Add("ok", res.OK, "failed", res.Failed, "skipped", res.Skipped, "rolledBack", res.RolledBack,
 			"canceled", res.Canceled)
@@ -165,6 +167,7 @@ func (r *scriptRun) run(ctx context.Context, opt script.Options) script.Result {
 	flushed := make(chan struct{})
 	go func() {
 		defer close(flushed)
+		defer r.a.logPanic("script.progress")
 		t := time.NewTicker(progressEvery)
 		defer t.Stop()
 		for {
@@ -196,7 +199,8 @@ func (r *scriptRun) run(ctx context.Context, opt script.Options) script.Result {
 	return res
 }
 
-func (r *scriptRun) execute(ctx context.Context, opt script.Options) script.Result {
+func (r *scriptRun) execute(ctx context.Context, opt script.Options) (res script.Result) {
+	defer diag.Recover(&res.Err) // script:done must come in any case
 	att, err := r.sess.conn.Attach(ctx)
 	if err != nil {
 		return script.Result{Err: err}

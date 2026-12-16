@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/demen1n/ember-studio/internal/diag"
 	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/importer"
 )
@@ -97,36 +98,20 @@ func (a *App) StartImport(connID, runID string, file importer.FileOptions, job i
 			delete(sess.runs, runID)
 			sess.mu.Unlock()
 		}()
+		defer a.logPanic("import.run")
 		a.runImport(ctx, sess, runID, job, src)
 	}()
 	return nil
 }
 
 func (a *App) runImport(ctx context.Context, sess *session, runID string, job importer.Job, src importer.Source) {
-	var res importer.Result
 	sp := a.op("import.run", sess.view.ID, "run", runID)
+	res := a.load(ctx, sess, runID, job, src)
 	defer func() {
 		sp.Add("read", res.Read, "loaded", res.Loaded, "failed", res.Failed, "committed", res.Committed,
 			"dryRun", res.DryRun, "canceled", res.Canceled)
 		sp.End(res.Err, errAttrs)
 	}()
-	att, err := sess.conn.Attach(ctx)
-	if err != nil {
-		res.Err = err
-	} else {
-		var last time.Time
-		var mu sync.Mutex
-		res = importer.Run(ctx, attBatcher{att}, job, src, func(p importer.Progress) {
-			mu.Lock()
-			defer mu.Unlock()
-			if time.Since(last) < progressEvery {
-				return
-			}
-			last = time.Now()
-			a.ui.Emit(EventImportProgress, ImportProgress{RunID: runID, Progress: p})
-		})
-		_ = att.Close()
-	}
 	sess.mu.Lock()
 	if sess.imports == nil {
 		sess.imports = map[string]*importReport{}
@@ -143,6 +128,27 @@ func (a *App) runImport(ctx context.Context, sess *session, runID string, job im
 		done.Error = res.Err.Error()
 	}
 	a.ui.Emit(EventImportDone, done)
+}
+
+// load runs the job on an attachment of its own and reports progress.
+func (a *App) load(ctx context.Context, sess *session, runID string, job importer.Job, src importer.Source) (res importer.Result) {
+	defer diag.Recover(&res.Err) // import:done must come in any case
+	att, err := sess.conn.Attach(ctx)
+	if err != nil {
+		return importer.Result{Err: err}
+	}
+	defer func() { _ = att.Close() }()
+	var last time.Time
+	var mu sync.Mutex
+	return importer.Run(ctx, attBatcher{att}, job, src, func(p importer.Progress) {
+		mu.Lock()
+		defer mu.Unlock()
+		if time.Since(last) < progressEvery {
+			return
+		}
+		last = time.Now()
+		a.ui.Emit(EventImportProgress, ImportProgress{RunID: runID, Progress: p})
+	})
 }
 
 // CancelImport stops a load; its open batch is rolled back.
