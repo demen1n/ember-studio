@@ -62,6 +62,20 @@ export namespace api {
 	        this.script = source["script"];
 	    }
 	}
+	export class HistoryResult {
+	    saved: string;
+	    reason: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.saved = source["saved"];
+	        this.reason = source["reason"];
+	    }
+	}
 	export class SQLError {
 	    message: string;
 	    sqlCode: number;
@@ -86,6 +100,7 @@ export namespace api {
 	    error?: SQLError;
 	    part: number;
 	    routine?: meta.Routine;
+	    history: HistoryResult;
 	
 	    static createFrom(source: any = {}) {
 	        return new CompileResult(source);
@@ -96,6 +111,7 @@ export namespace api {
 	        this.error = this.convertValues(source["error"], SQLError);
 	        this.part = source["part"];
 	        this.routine = this.convertValues(source["routine"], meta.Routine);
+	        this.history = this.convertValues(source["history"], HistoryResult);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -457,6 +473,21 @@ export namespace api {
 	        this.description = source["description"];
 	    }
 	}
+	export class HistoryPlan {
+	    create: boolean;
+	    sql: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryPlan(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.create = source["create"];
+	        this.sql = source["sql"];
+	    }
+	}
+	
 	export class ImportTarget {
 	    table: string;
 	    fields: importer.Field[];
@@ -549,6 +580,7 @@ export namespace api {
 	}
 	export class ObjectHistory {
 	    available: boolean;
+	    error: string;
 	    versions: history.Version[];
 	    current: string[];
 	
@@ -559,6 +591,7 @@ export namespace api {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.available = source["available"];
+	        this.error = source["error"];
 	        this.versions = this.convertValues(source["versions"], history.Version);
 	        this.current = source["current"];
 	    }
@@ -1814,6 +1847,38 @@ export namespace fbtypes {
 
 export namespace history {
 	
+	export class Source {
+	    sql: string;
+	    trigger?: meta.TriggerForm;
+	
+	    static createFrom(source: any = {}) {
+	        return new Source(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sql = source["sql"];
+	        this.trigger = this.convertValues(source["trigger"], meta.TriggerForm);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Text {
 	    sql: string;
 	    charset: string;
@@ -1835,6 +1900,7 @@ export namespace history {
 	    address: string;
 	    part: number;
 	    size: number;
+	    local: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Version(source);
@@ -1848,6 +1914,7 @@ export namespace history {
 	        this.address = source["address"];
 	        this.part = source["part"];
 	        this.size = source["size"];
+	        this.local = source["local"];
 	    }
 	}
 

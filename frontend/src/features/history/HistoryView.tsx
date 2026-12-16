@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredSize } from '../../shared/useStoredSize';
 import { useHistory } from './useHistory';
+import type { history } from '../../wailsjs/go/models';
 import { VersionText } from './VersionText';
 
 interface HistoryViewProps {
@@ -11,11 +12,15 @@ interface HistoryViewProps {
   name: string; // '' for a new object
   revision: string; // reload when it changes, e.g. after a compile
   partTitles: string[]; // a package has two parts, with versions of their own
+  readOnly: boolean; // versions cannot be taken
+  partDirty: (part: number) => boolean; // taking a version would lose edits
+  onTake: (part: number, v: history.Source) => void;
 }
 
-// HistoryView lists the versions of an object that IBExpert kept in the
-// database, and shows or compares them.
-export function HistoryView({ connId, kind, name, revision, partTitles }: HistoryViewProps) {
+// HistoryView lists the versions of an object kept in the database and on
+// this computer, shows or compares them and gives one to the editor.
+export function HistoryView(props: HistoryViewProps) {
+  const { connId, kind, name, revision, partTitles, readOnly, partDirty, onTake } = props;
   const { value, error } = useHistory(connId, kind, name, revision);
   const [selectedId, setSelectedId] = useState<number>();
   const [width, setWidth] = useStoredSize('history.list', 420, 200, 900);
@@ -23,12 +28,15 @@ export function HistoryView({ connId, kind, name, revision, partTitles }: Histor
   if (!name) return <div className="empty muted">Объект ещё не создан</div>;
   if (error) return <div className="tree-error">{error}</div>;
   if (!value) return <div className="empty muted">загрузка…</div>;
-  if (!value.available) {
+  if (!value.available && value.versions.length === 0) {
     return (
       <div className="empty muted">
-        В базе нет истории версий: таблицу IBE$VERSION_HISTORY создаёт IBExpert
+        В базе пока нет истории версий: таблица IBE$VERSION_HISTORY появится при первой компиляции
       </div>
     );
+  }
+  if (value.error && value.versions.length === 0) {
+    return <div className="tree-error">{value.error}</div>;
   }
   if (value.versions.length === 0) {
     return (
@@ -43,6 +51,11 @@ export function HistoryView({ connId, kind, name, revision, partTitles }: Histor
   return (
     <div className="version-history">
       <div className="version-list" style={{ width }}>
+        {value.error && (
+          <div className="tree-error">
+            История из базы не прочиталась, показаны версии этого компьютера: {value.error}
+          </div>
+        )}
         <table className="te-grid">
           <thead>
             <tr>
@@ -67,8 +80,11 @@ export function HistoryView({ connId, kind, name, revision, partTitles }: Histor
                 <td className="text" title={v.user}>
                   {v.user}
                 </td>
-                <td className="text" title={v.address}>
-                  {v.address}
+                <td
+                  className="text"
+                  title={v.local ? 'В базу эта версия не записалась' : v.address}
+                >
+                  {v.local ? 'этот компьютер' : v.address}
                 </td>
                 <td className="num">{v.size}</td>
               </tr>
@@ -80,9 +96,14 @@ export function HistoryView({ connId, kind, name, revision, partTitles }: Histor
       {selected && (
         <VersionText
           connId={connId}
+          kind={kind}
+          name={name}
           version={selected}
-          others={value.versions.filter((v) => v.part === selected.part && v !== selected)}
+          versions={value.versions.filter((v) => v.part === selected.part)}
           current={value.current[selected.part] ?? ''}
+          readOnly={readOnly}
+          dirty={partDirty(selected.part)}
+          onTake={onTake}
         />
       )}
     </div>

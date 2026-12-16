@@ -98,7 +98,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
         <strong>{base.name || `новый объект (${kind})`}</strong>
         {r.dirty && <span className="muted">изменён</span>}
         {r.status && (
-          <span className={r.status.ok ? 'status-ok' : 'status-error'} title={r.status.text}>
+          <span className={`status-${r.status.kind}`} title={r.status.text}>
             {r.status.text}
           </span>
         )}
@@ -178,7 +178,13 @@ export function RoutineEditor(props: RoutineEditorProps) {
             connId={connId}
             kind={kind}
             name={base.name}
-            revision={base.stamp}
+            revision={`${base.stamp}/${String(r.compiles)}`}
+            readOnly={base.readOnly}
+            partDirty={r.partDirty}
+            onTake={(part, v) => {
+              r.takeVersion(part, v);
+              setTab(part);
+            }}
             partTitles={base.parts.map((p) => p.title)}
           />
         )}
