@@ -32,10 +32,21 @@ export type DoneListener = (done: ScriptDone, firstError?: ScriptEvent) => void;
 interface Run {
   connId: string;
   runId: string;
+  started: Promise<void>; // the core knows the run and can cancel it
   state: RunState;
 }
 
 const idle: RunState = { events: [], running: false, error: '' };
+
+function inTab(view: string, tab: string): boolean {
+  return view === tab || view.startsWith(`${tab}/`);
+}
+
+// runsIn tells whether a script of a tab, or of a query tab in it, is among
+// the running ones.
+export function runsIn(running: string, tab: string): boolean {
+  return running.split('\n').some((view) => inTab(view, tab));
+}
 
 // ScriptRuns holds the last run of each view. A view is named by the ID of
 // its tab, `<editor>/<tab>` for a query tab.
@@ -69,9 +80,14 @@ export class ScriptRuns {
   start(view: string, connId: string, text: string, opt: RunOptions) {
     this.follow();
     const runId = `s${crypto.randomUUID().slice(0, 8)}`;
-    this.runs.set(view, { connId, runId, state: { ...idle, running: true } });
+    const answer = this.core.run(connId, runId, text, opt);
+    const started = answer.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.runs.set(view, { connId, runId, started, state: { ...idle, running: true } });
     this.changed();
-    this.core.run(connId, runId, text, opt).then(
+    answer.then(
       (plan) => {
         this.update(runId, () => ({ plan }));
       },
@@ -83,13 +99,25 @@ export class ScriptRuns {
 
   cancel(view: string) {
     const r = this.runs.get(view);
-    if (r?.state.running) this.core.cancel(r.connId, r.runId).catch(() => undefined);
+    if (!r?.state.running) return;
+    r.started.then(() => this.core.cancel(r.connId, r.runId)).catch(() => undefined);
   }
 
-  // forget drops the runs of a closed tab and of the query tabs in it.
+  // running names the views whose script runs, one a line: a string, so that
+  // React can compare it.
+  running = (): string =>
+    [...this.runs]
+      .filter(([, r]) => r.state.running)
+      .map(([view]) => view)
+      .join('\n');
+
+  // forget drops the runs of a closed tab and of the query tabs in it. What
+  // still runs is stopped: nobody could see or cancel it any more.
   forget(tab: string) {
-    for (const view of this.runs.keys()) {
-      if (view === tab || view.startsWith(`${tab}/`)) this.runs.delete(view);
+    for (const view of [...this.runs.keys()]) {
+      if (!inTab(view, tab)) continue;
+      this.cancel(view);
+      this.runs.delete(view);
     }
     this.changed();
   }

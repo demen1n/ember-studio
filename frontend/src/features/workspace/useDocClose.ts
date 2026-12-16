@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 
 import { CloseDoc } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { runsIn } from '../script-runner/runs';
+import { scriptRuns } from '../script-runner/scriptRuns';
 import type { TxView } from '../sql-editor/useSqlRunner';
 import type { Doc } from './useDocs';
 
@@ -11,7 +13,9 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
   const [tx, setTx] = useState<Record<string, TxView>>({});
   const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [asking, setAsking] = useState<string>();
+  const [stopping, setStopping] = useState<string>(); // asks to stop its script
   const [error, setError] = useState('');
+  const running = useSyncExternalStore(scriptRuns.subscribe, scriptRuns.running);
 
   const onTx = useCallback((id: string, t: TxView) => {
     setTx((m) => ({ ...m, [id]: t }));
@@ -47,7 +51,8 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     [connId, close],
   );
 
-  const request = useCallback(
+  // proceed closes a tab whose script, if any, may be stopped.
+  const proceed = useCallback(
     (id: string) => {
       const doc = docs.find((d) => d.id === id);
       if (doc?.type !== 'sql') {
@@ -64,9 +69,17 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     [docs, tx, edited, drop, finish],
   );
 
+  const request = useCallback(
+    (id: string) => {
+      if (runsIn(scriptRuns.running(), id)) setStopping(id);
+      else proceed(id);
+    },
+    [proceed],
+  );
+
   const dirty = useCallback(
-    (id: string) => (tx[id]?.dirty ?? false) || (edited[id] ?? false),
-    [tx, edited],
+    (id: string) => (tx[id]?.dirty ?? false) || (edited[id] ?? false) || runsIn(running, id),
+    [tx, edited, running],
   );
 
   // reset forgets the state of tabs whose views start afresh.
@@ -74,6 +87,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     setTx({});
     setEdited({});
     setAsking(undefined);
+    setStopping(undefined);
     setError('');
   }, []);
 
@@ -98,6 +112,15 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     request,
     dirty,
     asking,
+    stopping,
+    // The script stops when the tab closes: another question may follow.
+    acceptStop: () => {
+      setStopping(undefined);
+      if (stopping) proceed(stopping);
+    },
+    cancelStop: () => {
+      setStopping(undefined);
+    },
     error,
     commit: () => {
       if (asking) finish(asking, true);

@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest';
 
 import type { api } from '../../wailsjs/go/models';
 import type { ScriptDone, ScriptEvent, ScriptProgress } from './events';
-import { type Core, ScriptRuns } from './runs';
+import { type Core, runsIn, ScriptRuns } from './runs';
 
 const opt = { continueOnError: false, autoDDL: true };
 const plan = { items: [] } as unknown as api.ScriptPlan;
@@ -11,7 +11,7 @@ function setup(run: Core['run'] = () => Promise.resolve(plan)) {
   let progress: (p: ScriptProgress) => void = () => undefined;
   let done: (d: ScriptDone) => void = () => undefined;
   const ids: string[] = [];
-  const cancel = vi.fn(() => Promise.resolve());
+  const cancel = vi.fn<Core['cancel']>(() => Promise.resolve());
   const onProgress = vi.fn((fn: typeof progress) => {
     progress = fn;
   });
@@ -57,7 +57,9 @@ test('a view that starts again finds its run and can cancel it', async () => {
   expect(s.runs.state('d1')).toMatchObject({ plan, running: true });
   expect(s.runs.state('d1').events).toHaveLength(2);
   s.runs.cancel('d1');
-  expect(s.cancel).toHaveBeenCalledWith('c1', s.ids[0]);
+  await vi.waitFor(() => {
+    expect(s.cancel).toHaveBeenCalledWith('c1', s.ids[0]);
+  });
 
   const onDone = vi.fn();
   s.runs.onDone('d1', onDone);
@@ -102,10 +104,45 @@ test('a run that did not start shows the error', async () => {
 test.each([
   ['e1', [false, false, true]],
   ['e1/a', [false, true, true]],
-])('forget %s', (tab, running) => {
+  ['e10', [true, true, false]],
+])('forget %s stops its scripts only', async (tab, running) => {
   const s = setup();
   const views = ['e1/a', 'e1/b', 'e10/a'];
   for (const v of views) s.runs.start(v, 'c1', '', opt);
+  expect(runsIn(s.runs.running(), tab)).toBe(true);
   s.runs.forget(tab);
   expect(views.map((v) => s.runs.state(v).running)).toEqual(running);
+  expect(runsIn(s.runs.running(), tab)).toBe(false);
+  const stopped = s.ids.filter((_, i) => !running[i]);
+  await vi.waitFor(() => {
+    expect(s.cancel.mock.calls).toEqual(stopped.map((id) => ['c1', id]));
+  });
+});
+
+test('forget waits for the core to know the run', async () => {
+  let answer: (p: api.ScriptPlan) => void = () => undefined;
+  const s = setup(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  s.runs.start('d1', 'c1', '', opt);
+  s.runs.forget('d1');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(s.cancel).not.toHaveBeenCalled();
+  answer(plan);
+  await vi.waitFor(() => {
+    expect(s.cancel).toHaveBeenCalledWith('c1', s.ids[0]);
+  });
+});
+
+test('forget leaves a finished script alone', async () => {
+  const s = setup();
+  s.runs.start('d1', 'c1', '', opt);
+  s.done(s.ids[0] ?? '');
+  expect(s.runs.running()).toBe('');
+  s.runs.forget('d1');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(s.cancel).not.toHaveBeenCalled();
 });

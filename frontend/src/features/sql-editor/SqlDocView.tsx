@@ -2,7 +2,9 @@ import { type KeyboardEvent, useCallback, useState } from 'react';
 
 import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { runsIn } from '../script-runner/runs';
 import { scriptRuns } from '../script-runner/scriptRuns';
+import { StopScriptDialog } from '../script-runner/StopScriptDialog';
 import { CloseTxDialog } from '../workspace/CloseTxDialog';
 import type { SqlDoc } from '../workspace/useDocs';
 import { QueryTabStrip } from './QueryTabStrip';
@@ -42,6 +44,7 @@ export function SqlDocView({
     initialTx.active ? Object.fromEntries(doc.tabs.map((t) => [t.id, true])) : {},
   );
   const [asking, setAsking] = useState<string>();
+  const [stopping, setStopping] = useState<string>(); // asks to stop its script
   const [closeError, setCloseError] = useState('');
 
   const setTx = useCallback(
@@ -86,9 +89,14 @@ export function SqlDocView({
     patch((d) => closeTab(d, tabId));
   };
 
-  // close asks first when the tab worked in the open transaction.
+  // close asks first when the tab runs a script or worked in the open
+  // transaction.
   const close = (tabId: string) => {
     if (doc.tabs.length === 1 || running[tabId]) return;
+    if (runsIn(scriptRuns.running(), `${doc.id}/${tabId}`)) setStopping(tabId);
+    else proceed(tabId);
+  };
+  const proceed = (tabId: string) => {
     if (tx.active && used[tabId]) {
       setAsking(tabId);
       return;
@@ -111,6 +119,7 @@ export function SqlDocView({
       },
     );
   };
+  const stoppingTab = doc.tabs.find((t) => t.id === stopping);
   const askingTab = doc.tabs.find((t) => t.id === asking);
 
   // Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+PgDn/PgUp work on the query tabs.
@@ -182,6 +191,18 @@ export function SqlDocView({
           />
         </div>
       ))}
+      {stoppingTab && (
+        <StopScriptDialog
+          title={stoppingTab.title}
+          onStop={() => {
+            setStopping(undefined);
+            proceed(stoppingTab.id);
+          }}
+          onCancel={() => {
+            setStopping(undefined);
+          }}
+        />
+      )}
       {askingTab && (
         <CloseTxDialog
           title={askingTab.title}

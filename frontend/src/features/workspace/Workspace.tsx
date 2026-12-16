@@ -13,6 +13,7 @@ import { MonitorView } from '../monitoring/MonitorView';
 import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
+import { StopScriptDialog } from '../script-runner/StopScriptDialog';
 import { SearchView } from '../search/SearchView';
 import { SqlDocView } from '../sql-editor/SqlDocView';
 import { CloseTxDialog } from './CloseTxDialog';
@@ -67,6 +68,7 @@ export function Workspace(props: WorkspaceProps) {
   const [treeW, setTreeW] = useStoredSize('explorer', 280, 160, 800);
   const [treeOpen, setTreeOpen] = useStoredFlag('explorer', true);
   const asking = docs.docs.find((d) => d.id === closing.asking);
+  const stopping = docs.docs.find((d) => d.id === closing.stopping);
   const [fileError, setFileError] = useState('');
 
   // The parent asks before a disconnect loses changes in these tabs.
@@ -324,6 +326,13 @@ export function Workspace(props: WorkspaceProps) {
           }
           onDiscard={closing.discard}
           onCancel={closing.cancel}
+        />
+      )}
+      {stopping && (
+        <StopScriptDialog
+          title={docTitle(stopping)}
+          onStop={closing.acceptStop}
+          onCancel={closing.cancelStop}
         />
       )}
       {asking?.type === 'sql' && (
