@@ -78,3 +78,25 @@ func DecodeText(b []byte, charsets ...string) (text, charset string) {
 	}
 	return strings.ToValidUTF8(string(b), "\uFFFD"), ""
 }
+
+// EncodeText is the reverse of DecodeText, for text kept in a binary BLOB:
+// it converts s to the first of charsets that has a conversion. Text that
+// this character set cannot hold stays in UTF-8, which DecodeText tells by
+// itself, rather than lose characters.
+func EncodeText(s string, charsets ...string) []byte {
+	for _, cs := range charsets {
+		cs = strings.ToUpper(cs)
+		if cs == "UTF8" {
+			break
+		}
+		enc := encodings[cs]
+		if enc == nil {
+			continue
+		}
+		if out, err := enc.NewEncoder().Bytes([]byte(s)); err == nil {
+			return out
+		}
+		break
+	}
+	return []byte(s)
+}

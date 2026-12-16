@@ -54,6 +54,7 @@ func run() error {
 		Profiles:  profiles,
 		Passwords: config.Keyring{},
 		History:   config.NewHistory(filepath.Join(dir, "history"), config.DefaultHistoryLimit),
+		Versions:  config.NewVersions(filepath.Join(dir, "versions")),
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
 		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
 		LogDir:    logDir,

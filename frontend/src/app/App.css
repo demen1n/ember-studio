@@ -981,6 +981,26 @@ button:disabled {
   color: var(--ok);
 }
 
+.routine-toolbar .status-warn {
+  color: var(--warn);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Opened, the script takes its room from the difference above. */
+.modal:has(.compile-history[open]) .diff-view {
+  height: 40vh;
+}
+
+.compile-history pre {
+  max-height: 18vh;
+  margin: 4px 0 0;
+  overflow: auto;
+  font-family: var(--mono, monospace);
+  white-space: pre-wrap;
+}
+
 .routine-toolbar .status-error {
   color: var(--error);
   overflow: hidden;

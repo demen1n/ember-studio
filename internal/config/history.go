@@ -157,7 +157,7 @@ func (h *History) rewrite(path string, list []HistoryEntry) error {
 	return writeFile(path, b.Bytes())
 }
 
-func appendLine(path string, e HistoryEntry) error {
+func appendLine(path string, e any) error {
 	line, err := json.Marshal(e)
 	if err != nil {
 		return fmt.Errorf("encode history: %w", err)

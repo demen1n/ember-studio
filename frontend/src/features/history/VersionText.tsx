@@ -5,13 +5,20 @@ import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 import { DiffView } from '../../shared/DiffView';
 import type { history } from '../../wailsjs/go/models';
+import { errorText } from '../../shared/errors';
+import { TakeVersion } from '../../wailsjs/go/api/App';
 import { useVersionText } from './useHistory';
 
 interface VersionTextProps {
   connId: string;
+  kind: string;
+  name: string;
   version: history.Version;
-  others: history.Version[]; // of the same part, the newest first
+  versions: history.Version[]; // of the same part, the newest first
   current: string; // the source on the server
+  readOnly: boolean;
+  dirty: boolean; // the editor has changes that taking a version would lose
+  onTake: (part: number, v: history.Source) => void;
 }
 
 const options = {
@@ -25,13 +32,20 @@ const options = {
 type Against = 'none' | 'server' | 'previous' | number;
 
 // VersionText shows a version, or its difference from another one: the
-// older text is on the left.
-export function VersionText({ connId, version, others, current }: VersionTextProps) {
+// older text is on the left. The order is that of the list: IDs of the
+// database and of this computer do not compare.
+export function VersionText(props: VersionTextProps) {
+  const { connId, kind, name, version, versions, current, readOnly, dirty, onTake } = props;
   const theme = useMonacoTheme();
   const font = useCodeFontOptions();
   const [against, setAgainst] = useState<Against>('server');
 
-  const previous = others.find((v) => v.id < version.id);
+  const [confirming, setConfirming] = useState<number>(); // the version to take over edits
+  const [takeError, setTakeError] = useState<{ id: number; text: string }>();
+
+  const others = versions.filter((v) => v !== version);
+  const place = versions.indexOf(version);
+  const previous = versions[place + 1];
   const other = against === 'previous' ? previous : others.find((v) => v.id === against);
   // The chosen version may be the one selected in the list now, or missing.
   const mode = against === 'none' || against === 'server' ? against : other ? 'version' : 'none';
@@ -42,7 +56,7 @@ export function VersionText({ connId, version, others, current }: VersionTextPro
   const ready = !!text.value && (mode !== 'version' || !!otherText.value);
   const own = text.value?.sql ?? '';
   const title = `Версия от ${version.time}`;
-  const otherFirst = !!other && other.id < version.id;
+  const otherFirst = !!other && versions.indexOf(other) > place;
   const otherSide = {
     title: mode === 'server' ? 'На сервере' : `Версия от ${other?.time ?? ''}`,
     sql: mode === 'server' ? current : (otherText.value?.sql ?? ''),
@@ -50,6 +64,19 @@ export function VersionText({ connId, version, others, current }: VersionTextPro
   const ownSide = { title, sql: own };
   const [left, right] =
     otherFirst && mode === 'version' ? [otherSide, ownSide] : [ownSide, otherSide];
+
+  const take = () => {
+    setConfirming(undefined);
+    setTakeError(undefined);
+    TakeVersion(connId, kind, name, version.part, version.id).then(
+      (v) => {
+        onTake(version.part, v);
+      },
+      (e: unknown) => {
+        setTakeError({ id: version.id, text: errorText(e) });
+      },
+    );
+  };
 
   return (
     <div className="version-text">
@@ -78,7 +105,37 @@ export function VersionText({ connId, version, others, current }: VersionTextPro
         )}
         {text.value?.charset && <span className="muted">{text.value.charset}</span>}
         {ready && own === '' && <span className="muted">текст пуст</span>}
+        {!readOnly && (
+          <button
+            type="button"
+            disabled={!ready || own === ''}
+            title="Текст версии — в редактор, дальше обычная компиляция"
+            onClick={() => {
+              if (dirty) setConfirming(version.id);
+              else take();
+            }}
+          >
+            Взять эту версию
+          </button>
+        )}
       </div>
+      {confirming === version.id && (
+        <div className="warn-banner">
+          В редакторе есть нескомпилированные изменения, текст версии их заменит.{' '}
+          <button type="button" onClick={take}>
+            Заменить
+          </button>{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setConfirming(undefined);
+            }}
+          >
+            Отмена
+          </button>
+        </div>
+      )}
+      {takeError?.id === version.id && <div className="tree-error">{takeError.text}</div>}
       {error && <div className="tree-error">{error}</div>}
       {!error && !ready && <div className="empty muted">загрузка…</div>}
       {!error && ready && mode === 'none' && (

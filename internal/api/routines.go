@@ -2,10 +2,12 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
 
+	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/meta"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
@@ -86,12 +88,14 @@ type CompileResult struct {
 	Error   *SQLError     `json:"error"`
 	Part    int           `json:"part"`
 	Routine *meta.Routine `json:"routine"`
+	History HistoryResult `json:"history"`
 }
 
 // CompileRoutine runs the statements of a routine in a transaction of its
-// own and commits it when all of them succeed. The metadata cache is
-// reloaded then.
-func (a *App) CompileRoutine(connID string, r meta.Routine) (_ CompileResult, err error) {
+// own and commits it when all of them succeed. The version goes to the
+// history in the same transaction; createHistory allows to create its
+// table first, as HistoryPlan showed. The metadata cache is reloaded then.
+func (a *App) CompileRoutine(connID string, r meta.Routine, createHistory bool) (_ CompileResult, err error) {
 	sp := a.op("routine.compile", connID, "kind", r.Kind)
 	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
@@ -111,27 +115,34 @@ func (a *App) CompileRoutine(connID string, r meta.Routine) (_ CompileResult, er
 
 	ctx, cancel := context.WithTimeout(a.ctx, compileTimeout)
 	defer cancel()
-	if part, err := a.runCompile(ctx, sess, stmts); err != nil {
+	att, err := sess.conn.Attach(ctx)
+	if err != nil {
+		return CompileResult{}, err
+	}
+	defer func() { _ = att.Close() }()
+
+	v := newVersionWriter(sess, r.Kind, name, stmts)
+	v.prepare(ctx, att, createHistory)
+	if part, err := runCompile(ctx, att, stmts, v.write); err != nil {
+		if v.created {
+			a.reloadMeta(sess)
+		}
 		return CompileResult{Error: partError(err, stmts[part], heads[part], isUTF8(sess.conn.Charset())), Part: part}, nil
 	}
+	saved := a.versionResult(sess, v)
+	sp.Add("history", saved.Saved)
 
 	a.reloadMeta(sess)
 	fresh, err := a.OpenRoutine(connID, string(r.Kind), name)
 	if err != nil {
 		return CompileResult{}, fmt.Errorf("reopen %s: %w", name, err)
 	}
-	return CompileResult{Routine: fresh}, nil
+	return CompileResult{Routine: fresh, History: saved}, nil
 }
 
-// runCompile executes the statements in one transaction; part is the index
-// of the failed statement.
-func (a *App) runCompile(ctx context.Context, sess *session, stmts []string) (part int, err error) {
-	att, err := sess.conn.Attach(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = att.Close() }()
-
+// runCompile executes the statements in one transaction and calls record
+// in it before the commit; part is the index of the failed statement.
+func runCompile(ctx context.Context, att *fb.Attachment, stmts []string, record func(context.Context, *sql.Tx)) (part int, err error) {
 	tx, err := att.BeginDDL(ctx)
 	if err != nil {
 		return 0, err
@@ -142,6 +153,7 @@ func (a *App) runCompile(ctx context.Context, sess *session, stmts []string) (pa
 			return i, err
 		}
 	}
+	record(ctx, tx)
 	if err := tx.Commit(); err != nil {
 		return len(stmts) - 1, err
 	}

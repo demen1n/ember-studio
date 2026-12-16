@@ -42,7 +42,7 @@ func TestRoutineCompile(t *testing.T) {
 	// A new procedure from the template.
 	r, err := app.NewRoutine("procedure")
 	require.NoError(t, err)
-	res, err := app.CompileRoutine(conn.ID, *r)
+	res, err := app.CompileRoutine(conn.ID, *r, true)
 	require.NoError(t, err)
 	require.Nil(t, res.Error)
 	require.NotNil(t, res.Routine)
@@ -54,7 +54,7 @@ func TestRoutineCompile(t *testing.T) {
 	r = res.Routine
 	bad := strings.Replace(r.Parts[0].SQL, "SUSPEND;", "-- ё\n  UNKNOWN_VAR = 1;\n  SUSPEND;", 1)
 	r.Parts[0].SQL = bad
-	res, err = app.CompileRoutine(conn.ID, *r)
+	res, err = app.CompileRoutine(conn.ID, *r, true)
 	require.NoError(t, err)
 	errorAt(t, res, 0, bad, "UNKNOWN_VAR")
 	got, err := app.OpenRoutine(conn.ID, "procedure", "NEW_PROCEDURE")
@@ -89,7 +89,7 @@ func TestRoutineTrigger(t *testing.T) {
 	r.Trigger.Table = "TRG_T"
 	r.Trigger.Type = meta.TriggerType{Kind: meta.TriggerDML, Phase: "BEFORE", Events: []string{"INSERT", "UPDATE"}}
 	r.Parts[0].SQL = "AS\nBEGIN\n  NEW.NOTE = 'x';\nEND"
-	res, err := app.CompileRoutine(conn.ID, *r)
+	res, err := app.CompileRoutine(conn.ID, *r, true)
 	require.NoError(t, err)
 	require.Nil(t, res.Error)
 	tr := res.Routine
@@ -98,7 +98,7 @@ func TestRoutineTrigger(t *testing.T) {
 
 	// The error position is in the body, past the generated header.
 	tr.Parts[0].SQL = "AS\nBEGIN\n  NEW.NOPE = 'x';\nEND"
-	res, err = app.CompileRoutine(conn.ID, *tr)
+	res, err = app.CompileRoutine(conn.ID, *tr, true)
 	require.NoError(t, err)
 	errorAt(t, res, 0, tr.Parts[0].SQL, "NEW.NOPE")
 
@@ -106,7 +106,7 @@ func TestRoutineTrigger(t *testing.T) {
 	tr.Parts[0].SQL = "AS\nBEGIN\nEND"
 	tr.Trigger.Active = false
 	tr.Trigger.Position = 5
-	res, err = app.CompileRoutine(conn.ID, *tr)
+	res, err = app.CompileRoutine(conn.ID, *tr, true)
 	require.NoError(t, err)
 	require.Nil(t, res.Error)
 	assert.False(t, res.Routine.Trigger.Active)
@@ -119,7 +119,7 @@ func TestRoutinePackage(t *testing.T) {
 
 	r, err := app.NewRoutine("package")
 	require.NoError(t, err)
-	res, err := app.CompileRoutine(conn.ID, *r)
+	res, err := app.CompileRoutine(conn.ID, *r, true)
 	require.NoError(t, err)
 	require.Nil(t, res.Error)
 	p := res.Routine
@@ -142,13 +142,13 @@ func TestRoutinePackage(t *testing.T) {
 	sys, err := app.OpenRoutine(conn.ID, "package", "RDB$TIME_ZONE_UTIL")
 	require.NoError(t, err)
 	assert.True(t, sys.ReadOnly)
-	_, err = app.CompileRoutine(conn.ID, *sys)
+	_, err = app.CompileRoutine(conn.ID, *sys, true)
 	require.ErrorIs(t, err, meta.ErrNotEditable)
 
 	// A function declared in the header but missing from the body fails in
 	// the body part, and the header change is rolled back with it.
 	p.Parts[0].SQL = strings.Replace(p.Parts[0].SQL, "END", "  FUNCTION MISSING RETURNS INTEGER;\nEND", 1)
-	res, err = app.CompileRoutine(conn.ID, *p)
+	res, err = app.CompileRoutine(conn.ID, *p, true)
 	require.NoError(t, err)
 	require.NotNil(t, res.Error)
 	assert.Equal(t, 1, res.Part, res.Error.Message)

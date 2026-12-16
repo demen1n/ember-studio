@@ -54,8 +54,8 @@ export function CompareScript(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CompareScript'](arg1, arg2, arg3, arg4);
 }
 
-export function CompileRoutine(arg1, arg2) {
-  return window['go']['api']['App']['CompileRoutine'](arg1, arg2);
+export function CompileRoutine(arg1, arg2, arg3) {
+  return window['go']['api']['App']['CompileRoutine'](arg1, arg2, arg3);
 }
 
 export function Complete(arg1, arg2, arg3, arg4) {
@@ -120,6 +120,10 @@ export function ForgetImport(arg1, arg2) {
 
 export function History(arg1, arg2) {
   return window['go']['api']['App']['History'](arg1, arg2);
+}
+
+export function HistoryPlan(arg1) {
+  return window['go']['api']['App']['HistoryPlan'](arg1);
 }
 
 export function Hover(arg1, arg2, arg3) {
@@ -288,6 +292,10 @@ export function TableData(arg1, arg2, arg3, arg4) {
 
 export function TableEditorInfo(arg1) {
   return window['go']['api']['App']['TableEditorInfo'](arg1);
+}
+
+export function TakeVersion(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['TakeVersion'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function TestConnection(arg1) {

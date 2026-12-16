@@ -70,6 +70,7 @@ func newTestApp(t *testing.T) testApp {
 		Profiles:  store,
 		Passwords: pw,
 		History:   config.NewHistory(filepath.Join(dir, "history"), 100),
+		Versions:  config.NewVersions(filepath.Join(dir, "versions")),
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
 		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
 	}, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))

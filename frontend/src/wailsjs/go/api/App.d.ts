@@ -38,7 +38,7 @@ export function CompareSchemas(arg1:string,arg2:api.CompareSource,arg3:string,ar
 
 export function CompareScript(arg1:string,arg2:api.CompareSource,arg3:string,arg4:compare.Options):Promise<api.SyncScript>;
 
-export function CompileRoutine(arg1:string,arg2:meta.Routine):Promise<api.CompileResult>;
+export function CompileRoutine(arg1:string,arg2:meta.Routine,arg3:boolean):Promise<api.CompileResult>;
 
 export function Complete(arg1:string,arg2:string,arg3:number,arg4:string):Promise<api.Completion>;
 
@@ -71,6 +71,8 @@ export function Fetch(arg1:string,arg2:string,arg3:number):Promise<api.Page>;
 export function ForgetImport(arg1:string,arg2:string):Promise<void>;
 
 export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEntry>>;
+
+export function HistoryPlan(arg1:string):Promise<api.HistoryPlan>;
 
 export function Hover(arg1:string,arg2:string,arg3:number):Promise<string>;
 
@@ -155,6 +157,8 @@ export function StartImport(arg1:string,arg2:string,arg3:importer.FileOptions,ar
 export function TableData(arg1:string,arg2:string,arg3:string,arg4:Array<api.SortKey>):Promise<api.DataSource>;
 
 export function TableEditorInfo(arg1:string):Promise<api.TableEditorInfo>;
+
+export function TakeVersion(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<history.Source>;
 
 export function TestConnection(arg1:api.ProfileInput):Promise<api.ServerInfo>;
 

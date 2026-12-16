@@ -19,7 +19,7 @@ export function CompileDialog({
   onTakeServer,
   onCancel,
 }: CompileDialogProps) {
-  const { server, changed } = review;
+  const { server, changed, plan } = review;
   const original = server
     ? routineText(
         server.parts.map((p) => p.sql),
@@ -44,6 +44,28 @@ export function CompileDialog({
         <div className="diff-view">
           <DiffView original={original} modified={edited} />
         </div>
+        {plan?.create && (
+          <div className="warn-banner">
+            В базе нет таблицы истории версий. Перед компиляцией она будет создана отдельной
+            транзакцией, как в IBExpert, и останется, даже если компиляция не пройдёт.
+          </div>
+        )}
+        {plan && (
+          <details className="compile-history" open={plan.create}>
+            <summary>
+              {plan.create
+                ? 'Что будет выполнено для истории версий'
+                : 'Версия запишется в IBE$VERSION_HISTORY вместе с компиляцией'}
+            </summary>
+            <pre>{plan.sql}</pre>
+          </details>
+        )}
+        {!plan && (
+          <div className="muted">
+            Таблицу истории версий проверить не удалось: если записать версию в базу не выйдет, она
+            останется на этом компьютере.
+          </div>
+        )}
         <div className="actions">
           {changed && server && (
             <button
