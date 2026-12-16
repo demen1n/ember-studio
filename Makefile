@@ -11,7 +11,7 @@ tagList = $(subst $() ,$(comma),$(strip $(1)))
 
 .PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check build build-windows dev generate notices
 
-## check: everything CI runs: lint, unit tests, frontend typecheck and lint
+## check: everything CI runs: lint, unit tests, frontend typecheck, lint and tests
 check: lint test frontend-check
 
 ## test: unit tests, no database
@@ -46,7 +46,7 @@ frontend-deps:
 	cd frontend && npm ci
 
 frontend-check: frontend-deps
-	cd frontend && npm run typecheck && npm run lint
+	cd frontend && npm run typecheck && npm run lint && npm test
 
 ## build: application for the current platform
 build:
