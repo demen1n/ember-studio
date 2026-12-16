@@ -49,6 +49,7 @@ type Doc struct {
 	tx    *sql.Tx
 	state TxState
 	curs  map[string]*cursor // by tab key
+	names map[int]tableName  // tables by ID, as the transaction sees them
 
 	runMu  sync.Mutex
 	cancel context.CancelFunc // of the running call
@@ -101,7 +102,7 @@ func (d *Doc) begin() error {
 		_ = att.Close()
 		return err
 	}
-	d.att, d.tx = att, tx
+	d.att, d.tx, d.names = att, tx, map[int]tableName{}
 	d.state = TxState{Active: true, Started: time.Now()}
 	return nil
 }
@@ -179,7 +180,12 @@ func (d *Doc) Fetch(tab string, n int) (rows [][]any, more bool, err error) {
 		return nil, false, ErrNoCursor
 	}
 	defer d.running(cur.cancel)()
-	rows, err = cur.fetch(n)
+	err = d.measure(cur.work, func() error {
+		started := time.Now()
+		rows, err = cur.fetch(n)
+		cur.work.fetch += time.Since(started)
+		return err
+	})
 	if err != nil {
 		d.closeCursor(tab)
 		return rows, false, d.failed(err)

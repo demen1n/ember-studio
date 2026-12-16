@@ -38,6 +38,21 @@ func (c Counters) Since(prev Counters) Stats {
 	}
 }
 
+// TableStats are the records of one table that a statement read and changed.
+type TableStats struct {
+	SeqReads, IdxReads, Inserts, Updates, Deletes int64
+}
+
+// TablesSince returns the records read and changed between prev and c by
+// RDB$RELATION_ID, without the tables that were not touched.
+func (c Counters) TablesSince(prev Counters) map[int]TableStats {
+	out := map[int]TableStats{}
+	for id, t := range c.s.Sub(prev.s).Tables {
+		out[id] = TableStats(t)
+	}
+	return out
+}
+
 type statser interface {
 	DatabaseStats(ctx context.Context) (firebirdsql.DatabaseStats, error)
 }

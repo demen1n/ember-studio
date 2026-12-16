@@ -174,6 +174,8 @@ func (a *App) reloadMeta(s *session) {
 type Page struct {
 	Rows [][]any `json:"rows"`
 	More bool    `json:"more"`
+	// Analysis is the work of the statement so far, this page included.
+	Analysis *query.Analysis `json:"analysis"`
 }
 
 // Fetch reads up to n more rows of the last result of a query tab.
@@ -186,7 +188,7 @@ func (a *App) Fetch(connID, docID string, n int) (_ Page, err error) {
 	}
 	d, tab := s.doc(docID)
 	rows, more, err := d.Fetch(tab, min(max(n, 1), maxFetch))
-	return Page{Rows: rows, More: more}, err
+	return Page{Rows: rows, More: more, Analysis: d.Analysis(tab)}, err
 }
 
 // Commit commits the transaction of an editor.

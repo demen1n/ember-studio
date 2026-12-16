@@ -20,6 +20,8 @@ type Result struct {
 	// Stats is the work of the statement on the server, with the first page
 	// of a result set; nil when the server did not report it.
 	Stats *fb.Stats `json:"stats"`
+	// Analysis is the same work in detail; nil for COMMIT and ROLLBACK.
+	Analysis *Analysis `json:"analysis"`
 	// Verb is the first keyword; COMMIT and ROLLBACK end the transaction.
 	Verb string  `json:"verb"`
 	Tx   TxState `json:"tx"`
@@ -49,14 +51,20 @@ func (d *Doc) Execute(tab, stmt string, params map[string]*string, page int) (Re
 	d.closeCursor(tab)
 
 	started := time.Now()
+	var w *work
 	res := Result{Verb: class.Verb, Affected: -1, Columns: []Column{}, Rows: [][]any{}}
 	switch class.Action {
 	case sqlparse.Commit, sqlparse.Rollback:
 		res.CommittedDDL, err = d.end(class.Action == sqlparse.Commit)
 	default:
-		err = d.run(&res, tab, class, prep.SQL, args, page)
+		w = &work{}
+		err = d.run(&res, w, tab, class, prep.SQL, args, page)
 	}
 	res.Elapsed = time.Since(started).Milliseconds()
+	if w != nil {
+		res.Stats = w.stats
+		res.Analysis = d.analysis(w)
+	}
 	res.Tx = d.state
 	return res, err
 }
@@ -76,8 +84,9 @@ func bind(prep sqlparse.Prepared, params map[string]*string) ([]any, error) {
 	return args, nil
 }
 
-// run executes a statement in the transaction. Callers hold d.mu.
-func (d *Doc) run(res *Result, tab string, class sqlparse.Class, query string, args []any, page int) error {
+// run executes a statement in the transaction and counts its work in w.
+// Callers hold d.mu.
+func (d *Doc) run(res *Result, w *work, tab string, class sqlparse.Class, query string, args []any, page int) error {
 	if err := d.begin(); err != nil {
 		return err
 	}
@@ -89,39 +98,33 @@ func (d *Doc) run(res *Result, tab string, class sqlparse.Class, query string, a
 	ctx, cancel := context.WithCancel(d.ctx)
 	defer d.running(cancel)()
 
-	before, statsErr := d.att.Counters(ctx)
-	defer func() {
-		if statsErr != nil || d.att == nil {
-			return
+	return d.measure(w, func() error {
+		started := time.Now()
+		if class.Action != sqlparse.Query {
+			defer cancel()
+			r, err := d.tx.ExecContext(ctx, query, args...)
+			w.exec = time.Since(started)
+			if err != nil {
+				return d.failed(err)
+			}
+			if n, err := r.RowsAffected(); err == nil {
+				res.Affected = n
+			}
+			return nil
 		}
-		if after, err := d.att.Counters(d.ctx); err == nil {
-			s := after.Since(before)
-			res.Stats = &s
-		}
-	}()
 
-	if class.Action != sqlparse.Query {
-		defer cancel()
-		r, err := d.tx.ExecContext(ctx, query, args...)
+		rows, err := d.tx.QueryContext(ctx, query, args...)
+		w.exec = time.Since(started)
 		if err != nil {
+			cancel()
 			return d.failed(err)
 		}
-		if n, err := r.RowsAffected(); err == nil {
-			res.Affected = n
-		}
-		return nil
-	}
-
-	rows, err := d.tx.QueryContext(ctx, query, args...)
-	if err != nil {
-		cancel()
-		return d.failed(err)
-	}
-	return d.open(res, tab, rows, cancel, page)
+		return d.open(res, w, tab, rows, cancel, page)
+	})
 }
 
 // open keeps rows as the tab cursor and reads the first page.
-func (d *Doc) open(res *Result, tab string, rows *sql.Rows, cancel context.CancelFunc, page int) error {
+func (d *Doc) open(res *Result, w *work, tab string, rows *sql.Rows, cancel context.CancelFunc, page int) error {
 	cur, err := newCursor(rows, cancel)
 	if err != nil {
 		_ = rows.Close()
@@ -134,8 +137,11 @@ func (d *Doc) open(res *Result, tab string, rows *sql.Rows, cancel context.Cance
 		return nil
 	}
 
+	cur.work = w
 	d.curs[tab] = cur
+	started := time.Now()
 	res.Rows, err = cur.fetch(page)
+	w.fetch = time.Since(started)
 	res.More = !cur.done
 	if err != nil {
 		d.closeCursor(tab)

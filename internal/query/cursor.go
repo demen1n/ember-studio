@@ -20,6 +20,7 @@ type cursor struct {
 	fetched int
 	done    bool
 	blobs   map[cell]any // full values of BlobRef cells
+	work    *work        // of the statement and its fetches
 }
 
 type cell struct{ row, col int }

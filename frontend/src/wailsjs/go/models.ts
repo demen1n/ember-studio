@@ -617,6 +617,7 @@ export namespace api {
 	export class Page {
 	    rows: any[][];
 	    more: boolean;
+	    analysis?: query.Analysis;
 	
 	    static createFrom(source: any = {}) {
 	        return new Page(source);
@@ -626,7 +627,26 @@ export namespace api {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.rows = source["rows"];
 	        this.more = source["more"];
+	        this.analysis = this.convertValues(source["analysis"], query.Analysis);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class PlanResult {
 	    plan: string;
@@ -2548,6 +2568,66 @@ export namespace monitor {
 
 export namespace query {
 	
+	export class TableWork {
+	    name: string;
+	    system: boolean;
+	    seqReads: number;
+	    idxReads: number;
+	    inserts: number;
+	    updates: number;
+	    deletes: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new TableWork(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.system = source["system"];
+	        this.seqReads = source["seqReads"];
+	        this.idxReads = source["idxReads"];
+	        this.inserts = source["inserts"];
+	        this.updates = source["updates"];
+	        this.deletes = source["deletes"];
+	    }
+	}
+	export class Analysis {
+	    execMs: number;
+	    fetchMs: number;
+	    stats?: fb.Stats;
+	    tables: TableWork[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Analysis(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.execMs = source["execMs"];
+	        this.fetchMs = source["fetchMs"];
+	        this.stats = this.convertValues(source["stats"], fb.Stats);
+	        this.tables = this.convertValues(source["tables"], TableWork);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Column {
 	    name: string;
 	    type: string;
@@ -2606,6 +2686,7 @@ export namespace query {
 	    affected: number;
 	    elapsedMs: number;
 	    stats?: fb.Stats;
+	    analysis?: Analysis;
 	    verb: string;
 	    tx: TxState;
 	    committedDdl: boolean;
@@ -2622,6 +2703,7 @@ export namespace query {
 	        this.affected = source["affected"];
 	        this.elapsedMs = source["elapsedMs"];
 	        this.stats = this.convertValues(source["stats"], fb.Stats);
+	        this.analysis = this.convertValues(source["analysis"], Analysis);
 	        this.verb = source["verb"];
 	        this.tx = this.convertValues(source["tx"], TxState);
 	        this.committedDdl = source["committedDdl"];
@@ -2645,6 +2727,7 @@ export namespace query {
 		    return a;
 		}
 	}
+	
 
 }
 
