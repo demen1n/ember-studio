@@ -12,7 +12,7 @@ import (
 
 // Result is the outcome of one statement.
 type Result struct {
-	Columns  []Column `json:"columns"`
+	Columns  []Column `json:"columns"` // empty, not nil, without a result set
 	Rows     [][]any  `json:"rows"`
 	More     bool     `json:"more"`     // the cursor has more rows
 	Affected int64    `json:"affected"` // -1 when not reported
@@ -49,7 +49,7 @@ func (d *Doc) Execute(tab, stmt string, params map[string]*string, page int) (Re
 	d.closeCursor(tab)
 
 	started := time.Now()
-	res := Result{Verb: class.Verb, Affected: -1, Rows: [][]any{}}
+	res := Result{Verb: class.Verb, Affected: -1, Columns: []Column{}, Rows: [][]any{}}
 	switch class.Action {
 	case sqlparse.Commit, sqlparse.Rollback:
 		res.CommittedDDL, err = d.end(class.Action == sqlparse.Commit)
