@@ -68,7 +68,8 @@ export function registerSqlProviders() {
         position.column,
       );
       return {
-        incomplete: res.items.length >= maxItems,
+        // While the metadata load, the next letter asks again.
+        incomplete: res.loading || res.items.length >= maxItems,
         suggestions: res.items.map((it, i) => ({
           label: { label: it.label, description: it.detail },
           kind: kinds[it.kind] ?? monaco.languages.CompletionItemKind.Text,

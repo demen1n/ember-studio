@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"strconv"
@@ -161,13 +162,22 @@ func sqlError(err error, stmt string, utf8Conn bool) *SQLError {
 	return out
 }
 
-// reloadMeta refreshes the metadata cache after committed DDL and tells
-// the frontend.
+// reloadMeta starts a reload of the metadata cache after committed DDL and
+// tells the frontend when it ends. The caller does not wait: on a large
+// database that takes seconds. Whoever reads the schema next does.
 func (a *App) reloadMeta(s *session) {
-	if _, err := a.schema(s.view.ID, true); err != nil {
-		return // logged by schema
-	}
-	a.ui.Emit(EventMetaChanged, s.view.ID)
+	wait := s.meta.StartReload(a.ctx)
+	go func() {
+		defer a.logPanic("meta.reload")
+		sp := a.op("meta.schema", s.view.ID, "reload", true)
+		ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
+		defer cancel()
+		_, err := wait(ctx)
+		sp.End(err, errAttrs)
+		if err == nil {
+			a.ui.Emit(EventMetaChanged, s.view.ID)
+		}
+	}()
 }
 
 // Page is a continuation of a result.

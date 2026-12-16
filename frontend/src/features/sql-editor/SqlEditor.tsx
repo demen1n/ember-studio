@@ -1,6 +1,7 @@
 import Editor from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor';
 import { useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 
 import { joinLines, splitIndent, splitList } from './lists';
 import { bindModel, definitionAt } from './providers';
@@ -54,7 +55,10 @@ export function SqlEditor(props: SqlEditorProps) {
       path={path}
       value={value}
       onChange={(v) => {
-        onChange?.(v ?? '');
+        // The wrapper writes value back when it differs from the editor. Were
+        // it rendered later, it could be older than what is typed by then and
+        // would erase it.
+        flushSync(() => onChange?.(v ?? ''));
       }}
       onMount={(ed) => {
         ed.addAction({

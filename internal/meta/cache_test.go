@@ -107,3 +107,81 @@ func TestCacheLoadPanics(t *testing.T) {
 	_, err = c.Schema(t.Context())
 	require.NoError(t, err, "the next call loads again")
 }
+
+func TestCacheCurrentDoesNotWait(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+	var calls atomic.Int32
+	c := fakeCache(release, &calls)
+	assert.Nil(t, c.Current(t.Context()))
+	assert.Nil(t, c.Current(t.Context()))
+	close(release)
+	s, err := c.Schema(t.Context())
+	require.NoError(t, err)
+	assert.Same(t, s, c.Current(t.Context()))
+	assert.Equal(t, int32(1), calls.Load(), "Current starts one load")
+}
+
+func TestCacheSchemaWaitsForReload(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		err   error
+		fresh bool
+	}{
+		{"the reload gives the new schema", nil, true},
+		{"a failed reload leaves the old one", errors.New("lost"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			old, fresh := &Schema{}, &Schema{}
+			release := make(chan struct{})
+			c := &Cache{schema: old, read: func(context.Context) (*Schema, error) {
+				<-release
+				return fresh, tt.err
+			}}
+			wait := c.StartReload(t.Context())
+			assert.Same(t, old, c.Current(t.Context()), "completion goes on with the old schema")
+
+			got := make(chan *Schema)
+			go func() {
+				s, err := c.Schema(t.Context())
+				assert.NoError(t, err)
+				got <- s
+			}()
+			select {
+			case <-got:
+				t.Error("Schema did not wait for the reload")
+			case <-time.After(50 * time.Millisecond):
+			}
+			close(release)
+			want := old
+			if tt.fresh {
+				want = fresh
+			}
+			assert.Same(t, want, <-got)
+			_, err := wait(t.Context())
+			assert.Equal(t, tt.err, err)
+		})
+	}
+}
+
+func TestCacheCloseStopsLoads(t *testing.T) {
+	t.Parallel()
+
+	c := NewCache(nil, nil)
+	c.read = func(ctx context.Context) (*Schema, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	wait := c.StartReload(t.Context())
+	c.Close()
+	_, err := wait(t.Context())
+	require.ErrorIs(t, err, context.Canceled)
+	_, err = c.Schema(t.Context())
+	require.ErrorIs(t, err, context.Canceled, "no new load after Close")
+	assert.Nil(t, c.Current(t.Context()))
+}

@@ -96,7 +96,7 @@ func TestScriptStopOnError(t *testing.T) {
 	require.NotNil(t, ev[3].Error)
 	assert.Equal(t, strings.Index(modesScript, "nope"), ev[3].Error.Offset, "error offset in the script")
 	assert.EqualValues(t, 0, countRows(t, app, conn.ID, "s1"))
-	assert.Contains(t, ui.seen(), EventMetaChanged, "committed CREATE TABLE reloads metadata")
+	ui.waitMetaChanged(t) // committed CREATE TABLE reloads metadata
 }
 
 func TestScriptContinue(t *testing.T) {
