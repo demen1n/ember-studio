@@ -43,7 +43,7 @@ export function ScriptDocView(props: ScriptDocViewProps) {
     }),
     [],
   );
-  const runner = useScriptRun(connId, prod, events);
+  const runner = useScriptRun(connId, doc.id, prod, events);
 
   const dirty = doc.text !== doc.saved;
   useEffect(() => {

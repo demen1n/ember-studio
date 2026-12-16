@@ -2,6 +2,7 @@ import { type KeyboardEvent, useCallback, useState } from 'react';
 
 import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { scriptRuns } from '../script-runner/scriptRuns';
 import { CloseTxDialog } from '../workspace/CloseTxDialog';
 import type { SqlDoc } from '../workspace/useDocs';
 import { QueryTabStrip } from './QueryTabStrip';
@@ -79,6 +80,7 @@ export function SqlDocView({
     const without = (m: Record<string, boolean>) =>
       Object.fromEntries(Object.entries(m).filter(([k]) => k !== tabId));
     CloseDoc(connId, `${doc.id}/${tabId}`, false).catch(() => undefined);
+    scriptRuns.forget(`${doc.id}/${tabId}`);
     setRunning(without);
     setUsed(without);
     patch((d) => closeTab(d, tabId));

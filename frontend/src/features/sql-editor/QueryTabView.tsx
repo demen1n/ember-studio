@@ -79,7 +79,6 @@ export function QueryTabView({
   useEffect(() => {
     if (active) editor.current?.focus();
   }, [active]);
-  const [tab, setTab] = useState<ResultTab>('result');
   const scriptEvents = useMemo(
     () => ({
       onDone: (_d: ScriptDone, first?: ScriptEvent) => {
@@ -91,7 +90,9 @@ export function QueryTabView({
     }),
     [],
   );
-  const script = useScriptRun(connId, prod, scriptEvents);
+  const script = useScriptRun(connId, docId, prod, scriptEvents);
+  // A view started again after a crash shows the script that still runs.
+  const [tab, setTab] = useState<ResultTab>(script.running ? 'script' : 'result');
   const runScript = useCallback(() => {
     const ed = editor.current;
     if (!ed) return;

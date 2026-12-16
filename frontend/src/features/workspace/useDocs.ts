@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
 import { config } from '../../wailsjs/go/models';
+import { scriptRuns } from '../script-runner/scriptRuns';
 import { newTab, newTabId, type QueryTabs } from '../sql-editor/queryTabs';
 
 // ScriptFile is the part of api.ScriptFile a script tab starts from.
@@ -229,6 +230,7 @@ export function useDocs(profileId: string) {
   }, []);
 
   const close = useCallback((id: string) => {
+    scriptRuns.forget(id);
     setDocs((list) => list.filter((d) => d.id !== id));
   }, []);
 

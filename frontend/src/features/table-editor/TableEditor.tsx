@@ -40,7 +40,7 @@ export function TableEditor(props: TableEditorProps) {
   const [dataOpened, setDataOpened] = useState(false);
   const [dataDirty, setDataDirty] = useState(false);
   const events = useMemo<TableEvents>(() => ({ onRenamed, onDropped }), [onRenamed, onDropped]);
-  const e = useTableEditor(connId, name, events);
+  const e = useTableEditor(connId, docId, name, events);
   const { info, base, table } = e;
   // Read again with the server version and on a tab change: triggers are
   // edited in documents of their own.
