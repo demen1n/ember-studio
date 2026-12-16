@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 // fakeCache returns a cache whose loads wait for release and count calls.
@@ -91,4 +93,17 @@ func TestCacheReloadAfterError(t *testing.T) {
 	fail = false
 	_, err = c.Schema(t.Context())
 	require.NoError(t, err, "a failed load is not cached")
+}
+
+func TestCacheLoadPanics(t *testing.T) {
+	t.Parallel()
+
+	c := &Cache{read: func(context.Context) (*Schema, error) { panic("boom") }}
+	_, err := c.Schema(t.Context())
+	var pe *diag.PanicError
+	require.ErrorAs(t, err, &pe, "the callers get an error instead of waiting")
+
+	c.read = func(context.Context) (*Schema, error) { return &Schema{}, nil }
+	_, err = c.Schema(t.Context())
+	require.NoError(t, err, "the next call loads again")
 }

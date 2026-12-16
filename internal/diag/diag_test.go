@@ -56,7 +56,7 @@ func TestOps(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	ops := NewOps(log, func(op string) time.Duration {
 		if op == "slow" {
-			return 0
+			return -1 // even when the clock did not tick
 		}
 		return time.Hour
 	})

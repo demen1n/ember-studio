@@ -32,7 +32,7 @@ interface Status {
 // useTableEditor keeps the server version of a table and the edited one,
 // builds the ALTER script between them and runs it as a script with
 // AUTODDL: each statement is committed at once.
-export function useTableEditor(connId: string, name: string, events: TableEvents) {
+export function useTableEditor(connId: string, docId: string, name: string, events: TableEvents) {
   const [info, setInfo] = useState<api.TableEditorInfo>();
   const [base, setBase] = useState<Table | null>(null); // null for a new table
   const [initial, setInitial] = useState<Table>();
@@ -120,7 +120,7 @@ export function useTableEditor(connId: string, name: string, events: TableEvents
     },
     [reload],
   );
-  const runner = useScriptRun(connId, false, { onDone });
+  const runner = useScriptRun(connId, docId, false, { onDone });
 
   const plan = useCallback(() => {
     if (!table) return;

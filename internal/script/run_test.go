@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 // fakeDB logs what the runner does; statements with FAIL fail, a commit
@@ -36,6 +38,9 @@ func (d *fakeDB) BeginTx(context.Context) (Tx, error) {
 
 func (t fakeTx) ExecContext(_ context.Context, q string, _ ...any) (sql.Result, error) {
 	t.db.log = append(t.db.log, q)
+	if strings.Contains(q, "PANIC") {
+		panic("broken driver")
+	}
 	if strings.Contains(q, "FAIL") {
 		return nil, errors.New("server says no")
 	}
@@ -204,4 +209,17 @@ func TestRunDDLHint(t *testing.T) {
 		})
 	require.Len(t, notes, 1)
 	assert.Contains(t, notes[0], "COMMIT")
+}
+
+func TestRunPanics(t *testing.T) {
+	t.Parallel()
+
+	db := &fakeDB{}
+	st, res := runScript(t, db, "insert into a values (1); commit; insert into a values (2); PANIC;", Options{})
+	var pe *diag.PanicError
+	require.ErrorAs(t, res.Err, &pe)
+	assert.Equal(t, RolledBack, st[2], "the open transaction is rolled back")
+	assert.Equal(t, 1, res.RolledBack)
+	assert.Equal(t, 2, res.OK, "what was committed still counts")
+	assert.Equal(t, "rollback", db.log[len(db.log)-1])
 }

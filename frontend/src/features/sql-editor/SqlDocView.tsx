@@ -2,6 +2,9 @@ import { type KeyboardEvent, useCallback, useState } from 'react';
 
 import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { runsIn } from '../script-runner/runs';
+import { scriptRuns } from '../script-runner/scriptRuns';
+import { StopScriptDialog } from '../script-runner/StopScriptDialog';
 import { CloseTxDialog } from '../workspace/CloseTxDialog';
 import type { SqlDoc } from '../workspace/useDocs';
 import { QueryTabStrip } from './QueryTabStrip';
@@ -14,6 +17,7 @@ interface SqlDocViewProps {
   profileId: string;
   prod: boolean;
   doc: SqlDoc;
+  initialTx?: TxView; // of a view started again after a crash
   onPatch: (id: string, patch: (d: SqlDoc) => SqlDoc) => void;
   onTx: (id: string, tx: TxView) => void;
   onOpenObject: (kind: string, name: string) => void;
@@ -26,16 +30,21 @@ export function SqlDocView({
   profileId,
   prod,
   doc,
+  initialTx = noTx,
   onPatch,
   onTx,
   onOpenObject,
 }: SqlDocViewProps) {
-  const [tx, setTxState] = useState<TxView>(noTx);
+  const [tx, setTxState] = useState<TxView>(initialTx);
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const busyTab = Object.keys(running).find((k) => running[k]);
   // Tabs that ran statements in the open transaction: closing one asks.
-  const [used, setUsed] = useState<Record<string, boolean>>({});
+  // After a crash it is not known which ones did: all of them ask.
+  const [used, setUsed] = useState<Record<string, boolean>>(() =>
+    initialTx.active ? Object.fromEntries(doc.tabs.map((t) => [t.id, true])) : {},
+  );
   const [asking, setAsking] = useState<string>();
+  const [stopping, setStopping] = useState<string>(); // asks to stop its script
   const [closeError, setCloseError] = useState('');
 
   const setTx = useCallback(
@@ -74,14 +83,20 @@ export function SqlDocView({
     const without = (m: Record<string, boolean>) =>
       Object.fromEntries(Object.entries(m).filter(([k]) => k !== tabId));
     CloseDoc(connId, `${doc.id}/${tabId}`, false).catch(() => undefined);
+    scriptRuns.forget(`${doc.id}/${tabId}`);
     setRunning(without);
     setUsed(without);
     patch((d) => closeTab(d, tabId));
   };
 
-  // close asks first when the tab worked in the open transaction.
+  // close asks first when the tab runs a script or worked in the open
+  // transaction.
   const close = (tabId: string) => {
     if (doc.tabs.length === 1 || running[tabId]) return;
+    if (runsIn(scriptRuns.running(), `${doc.id}/${tabId}`)) setStopping(tabId);
+    else proceed(tabId);
+  };
+  const proceed = (tabId: string) => {
     if (tx.active && used[tabId]) {
       setAsking(tabId);
       return;
@@ -104,6 +119,7 @@ export function SqlDocView({
       },
     );
   };
+  const stoppingTab = doc.tabs.find((t) => t.id === stopping);
   const askingTab = doc.tabs.find((t) => t.id === asking);
 
   // Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+PgDn/PgUp work on the query tabs.
@@ -175,6 +191,18 @@ export function SqlDocView({
           />
         </div>
       ))}
+      {stoppingTab && (
+        <StopScriptDialog
+          title={stoppingTab.title}
+          onStop={() => {
+            setStopping(undefined);
+            proceed(stoppingTab.id);
+          }}
+          onCancel={() => {
+            setStopping(undefined);
+          }}
+        />
+      )}
       {askingTab && (
         <CloseTxDialog
           title={askingTab.title}

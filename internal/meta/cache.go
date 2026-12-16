@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/demen1n/ember-studio/internal/diag"
 	"github.com/demen1n/ember-studio/internal/fb"
 )
 
@@ -75,7 +76,7 @@ func (c *Cache) start(ctx context.Context) *pendingLoad {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), loadTimeout)
 		defer cancel()
 		start := time.Now()
-		p.schema, p.err = c.read(ctx)
+		p.schema, p.err = c.safeRead(ctx)
 		c.logLoad(p, time.Since(start))
 
 		c.mu.Lock()
@@ -89,6 +90,13 @@ func (c *Cache) start(ctx context.Context) *pendingLoad {
 		close(p.done)
 	}()
 	return p
+}
+
+// safeRead turns a panic of the load into its error: the callers wait for
+// it, and nobody else would recover it here.
+func (c *Cache) safeRead(ctx context.Context) (s *Schema, err error) {
+	defer diag.Recover(&err)
+	return c.read(ctx)
 }
 
 // WithBodies returns the cached schema with the bodies of one object read

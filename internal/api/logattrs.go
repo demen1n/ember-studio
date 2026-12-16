@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"regexp"
+	"runtime/debug"
 	"strings"
 
 	"github.com/demen1n/ember-studio/internal/diag"
@@ -24,6 +25,14 @@ func (a *App) op(name, connID string, attrs ...any) *diag.Span {
 		attrs = append([]any{slog.String("conn", connID)}, attrs...)
 	}
 	return a.ops.Start(name, attrs...)
+}
+
+// logPanic, when deferred, keeps a panic of a background goroutine from
+// ending the process. Work somebody waits for uses diag.Recover instead.
+func (a *App) logPanic(where string) {
+	if v := recover(); v != nil {
+		a.log.Error("panic", "where", where, "kind", fmt.Sprintf("%T", v), "stack", string(debug.Stack()))
+	}
 }
 
 // sqlAttrs describe a statement without its text: the first word, the
@@ -61,6 +70,9 @@ func sqlAttrs(sql string) []any {
 func errAttrs(err error) []any {
 	if se, ok := fb.AsServerError(err); ok {
 		return []any{slog.Group("err", "gds", se.GDSCode, "sqlcode", se.SQLCode, "sqlstate", se.SQLState)}
+	}
+	if pe, ok := errors.AsType[*diag.PanicError](err); ok {
+		return []any{slog.String("panic", pe.Kind), slog.String("stack", pe.Stack)}
 	}
 	switch {
 	case errors.Is(err, context.Canceled):

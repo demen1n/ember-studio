@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"time"
+
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 // ddlHint explains the usual failure of DML after DDL in one transaction:
@@ -76,9 +78,19 @@ type Result struct {
 func Run(ctx context.Context, b Beginner, items []Item, opt Options, report func(Event)) Result {
 	r := &runner{ctx: ctx, b: b, items: items, opt: opt, report: report, autoDDL: opt.AutoDDL}
 	start := time.Now()
-	r.run()
+	if err := guard(r.run); err != nil {
+		r.res.Err = err
+		_ = guard(func() { _ = r.rollback("откачен: внутренняя ошибка") }) // the first error is the cause
+	}
 	r.res.Elapsed = time.Since(start)
 	return r.res
+}
+
+// guard runs f and returns its panic as an error.
+func guard(f func()) (err error) {
+	defer diag.Recover(&err)
+	f()
+	return nil
 }
 
 type runner struct {

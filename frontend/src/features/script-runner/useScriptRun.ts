@@ -1,18 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
-import { CancelScript, PrepareScript, RunScript } from '../../wailsjs/go/api/App';
+import { PrepareScript } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
-import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { errorText } from '../../shared/errors';
-import type { ScriptDone, ScriptEvent, ScriptProgress } from './events';
-
-const newRunId = () => `s${crypto.randomUUID().slice(0, 8)}`;
-
-// RunOptions of a script run.
-export interface RunOptions {
-  continueOnError: boolean;
-  autoDDL: boolean; // commit each DDL at once, as isql does by default
-}
+import type { DoneListener, RunOptions } from './runs';
+import { scriptRuns } from './scriptRuns';
 
 // Confirm is a run that waits for the production summary to be accepted.
 export interface Confirm {
@@ -21,69 +13,35 @@ export interface Confirm {
 }
 
 export interface ScriptRunEvents {
-  // onDone gets the first failed item, for the editor marker.
-  onDone?: (done: ScriptDone, firstError?: ScriptEvent) => void;
+  onDone?: DoneListener;
 }
 
 // useScriptRun runs scripts on a connection and follows their progress.
+// view names the tab: one that starts again after a crash finds its run.
 // On a production connection a run waits for the summary to be confirmed.
-export function useScriptRun(connId: string, prod: boolean, on: ScriptRunEvents = {}) {
-  const [plan, setPlan] = useState<api.ScriptPlan>();
-  const [events, setEvents] = useState<(ScriptEvent | undefined)[]>([]);
-  const [running, setRunning] = useState(false);
-  const [done, setDone] = useState<ScriptDone>();
-  const [error, setError] = useState('');
+export function useScriptRun(
+  connId: string,
+  view: string,
+  prod: boolean,
+  on: ScriptRunEvents = {},
+) {
+  const state = useSyncExternalStore(scriptRuns.subscribe, () => scriptRuns.state(view));
+  const [prepareError, setPrepareError] = useState('');
   const [confirm, setConfirm] = useState<Confirm>();
-  const runId = useRef('');
-  const latest = useRef<(ScriptEvent | undefined)[]>([]);
-  const onRef = useRef(on);
-  useEffect(() => {
-    onRef.current = on;
-  });
-
-  useEffect(() => {
-    const offProgress = EventsOn('script:progress', (p: ScriptProgress) => {
-      if (p.runId !== runId.current) return;
-      const next = [...latest.current];
-      for (const e of p.events) next[e.index] = e;
-      latest.current = next;
-      setEvents(next);
-    });
-    const offDone = EventsOn('script:done', (d: ScriptDone) => {
-      if (d.runId !== runId.current) return;
-      setRunning(false);
-      setDone(d);
-      onRef.current.onDone?.(
-        d,
-        latest.current.find((e) => e?.status === 'error'),
-      );
-    });
-    return () => {
-      offProgress();
-      offDone();
-    };
-  }, []);
+  const { onDone } = on;
+  useEffect(() => (onDone ? scriptRuns.onDone(view, onDone) : undefined), [view, onDone]);
 
   const start = useCallback(
     (text: string, opt: RunOptions) => {
-      const id = newRunId();
-      runId.current = id;
-      latest.current = [];
-      setEvents([]);
-      setDone(undefined);
-      setError('');
-      setRunning(true);
-      RunScript(connId, id, text, opt.continueOnError, opt.autoDDL).then(setPlan, (e: unknown) => {
-        setRunning(false);
-        setError(errorText(e));
-      });
+      setPrepareError('');
+      scriptRuns.start(view, connId, text, opt);
     },
-    [connId],
+    [connId, view],
   );
 
   const run = useCallback(
     (text: string, opt: RunOptions) => {
-      if (running) return;
+      if (scriptRuns.state(view).running) return;
       if (!prod) {
         start(text, opt);
         return;
@@ -99,23 +57,20 @@ export function useScriptRun(connId: string, prod: boolean, on: ScriptRunEvents 
           });
         },
         (e: unknown) => {
-          setError(errorText(e));
+          setPrepareError(errorText(e));
         },
       );
     },
-    [prod, running, start],
+    [prod, view, start],
   );
 
   const cancel = useCallback(() => {
-    if (runId.current) void CancelScript(connId, runId.current);
-  }, [connId]);
+    scriptRuns.cancel(view);
+  }, [view]);
 
   return {
-    plan,
-    events,
-    running,
-    done,
-    error,
+    ...state,
+    error: prepareError || state.error,
     confirm,
     run,
     cancel,

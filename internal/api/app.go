@@ -90,11 +90,17 @@ func (a *App) summarize(ctx context.Context) {
 	for {
 		select {
 		case <-t.C:
-			a.ops.LogSummary()
+			a.logSummary()
 		case <-ctx.Done():
 			return
 		}
 	}
+}
+
+// logSummary keeps a panic away from the loop: the next summary still comes.
+func (a *App) logSummary() {
+	defer a.logPanic("summary")
+	a.ops.LogSummary()
 }
 
 // Shutdown is called by Wails when the window closes.

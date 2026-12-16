@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
 	goruntime "runtime"
@@ -21,6 +22,8 @@ type UI interface {
 	OpenDir(path string) error
 	// ClipboardText returns the text in the clipboard.
 	ClipboardText() (string, error)
+	// RejectCall fails a call of the frontend that Wails left unanswered.
+	RejectCall(callbackID, message string)
 }
 
 // Events sent to the frontend.
@@ -66,6 +69,20 @@ func (u wailsUI) ClipboardText() (string, error) {
 	return text, nil
 }
 
+// RejectCall answers the way the Callback method of the Wails frontend does;
+// that method is not exported.
+func (u wailsUI) RejectCall(callbackID, message string) {
+	answer, err := json.Marshal(map[string]string{"callbackid": callbackID, "error": message})
+	if err != nil {
+		return // strings always marshal
+	}
+	arg, err := json.Marshal(string(answer))
+	if err != nil {
+		return
+	}
+	runtime.WindowExecJS(u.ctx, "window.wails.Callback("+string(arg)+");")
+}
+
 func (wailsUI) OpenDir(path string) error {
 	var cmd *exec.Cmd
 	switch goruntime.GOOS {
@@ -88,6 +105,8 @@ func (wailsUI) OpenDir(path string) error {
 type noUI struct{}
 
 func (noUI) Emit(string, ...any) {}
+
+func (noUI) RejectCall(string, string) {}
 
 func (noUI) OpenDir(string) error { return nil }
 

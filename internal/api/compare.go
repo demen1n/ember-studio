@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/compare"
+	"github.com/demen1n/ember-studio/internal/diag"
 	"github.com/demen1n/ember-studio/internal/meta"
 )
 
@@ -137,8 +138,14 @@ func (a *App) loadPair(ctx context.Context, source CompareSource, targetID strin
 		wg             sync.WaitGroup
 		srcErr, dstErr error
 	)
-	wg.Go(func() { srcErr = loadSource() })
-	wg.Go(func() { p.dst, dstErr = dst.meta.Full(ctx) })
+	wg.Go(func() {
+		defer diag.Recover(&srcErr)
+		srcErr = loadSource()
+	})
+	wg.Go(func() {
+		defer diag.Recover(&dstErr)
+		p.dst, dstErr = dst.meta.Full(ctx)
+	})
 	wg.Wait()
 	return p, errors.Join(srcErr, dstErr)
 }

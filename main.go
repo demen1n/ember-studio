@@ -44,6 +44,9 @@ func run() error {
 	if migrated || migrateErr != nil {
 		log.Info("legacy config dir", "moved", migrated, "failed", migrateErr != nil) // the error holds user paths
 	}
+	if err := diag.CatchCrashes(logDir, log); err != nil {
+		log.Warn("crash file", "failed", true) // the error holds user paths
+	}
 	profiles, err := config.Open(path)
 	if err != nil {
 		return err
@@ -73,5 +76,6 @@ func run() error {
 		OnStartup:        app.Startup,
 		OnShutdown:       app.Shutdown,
 		Bind:             []any{app},
+		Logger:           api.NewWailsLogger(app),
 	})
 }

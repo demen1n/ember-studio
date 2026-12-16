@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/demen1n/ember-studio/internal/diag"
 )
 
 // progressEvery is how often, in rows, Run reports progress.
@@ -69,7 +71,8 @@ func Run(ctx context.Context, db Beginner, job Job, src Source, report func(Prog
 	return l.res
 }
 
-func (l *loader) run(ctx context.Context) error {
+func (l *loader) run(ctx context.Context) (err error) {
+	defer diag.Recover(&err)
 	if err := l.begin(ctx); err != nil {
 		return err
 	}
