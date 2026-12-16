@@ -14,6 +14,7 @@ import { ResultPanel, type ResultTab } from './ResultPanel';
 import { SqlEditor, type CodeEditor } from './SqlEditor';
 import { SqlToolbar } from './SqlToolbar';
 import { usePlan } from './usePlan';
+import { useRunKeys } from './useRunKeys';
 import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './useSqlRunner';
 
 interface QueryTabViewProps {
@@ -93,25 +94,36 @@ export function QueryTabView({
   const script = useScriptRun(connId, docId, prod, scriptEvents);
   // A view started again after a crash shows the script that still runs.
   const [tab, setTab] = useState<ResultTab>(script.running ? 'script' : 'result');
+  // ownTab is set while the tab was opened by a command and not by the user:
+  // the next run goes back to the result.
+  const ownTab = useRef(false);
+  const showTab = (t: ResultTab) => {
+    ownTab.current = false;
+    setTab(t);
+  };
   const runScript = useCallback(() => {
     const ed = editor.current;
     if (!ed) return;
     clearMarkers(ed);
+    ownTab.current = true;
     setTab('script');
     script.run(ed.getValue(), { continueOnError: false, autoDDL: true });
   }, [script]);
 
-  // The plan tab follows the last executed statement.
+  // The plan tab follows the last executed statement, once per run: a
+  // statement prepared after it keeps its plan.
+  const followed = useRef(0);
   const { view: planView, load: loadPlan, detailed } = plan;
   useEffect(() => {
-    if (tab !== 'plan' || !runner.lastSql) {
+    if (tab !== 'plan' || !runner.lastSql || followed.current === runs) {
       return;
     }
+    followed.current = runs;
     if (planView?.sql === runner.lastSql && planView.detailed === detailed) {
       return;
     }
     void loadPlan(runner.lastSql, detailed);
-  }, [tab, runner.lastSql, planView, detailed, loadPlan]);
+  }, [tab, runs, runner.lastSql, planView, detailed, loadPlan]);
 
   const askParams = useCallback<AskParams>(
     (names, initial) =>
@@ -127,12 +139,25 @@ export function QueryTabView({
       if (!ed || busy) {
         return;
       }
+      if (ownTab.current) {
+        ownTab.current = false;
+        setTab('result');
+      }
       void runWith(ed, askParams).finally(() => {
         setRuns((n) => n + 1);
       });
     },
     [runWith, askParams, busy],
   );
+
+  const { atCursor } = plan;
+  const prepare = useCallback(() => {
+    if (!editor.current || busy) return;
+    followed.current = runs;
+    ownTab.current = true;
+    setTab('plan');
+    void atCursor(editor.current);
+  }, [atCursor, busy, runs]);
 
   // "Open data" tabs run their query once the editor is ready.
   const [mounted, setMounted] = useState(false);
@@ -169,8 +194,12 @@ export function QueryTabView({
     }
   };
 
+  const root = useRef<HTMLDivElement>(null);
+  const dialog = ask !== undefined || script.confirm !== undefined;
+  useRunKeys(root, active && !dialog, run, prepare);
+
   return (
-    <div className="sql-doc" onKeyDown={txKeys}>
+    <div ref={root} className="sql-doc" onKeyDown={txKeys}>
       <SqlToolbar
         running={runner.running}
         locked={locked}
@@ -192,14 +221,9 @@ export function QueryTabView({
         onExport={(f) => {
           void runner.exportAs(f);
         }}
-        onPlan={() => {
-          if (editor.current) {
-            setTab('plan');
-            void plan.atCursor(editor.current);
-          }
-        }}
+        onPrepare={prepare}
         onHistory={() => {
-          setTab(tab === 'history' ? 'result' : 'history');
+          showTab(tab === 'history' ? 'result' : 'history');
         }}
       />
       <div className="sql-doc-body">
@@ -214,6 +238,7 @@ export function QueryTabView({
                 onText(qtab.id, t);
               }}
               onRun={run}
+              onPrepare={prepare}
               onRunScript={runScript}
               onMount={(ed) => {
                 editor.current = ed;
@@ -230,7 +255,7 @@ export function QueryTabView({
             running={runner.running}
             fetch={runner.fetch}
             tab={tab}
-            onTab={setTab}
+            onTab={showTab}
             prod={prod}
             lastSql={runner.lastSql}
             again={runner.again}
@@ -254,7 +279,8 @@ export function QueryTabView({
                 revision={runs}
                 onPick={insert}
                 onPlan={(sql) => {
-                  setTab('plan');
+                  followed.current = runs;
+                  showTab('plan');
                   void plan.load(sql, plan.detailed);
                 }}
               />

@@ -246,3 +246,29 @@ func TestEditorCompletion(t *testing.T) {
 	require.NotEmpty(t, c.Items)
 	assert.Equal(t, "later_t", c.Items[0].Label)
 }
+
+// Preparing a statement checks it and must not run it.
+func TestPlanRunsNothing(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+
+	res, err := app.Execute(conn.ID, "d", "create table t (id int)", nil)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	_, err = app.Commit(conn.ID, "d")
+	require.NoError(t, err)
+
+	for _, sql := range []string{"insert into t values (1)", "insert into t values (:id)", "create table t2 (id int)", "drop table t"} {
+		p, err := app.Plan(conn.ID, "d", sql, false)
+		require.NoError(t, err)
+		require.Nil(t, p.Error, sql)
+		assert.False(t, p.Tx.Dirty, sql)
+	}
+	_, err = app.Commit(conn.ID, "d")
+	require.NoError(t, err)
+
+	assert.EqualValues(t, 0, countRows(t, app, conn.ID, "t"))
+	res, err = app.Execute(conn.ID, "d", "select 1 from t2", nil)
+	require.NoError(t, err)
+	assert.NotNil(t, res.Error, "t2 was not created")
+}

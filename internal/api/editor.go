@@ -46,7 +46,7 @@ func (a *App) PlanRun(text string, cursor, selStart, selEnd int) RunPlan {
 		case len(stmts) == 0:
 			return RunPlan{Error: "В выделении нет операторов"}
 		case len(stmts) > 1:
-			return RunPlan{Error: "Выделено операторов: " + strconv.Itoa(len(stmts)) + ". Выполните их по одному или скриптом (F9)."}
+			return RunPlan{Error: "Выделено операторов: " + strconv.Itoa(len(stmts)) + ". Выполните их по одному или скриптом (Ctrl+Shift+Enter)."}
 		}
 		stmt = stmts[0]
 	} else {

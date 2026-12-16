@@ -32,7 +32,8 @@ export function usePlan(connId: string, docId: string, setTx: (tx: TxView) => vo
           detailed: det,
           text: res.plan,
           error: res.error,
-          message: !res.error && !res.plan ? 'У оператора нет плана' : '',
+          message:
+            !res.error && !res.plan ? 'Оператор подготовлен без ошибок, плана у него нет' : '',
           loading: false,
         });
         if (res.error && editor && res.error.offset >= 0) {
