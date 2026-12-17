@@ -3,6 +3,8 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ResultSource } from '../../wailsjs/go/api/App';
 import type { api, query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { Splitter } from '../../shared/Splitter';
+import { useStoredSize } from '../../shared/useStoredSize';
 import { EditableResult } from '../data-editor/EditableResult';
 import { BlobViewer } from '../results/BlobViewer';
 import type { BlobRef } from '../results/blob';
@@ -22,6 +24,7 @@ interface ResultPanelProps {
   fetch: (n: number) => Promise<{ rows: unknown[][]; more: boolean }>;
   tab: ResultTab;
   onTab: (tab: ResultTab) => void;
+  onExport?: (format: 'csv' | 'xlsx') => void; // undefined: nothing to export
   plan: ReactNode;
   analysis: ReactNode;
   script: ReactNode;
@@ -64,6 +67,7 @@ export function ResultPanel({
   fetch,
   tab,
   onTab,
+  onExport,
   plan,
   analysis,
   script,
@@ -89,108 +93,160 @@ export function ResultPanel({
     [fetch],
   );
 
+  const [height, setHeight] = useStoredSize('result', 340, 80, 2000);
+  const rows = !error && result !== undefined && result.columns.length > 0;
+  const grid = rows && !edit;
+
+  const status = (
+    <>
+      {running && <span>Выполняется…</span>}
+      {!running && result && !error && <span className="stats">{summary(result)}</span>}
+      {message && (
+        <span className="message" title={message}>
+          {message}
+        </span>
+      )}
+      {gridError && (
+        <span className="message" title={gridError}>
+          {gridError}
+        </span>
+      )}
+    </>
+  );
+
+  const startEdit = () => {
+    if (!result) return;
+    setGridError('');
+    const key = result.key;
+    ResultSource(connId, lastSql).then(
+      (src) => {
+        if (src.readOnly) setGridError(`правка недоступна: ${src.readOnly}`);
+        else setEditing({ key, src });
+      },
+      (e: unknown) => {
+        setGridError(errorText(e));
+      },
+    );
+  };
+
   return (
-    <div className="result-panel">
-      <div className="sub-tabs">
-        {(['result', 'plan', 'analysis', 'script', 'history'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            className={t === tab ? 'active' : ''}
-            onClick={() => {
-              onTab(t);
-            }}
-          >
-            {tabTitles[t]}
-          </button>
-        ))}
-      </div>
-      <div className="result-body" hidden={tab !== 'result'}>
-        {error && (
-          <div className="sql-error">
-            <div className="codes">
-              SQLCODE {error.sqlCode} · GDSCODE {error.gdsCode} · SQLSTATE {error.sqlState}
+    <>
+      <Splitter size={height} onResize={setHeight} horizontal after />
+      <div className="result-panel" style={{ height }}>
+        <div className="sub-tabs result-head">
+          {(['result', 'plan', 'analysis', 'script', 'history'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={t === tab ? 'active' : ''}
+              onClick={() => {
+                onTab(t);
+              }}
+            >
+              {tabTitles[t]}
+            </button>
+          ))}
+          <span className="grow" />
+          {tab === 'result' && (
+            <>
+              <button
+                type="button"
+                className="result-action"
+                disabled={!grid || running}
+                title="Править строки результата (SELECT из одной таблицы с первичным ключом)"
+                onClick={startEdit}
+              >
+                <Icon name="edit" />
+                Править
+              </button>
+              {(['csv', 'xlsx'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className="result-action"
+                  disabled={!onExport}
+                  title={`Сохранить все строки запроса в ${f.toUpperCase()}`}
+                  onClick={() => onExport?.(f)}
+                >
+                  {f.toUpperCase()}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+        <div className="result-body" hidden={tab !== 'result'}>
+          {!error && !result && (
+            <div className="result-hint muted">
+              <span>
+                <kbd>F9</kbd> выполнить оператор под курсором или выделение
+              </span>
+              <span>
+                <kbd>Ctrl+F9</kbd> показать план, не выполняя
+              </span>
+              <span>
+                <kbd>Ctrl+Shift+Enter</kbd> выполнить весь текст как скрипт
+              </span>
             </div>
-            <pre>{error.message}</pre>
-          </div>
-        )}
-        {!error && edit && (
-          <EditableResult
+          )}
+          {error && (
+            <div className="sql-error">
+              <div className="codes">
+                SQLCODE {error.sqlCode} · GDSCODE {error.gdsCode} · SQLSTATE {error.sqlState}
+              </div>
+              <pre>{error.message}</pre>
+            </div>
+          )}
+          {!error && edit && (
+            <EditableResult
+              connId={connId}
+              docId={docId}
+              prod={prod}
+              src={edit.src}
+              execute={again}
+              onTx={onTx}
+              onClose={() => {
+                setEditing(undefined);
+              }}
+            />
+          )}
+          {grid && (
+            <QueryGrid
+              key={result.key}
+              columns={result.columns}
+              first={{ rows: result.rows, more: result.more }}
+              fetch={pageFetch}
+              onBlob={onBlob}
+              onError={setGridError}
+              status={status}
+            />
+          )}
+        </div>
+        <div className="result-body" hidden={tab !== 'plan'}>
+          {plan}
+        </div>
+        <div className="result-body" hidden={tab !== 'analysis'}>
+          {analysis}
+        </div>
+        <div className="result-body" hidden={tab !== 'script'}>
+          {script}
+        </div>
+        <div className="result-body" hidden={tab !== 'history'}>
+          {history}
+        </div>
+        {!(grid && tab === 'result') && <div className="status-line">{status}</div>}
+        {blob && (
+          <BlobViewer
             connId={connId}
             docId={docId}
-            prod={prod}
-            src={edit.src}
-            execute={again}
-            onTx={onTx}
+            row={blob.row}
+            col={blob.col}
+            blob={blob.ref}
             onClose={() => {
-              setEditing(undefined);
+              setBlob(undefined);
             }}
           />
         )}
-        {!error && !edit && result && result.columns.length > 0 && (
-          <QueryGrid
-            key={result.key}
-            columns={result.columns}
-            first={{ rows: result.rows, more: result.more }}
-            fetch={pageFetch}
-            onBlob={onBlob}
-            onError={setGridError}
-          />
-        )}
       </div>
-      <div className="result-body" hidden={tab !== 'plan'}>
-        {plan}
-      </div>
-      <div className="result-body" hidden={tab !== 'analysis'}>
-        {analysis}
-      </div>
-      <div className="result-body" hidden={tab !== 'script'}>
-        {script}
-      </div>
-      <div className="result-body" hidden={tab !== 'history'}>
-        {history}
-      </div>
-      <div className="status-line">
-        {running && 'Выполняется…'}
-        {!running && result && !error && summary(result)}
-        {!running && result && !error && !edit && result.columns.length > 0 && (
-          <button
-            type="button"
-            className="link"
-            title="Править строки результата (SELECT из одной таблицы с первичным ключом)"
-            onClick={() => {
-              setGridError('');
-              const key = result.key;
-              ResultSource(connId, lastSql).then(
-                (src) => {
-                  if (src.readOnly) setGridError(`правка недоступна: ${src.readOnly}`);
-                  else setEditing({ key, src });
-                },
-                (e: unknown) => {
-                  setGridError(errorText(e));
-                },
-              );
-            }}
-          >
-            <Icon name="edit" size={14} />
-            править
-          </button>
-        )}
-        {message && <span className="message">{message}</span>}
-        {gridError && <span className="message">{gridError}</span>}
-      </div>
-      {blob && (
-        <BlobViewer
-          connId={connId}
-          docId={docId}
-          row={blob.row}
-          col={blob.col}
-          blob={blob.ref}
-          onClose={() => {
-            setBlob(undefined);
-          }}
-        />
-      )}
-    </div>
+    </>
   );
 }

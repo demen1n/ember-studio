@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import type { TabState } from '../workspace/Workspace';
 import { useConnections } from './useConnections';
 import { useProfiles } from './useProfiles';
 
@@ -30,8 +31,9 @@ export function useConnectionsPanel() {
   const [dropping, setDropping] = useState<Dropping>();
   const [busy, setBusy] = useState<string>(); // connection being reopened
   const [error, setError] = useState('');
-  // dirty lists, by connection, the tabs with changes a disconnect loses.
-  const [dirty, setDirty] = useState<Record<string, string[]>>({});
+  const [picking, setPicking] = useState(false); // the dialog of one more connection
+  // tabStates has, by connection, the tabs with changes a disconnect loses.
+  const [tabStates, setTabStates] = useState<Record<string, TabState>>({});
 
   async function run(action: () => Promise<unknown>) {
     setError('');
@@ -48,6 +50,7 @@ export function useConnectionsPanel() {
       return;
     }
     setAskPassword(undefined);
+    setPicking(false);
     void run(() => conns.connect(p.id, password));
   }
 
@@ -78,7 +81,7 @@ export function useConnectionsPanel() {
   function request(connId: string, reconnect: boolean) {
     const conn = conns.connections.find((c) => c.id === connId);
     if (!conn) return;
-    const tabs = dirty[connId] ?? [];
+    const tabs = tabStates[connId]?.dirty ?? [];
     if (tabs.length > 0) setDropping({ reconnect, conn, tabs });
     else drop(conn, reconnect);
   }
@@ -94,8 +97,8 @@ export function useConnectionsPanel() {
     setEditing({ mode: 'closed' });
   }
 
-  const reportDirty = useCallback((connId: string, tabs: string[]) => {
-    setDirty((m) => ({ ...m, [connId]: tabs }));
+  const reportTabs = useCallback((connId: string, state: TabState) => {
+    setTabStates((m) => ({ ...m, [connId]: state }));
   }, []);
 
   return {
@@ -111,7 +114,13 @@ export function useConnectionsPanel() {
     reconnect: (id: string) => {
       request(id, true);
     },
-    reportDirty,
+    reportTabs,
+    // uncommitted lists the tabs of all open connections with uncommitted changes.
+    uncommitted: conns.connections.flatMap((c) =>
+      (tabStates[c.id]?.uncommitted ?? []).map((t) => ({ connId: c.id, ...t })),
+    ),
+    picking,
+    setPicking,
     dropping,
     acceptDrop: () => {
       if (dropping) drop(dropping.conn, dropping.reconnect);

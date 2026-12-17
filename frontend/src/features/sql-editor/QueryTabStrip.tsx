@@ -76,7 +76,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
               }}
             />
           ) : (
-            <span>
+            <span className="query-tab-text">
               {p.running(t.id) && <span className="tab-running" title="Выполняется" />}
               {t.title}
             </span>
@@ -99,10 +99,11 @@ export function QueryTabStrip(p: QueryTabStripProps) {
       <button
         type="button"
         className="doc-new"
-        title="Новая вкладка запроса (Ctrl+T)"
+        title="Ещё один запрос в этой же транзакции (Ctrl+T)"
         onClick={p.onAdd}
       >
-        <Icon name="plus" />
+        <Icon name="plus" size={14} />
+        запрос
       </button>
     </div>
   );

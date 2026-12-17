@@ -15,7 +15,7 @@ export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
       <div className="explorer-toolbar">
         <input
           type="search"
-          placeholder="Фильтр"
+          placeholder="Фильтр объектов"
           value={ex.filter}
           onChange={(e) => {
             ex.setFilter(e.target.value);
@@ -23,7 +23,17 @@ export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
         />
         <button
           type="button"
-          className="icon"
+          className="toggle"
+          title={ex.showSystem ? 'Скрыть системные объекты' : 'Показать системные объекты'}
+          aria-pressed={ex.showSystem}
+          onClick={() => {
+            ex.setShowSystem(!ex.showSystem);
+          }}
+        >
+          RDB$
+        </button>
+        <button
+          type="button"
           title="Обновить метаданные"
           onClick={() => void ex.refresh()}
           disabled={ex.loading}
@@ -31,16 +41,6 @@ export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
           <Icon name="refresh" />
         </button>
       </div>
-      <label className="explorer-system">
-        <input
-          type="checkbox"
-          checked={ex.showSystem}
-          onChange={(e) => {
-            ex.setShowSystem(e.target.checked);
-          }}
-        />
-        системные объекты
-      </label>
       {ex.error && <div className="tree-error">{ex.error}</div>}
       {ex.loading && <div className="muted explorer-loading">загрузка метаданных…</div>}
       <ExplorerTree

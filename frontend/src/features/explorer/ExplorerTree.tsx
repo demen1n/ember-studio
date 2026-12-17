@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
-import { ContextMenu, type MenuItem } from './ContextMenu';
+import { ContextMenu, type MenuItem } from '../../shared/ContextMenu';
 import { RelationChildren } from './RelationChildren';
 import type { VisibleGroup } from './useExplorer';
 import { Icon } from '../../shared/Icon';
