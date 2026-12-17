@@ -15,6 +15,9 @@ import { CellView } from '../results/CellView';
 import { copyCell } from '../results/copy';
 import { GridFontControl } from '../results/GridFontControl';
 import { isNumericType } from '../results/numbers';
+import { lookupsOf } from './lookup';
+import { LookupCell } from './LookupCell';
+import { LookupDialog, type LookupTarget } from './LookupDialog';
 import { cellChanged, type DataRow } from './model';
 import { TextDialog, type TextTarget } from './TextDialog';
 import type { useDataEditor } from './useDataEditor';
@@ -41,6 +44,7 @@ export function DataGrid(props: DataGridProps) {
   const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
   const [text, setText] = useState<TextTarget>();
+  const [lookup, setLookup] = useState<LookupTarget>();
   const [confirm, setConfirm] = useState(false);
   const src = ed.src;
   const readOnly = !src || src.readOnly !== '';
@@ -58,6 +62,17 @@ export function DataGrid(props: DataGridProps) {
     });
   };
 
+  const openLookup = (r: DataRow, i: number) => {
+    const list = lookupsOf(src, i);
+    if (list.length === 0) return;
+    setLookup({
+      rowId: r.id,
+      cells: r.cur,
+      lookups: list,
+      readOnly: (l) => !l.columns.every((c) => editable(r, c.index)),
+    });
+  };
+
   const columnDefs = useMemo<ColDef<DataRow>[]>(
     () => [
       {
@@ -72,7 +87,12 @@ export function DataGrid(props: DataGridProps) {
       },
       ...columns.map((c, i): ColDef<DataRow> => ({
         headerName: c.name,
-        headerTooltip: `${c.type}${src?.columns[i]?.key ? ', ключ' : ''}${src?.columns[i]?.editable === false ? ', не изменяется' : ''}`,
+        headerTooltip: `${c.type}${src?.columns[i]?.key ? ', ключ' : ''}${src?.columns[i]?.editable === false ? ', не изменяется' : ''}${lookupsOf(
+          src,
+          i,
+        )
+          .map((l) => `, → ${l.table}`)
+          .join('')}`,
         colId: String(i),
         valueGetter: (p) => p.data?.cur[i],
         valueSetter: (p) => {
@@ -80,7 +100,7 @@ export function DataGrid(props: DataGridProps) {
           return false;
         },
         editable: (p) => editable(p.data, i),
-        cellRenderer: CellView,
+        cellRenderer: lookupsOf(src, i).length > 0 ? LookupCell : CellView,
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
         cellRendererParams: {
           col: i,
@@ -88,6 +108,10 @@ export function DataGrid(props: DataGridProps) {
           onBlob: (row: number, col: number) => {
             const data = gridApi.current?.getDisplayedRowAtIndex(row)?.data;
             if (data) openText(data, col);
+          },
+          onLookup: (row: number, col: number) => {
+            const data = gridApi.current?.getDisplayedRowAtIndex(row)?.data;
+            if (data) openLookup(data, col);
           },
         },
         cellClassRules: { 'cell-changed': (p) => !!p.data && cellChanged(p.data, i) },
@@ -238,7 +262,16 @@ export function DataGrid(props: DataGridProps) {
           }}
           singleClickEdit={false}
           stopEditingWhenCellsLoseFocus
-          onCellKeyDown={copyCell}
+          onCellKeyDown={(e) => {
+            if (!('column' in e)) return; // a full-width row, there are none
+            copyCell(e);
+            const col = Number(e.column.getColId());
+            if (!(e.event instanceof KeyboardEvent) || e.event.key !== 'F4') return;
+            if (!e.data || Number.isNaN(col)) return;
+            e.event.preventDefault();
+            e.api.stopEditing(true);
+            openLookup(e.data, col);
+          }}
           onGridReady={(e) => {
             gridApi.current = e.api;
           }}
@@ -290,6 +323,20 @@ export function DataGrid(props: DataGridProps) {
           }}
           onClose={() => {
             setText(undefined);
+          }}
+        />
+      )}
+      {lookup && (
+        <LookupDialog
+          connId={connId}
+          docId={docId}
+          target={lookup}
+          onPick={(cells) => {
+            for (const [col, v] of cells) ed.setCell(lookup.rowId, col, v);
+            setLookup(undefined);
+          }}
+          onClose={() => {
+            setLookup(undefined);
           }}
         />
       )}

@@ -893,6 +893,57 @@ button:disabled {
   cursor: pointer;
 }
 
+/* a foreign key cell: the button shows on the row under the mouse and on
+   the focused cell */
+.cell-lookup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cell-lookup .value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-lookup button {
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: var(--link);
+  cursor: pointer;
+  visibility: hidden;
+}
+
+.ag-row-hover .cell-lookup button,
+.ag-cell-focus .cell-lookup button {
+  visibility: visible;
+}
+
+.modal.lookup {
+  height: 70vh;
+}
+
+.lookup-line {
+  display: flex;
+  gap: 6px;
+}
+
+.lookup-line .grow {
+  flex: 1;
+}
+
+.lookup-rows {
+  flex: 1;
+  min-height: 0;
+}
+
+.lookup-current {
+  font-weight: 600;
+}
+
 .blob-viewer {
   width: 70vw;
   height: 70vh;

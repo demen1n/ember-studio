@@ -240,12 +240,59 @@ export namespace api {
 	        this.key = source["key"];
 	    }
 	}
+	export class LookupColumn {
+	    index: number;
+	    ref: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LookupColumn(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.index = source["index"];
+	        this.ref = source["ref"];
+	    }
+	}
+	export class Lookup {
+	    table: string;
+	    columns: LookupColumn[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Lookup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.table = source["table"];
+	        this.columns = this.convertValues(source["columns"], LookupColumn);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class DataSource {
 	    table: string;
 	    sql: string;
 	    columns: DataColumn[];
 	    key: string[];
 	    readOnly: string;
+	    lookups: Lookup[];
 	
 	    static createFrom(source: any = {}) {
 	        return new DataSource(source);
@@ -258,6 +305,7 @@ export namespace api {
 	        this.columns = this.convertValues(source["columns"], DataColumn);
 	        this.key = source["key"];
 	        this.readOnly = source["readOnly"];
+	        this.lookups = this.convertValues(source["lookups"], Lookup);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -579,6 +627,46 @@ export namespace api {
 	        this.check = source["check"];
 	        this.index = source["index"];
 	    }
+	}
+	
+	
+	export class LookupResult {
+	    columns: query.Column[];
+	    rows: any[][];
+	    more: boolean;
+	    current: any[];
+	    error?: SQLError;
+	
+	    static createFrom(source: any = {}) {
+	        return new LookupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.columns = this.convertValues(source["columns"], query.Column);
+	        this.rows = source["rows"];
+	        this.more = source["more"];
+	        this.current = source["current"];
+	        this.error = this.convertValues(source["error"], SQLError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class ObjectHistory {
 	    available: boolean;

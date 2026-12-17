@@ -102,4 +102,5 @@ func TestDropWaitsForData(t *testing.T) {
 	require.NoError(t, <-ended)
 	assert.Zero(t, done.Failed)
 	assert.True(t, finished.After(at), "the drop waits for the transaction")
+	ui.waitMetaChanged(t) // the reload would keep the database in use
 }

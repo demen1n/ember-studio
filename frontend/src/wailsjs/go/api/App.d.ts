@@ -82,6 +82,8 @@ export function ImportTarget(arg1:string,arg2:string):Promise<api.ImportTarget>;
 
 export function LogClient(arg1:string,arg2:string,arg3:string):Promise<void>;
 
+export function LookupRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.ColumnValue>,arg5:string):Promise<api.LookupResult>;
+
 export function Monitor(arg1:string):Promise<monitor.Snapshot>;
 
 export function MonitorStatement(arg1:string,arg2:number):Promise<monitor.StatementText>;

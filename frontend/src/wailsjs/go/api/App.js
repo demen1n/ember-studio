@@ -142,6 +142,10 @@ export function LogClient(arg1, arg2, arg3) {
   return window['go']['api']['App']['LogClient'](arg1, arg2, arg3);
 }
 
+export function LookupRows(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['LookupRows'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function Monitor(arg1) {
   return window['go']['api']['App']['Monitor'](arg1);
 }
