@@ -50,6 +50,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   const last = useRef<{ sql: string; params: ParamValues }>(undefined);
   const paramValues = useRef<ParamValues>({});
   const seq = useRef(0);
+  const executing = useRef(false);
 
   const setTx = useCallback(
     (t: TxView) => {
@@ -78,6 +79,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
 
       clearMarkers(editor);
       setRunning(true);
+      executing.current = true;
       setError(undefined);
       setMessage('');
       try {
@@ -108,6 +110,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       } catch (e) {
         setMessage(errorText(e));
       } finally {
+        executing.current = false;
         setRunning(false);
       }
     },
@@ -128,6 +131,8 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
 
   const fetch = useCallback(
     async (n: number) => {
+      // The read would wait for the statement and take rows of its result.
+      if (executing.current) throw new Error('выполняется другой запрос');
       const key = seq.current;
       const page = await Fetch(connId, docId, n);
       if (key === seq.current) {

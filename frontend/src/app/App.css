@@ -850,6 +850,7 @@ button:disabled {
 
 .query-grid-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 2px 8px;
@@ -891,6 +892,38 @@ button:disabled {
   border: none;
   color: var(--link);
   cursor: pointer;
+}
+
+.cell-total {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cell-total .value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cell-total select {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: inherit;
+}
+
+.query-grid-footer button {
+  white-space: nowrap;
+}
+
+.query-grid-footer .status-warn {
+  color: var(--warn);
+}
+
+.query-grid-footer .status-error {
+  color: var(--error);
 }
 
 /* a foreign key cell: the button shows on the row under the mouse and on
