@@ -1,6 +1,6 @@
 import type { ColDef, GridApi, IDatasource } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGridTheme } from '../../app/grid';
 import type { query } from '../../wailsjs/go/models';
@@ -9,6 +9,10 @@ import { CellView } from './CellView';
 import { copyCell } from './copy';
 import { GridFontControl } from './GridFontControl';
 import { isNumericType } from './numbers';
+import { ReadState } from './ReadState';
+import { TotalCell, type TotalCellParams } from './TotalCell';
+import { type TotalFn, totalFns } from './totals';
+import { useTotals } from './useTotals';
 import { useResultBuffer, type Page } from './useResultBuffer';
 
 interface QueryGridProps {
@@ -21,14 +25,22 @@ interface QueryGridProps {
 
 const blockSize = 200;
 
+// fnOf is the total shown for a column: the chosen one or the default.
+const fnOf = (chosen: Partial<Record<number, TotalFn>>, i: number, type: string): TotalFn =>
+  chosen[i] ?? totalFns(type)[0] ?? 'count';
+
 // QueryGrid shows a result with virtual scrolling; rows are read from the
 // cursor only as the user scrolls.
 export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridProps) {
   const gridTheme = useGridTheme();
-  const { buf, ensure, loadAll, count, done } = useResultBuffer(first, fetch);
+  const { buf, ensure, readAll, stop, count, done, reading, paused, failed } = useResultBuffer(
+    first,
+    fetch,
+  );
   const gridApi = useRef<GridApi<Row>>(undefined);
-  const [confirmAll, setConfirmAll] = useState(false);
-  const [loadingAll, setLoadingAll] = useState(false);
+  const [withTotals, setWithTotals] = useState(false);
+  const [fns, setFns] = useState<Partial<Record<number, TotalFn>>>({});
+  const totals = useTotals(columns, buf, count, withTotals, reading || paused);
 
   const columnDefs = useMemo<ColDef<Row>[]>(
     () => [
@@ -37,7 +49,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         width: 56,
         pinned: 'left',
         type: 'rightAligned',
-        valueGetter: (p) => (p.node?.rowIndex ?? 0) + 1,
+        valueGetter: (p) => (p.node?.rowPinned ? 'Σ' : (p.node?.rowIndex ?? 0) + 1),
         cellClass: 'cell-rownum',
       },
       ...columns.map((c, i): ColDef<Row> => ({
@@ -47,10 +59,27 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         valueGetter: (p) => p.data?.[i],
         cellRenderer: CellView,
         cellRendererParams: { col: i, onBlob, numeric: isNumericType(c.type) },
+        cellRendererSelector: (p) =>
+          p.node.rowPinned
+            ? {
+                component: TotalCell,
+                params: {
+                  fns: totalFns(c.type),
+                  fn: fnOf(fns, i, c.type),
+                  numeric: isNumericType(c.type),
+                  onFn: (fn) => {
+                    setFns((m) => ({ ...m, [i]: fn }));
+                  },
+                } satisfies TotalCellParams,
+              }
+            : undefined,
+        // The list of totals takes its own keys.
+        suppressKeyboardEvent: (p) =>
+          !!p.node.rowPinned && p.event.target instanceof HTMLSelectElement,
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
       })),
     ],
-    [columns, onBlob],
+    [columns, fns, onBlob],
   );
 
   const datasource = useMemo<IDatasource>(
@@ -71,23 +100,25 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
     [buf, ensure, onError],
   );
 
-  const doLoadAll = () => {
-    setConfirmAll(false);
-    setLoadingAll(true);
-    loadAll()
-      .then(
-        () => {
-          gridApi.current?.setRowCount(buf.current.rows.length, true);
-          gridApi.current?.refreshInfiniteCache();
-        },
-        (e: unknown) => {
-          onError(String(e));
-        },
-      )
-      .finally(() => {
-        setLoadingAll(false);
-      });
+  // The grid learns the number of rows once they are read.
+  const wasReading = useRef(false);
+  useEffect(() => {
+    if (wasReading.current && !reading) {
+      gridApi.current?.setRowCount(buf.current.rows.length, buf.current.done);
+      gridApi.current?.refreshInfiniteCache();
+    }
+    wasReading.current = reading;
+  }, [buf, reading]);
+
+  // Totals of a part of the rows would pass for totals of all.
+  const toggleTotals = () => {
+    if (!withTotals) void readAll();
+    setWithTotals(!withTotals);
   };
+  const totalsRow = useMemo<Row[]>(
+    () => (totals ? [columns.map((c, i) => totals[i]?.[fnOf(fns, i, c.type)])] : []),
+    [columns, fns, totals],
+  );
 
   return (
     <div className="query-grid">
@@ -98,6 +129,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
           defaultColDef={{ resizable: true, sortable: false, minWidth: 60 }}
           rowModelType="infinite"
           datasource={datasource}
+          pinnedBottomRowData={totalsRow}
           cacheBlockSize={blockSize}
           infiniteInitialRowCount={first.rows.length}
           onCellKeyDown={copyCell}
@@ -107,36 +139,25 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         />
       </div>
       <div className="query-grid-footer">
-        Прочитано строк: {count}
-        {done ? '' : ' · есть ещё'}
-        {!done && !confirmAll && (
-          <button
-            type="button"
-            disabled={loadingAll}
-            onClick={() => {
-              setConfirmAll(true);
-            }}
-          >
-            {loadingAll ? 'Загрузка…' : 'Загрузить все'}
-          </button>
-        )}
-        {confirmAll && (
-          <span className="confirm">
-            Все строки будут прочитаны в память — это может быть долго.
-            <button type="button" className="primary" onClick={doLoadAll}>
-              Загрузить
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmAll(false);
-              }}
-            >
-              Отмена
-            </button>
-          </span>
-        )}
+        <ReadState
+          count={count}
+          done={done}
+          reading={reading}
+          paused={paused}
+          failed={failed}
+          totals={withTotals}
+          onReadAll={() => void readAll()}
+          onStop={stop}
+        />
         <span className="grow" />
+        <button
+          type="button"
+          className={withTotals ? 'active' : ''}
+          title="Итоги по столбцам. Результат дочитывается до конца"
+          onClick={toggleTotals}
+        >
+          Σ Итоги
+        </button>
         <GridFontControl />
       </div>
     </div>
