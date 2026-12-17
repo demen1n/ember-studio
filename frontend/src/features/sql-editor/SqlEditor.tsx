@@ -3,6 +3,7 @@ import * as monaco from 'monaco-editor/editor';
 import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 
+import { changeCase } from './letterCase';
 import { joinLines, splitIndent, splitList } from './lists';
 import { bindModel, definitionAt } from './providers';
 import { useCodeFontOptions } from '../../app/fonts';
@@ -110,6 +111,7 @@ export function SqlEditor(props: SqlEditorProps) {
           });
         }
         addListActions(ed);
+        addCaseActions(ed);
         const model = ed.getModel();
         if (model && connId) {
           unbind.current = bindModel(model, connId);
@@ -175,4 +177,38 @@ function addListActions(ed: CodeEditor) {
       replace(e as CodeEditor, joinLines);
     },
   });
+}
+
+// addCaseActions adds upper and lower case of the selection on Alt+Up and
+// Alt+Down. Without a selection the keys move the line, as Monaco has it.
+function addCaseActions(ed: CodeEditor) {
+  const add = (id: string, label: string, key: monaco.KeyCode, upper: boolean) => {
+    ed.addAction({
+      id,
+      label,
+      keybindings: [monaco.KeyMod.Alt | key],
+      precondition: 'editorHasSelection && !editorReadonly',
+      keybindingContext: 'editorTextFocus && editorHasSelection',
+      contextMenuGroupId: '1_modification',
+      run: (e) => {
+        const m = e.getModel();
+        const selections = e.getSelections() ?? [];
+        if (!m) return;
+        const text = m.getValue();
+        const edits = selections
+          .filter((sel) => !sel.isEmpty())
+          .map((range) => {
+            const start = m.getOffsetAt(range.getStartPosition());
+            const end = m.getOffsetAt(range.getEndPosition());
+            return { range, text: changeCase(text, start, end, upper) };
+          });
+        const ce = e as CodeEditor;
+        ce.pushUndoStop();
+        ce.executeEdits('ember.case', edits, selections); // the selection stays
+        ce.pushUndoStop();
+      },
+    });
+  };
+  add('ember.upperCase', 'ЗАГЛАВНЫЕ БУКВЫ', monaco.KeyCode.UpArrow, true);
+  add('ember.lowerCase', 'строчные буквы', monaco.KeyCode.DownArrow, false);
 }
