@@ -37,7 +37,7 @@ func TestSaveRows(t *testing.T) {
 			execCommit(t, app, conn.ID, "insert into goods values (2, 'кофе', null, 20, null)")
 			execCommit(t, app, conn.ID, "create table nokey (a integer)")
 
-			src, err := app.TableData(conn.ID, "GOODS", "price > 0", []SortKey{{Column: "ID", Desc: true}})
+			src, err := app.TableData(conn.ID, "GOODS", "price > 0", nil, []SortKey{{Column: "ID", Desc: true}})
 			require.NoError(t, err)
 			assert.Empty(t, src.ReadOnly)
 			assert.Equal(t, []string{"ID"}, src.Key)
@@ -95,7 +95,7 @@ func TestSaveRows(t *testing.T) {
 				assert.Nil(t, res.Error)
 			}
 
-			src, err = app.TableData(conn.ID, "NOKEY", "", nil)
+			src, err = app.TableData(conn.ID, "NOKEY", "", nil, nil)
 			require.NoError(t, err)
 			assert.Contains(t, src.ReadOnly, "нет первичного ключа")
 

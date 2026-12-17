@@ -38,8 +38,9 @@ type SortKey struct {
 }
 
 // TableData returns the query of the data tab of a table: every column,
-// the filter (a condition typed by the person) and the order.
-func (a *App) TableData(connID, table, where string, order []SortKey) (_ DataSource, err error) {
+// the filter (a condition typed by the person and those of the filter
+// panel) and the order.
+func (a *App) TableData(connID, table, where string, filter []FilterCond, order []SortKey) (_ DataSource, err error) {
 	sp := a.op("data.open", connID)
 	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
@@ -62,9 +63,11 @@ func (a *App) TableData(connID, table, where string, order []SortKey) (_ DataSou
 
 	var b strings.Builder
 	b.WriteString("SELECT " + quoteNames(fields) + "\nFROM " + fbtypes.QuoteIdent(t.Name))
-	if strings.TrimSpace(where) != "" {
-		b.WriteString("\nWHERE " + where)
+	cond, err := whereSQL(where, filter)
+	if err != nil {
+		return DataSource{}, err
 	}
+	b.WriteString(cond)
 	if len(order) > 0 {
 		keys := make([]string, len(order))
 		for i, k := range order {

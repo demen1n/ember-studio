@@ -1,5 +1,5 @@
 // Totals of the columns of a result, counted from the rows on the client.
-import type { query } from '../../wailsjs/go/models';
+import type { api, query } from '../../wailsjs/go/models';
 import type { Row } from './blob';
 import { compareDecimal, divide, ExactSum, formatDecimal } from './decimal';
 import { isNumericType } from './numbers';
@@ -106,4 +106,31 @@ export class Totals {
   result(): ColumnTotal[] {
     return this.cols.map((c) => c.total());
   }
+}
+
+// serverTotal makes a total of what the server counted for a column. The
+// average is ours: the server cuts that of integers to an integer.
+export function serverTotal(type: string, t: api.ColumnTotals): ColumnTotal {
+  const text = (v: unknown) => (typeof v === 'number' || typeof v === 'string' ? String(v) : null);
+  const out: ColumnTotal = { count: text(t.count) };
+  const fns = totalFns(type);
+  if (fns.includes('min')) {
+    out.min = text(t.min);
+    out.max = text(t.max);
+  }
+  if (!fns.includes('sum')) return out;
+  const sum: unknown = t.sum;
+  const n = Number(t.count);
+  if (n === 0 || (typeof sum !== 'number' && typeof sum !== 'string')) {
+    out.sum = out.avg = null;
+  } else if (floats.has(type)) {
+    out.sum = formatFloat(Number(sum));
+    out.avg = formatFloat(Number(sum) / n);
+  } else {
+    const exact = new ExactSum();
+    const ok = exact.add(sum);
+    out.sum = ok ? formatDecimal(exact.total()) : String(sum);
+    out.avg = ok ? formatDecimal(divide(exact.total(), n)) : String(sum);
+  }
+  return out;
 }

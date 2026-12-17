@@ -158,9 +158,11 @@ export function Settings():Promise<config.Settings>;
 
 export function StartImport(arg1:string,arg2:string,arg3:importer.FileOptions,arg4:importer.Job):Promise<void>;
 
-export function TableData(arg1:string,arg2:string,arg3:string,arg4:Array<api.SortKey>):Promise<api.DataSource>;
+export function TableData(arg1:string,arg2:string,arg3:string,arg4:Array<api.FilterCond>,arg5:Array<api.SortKey>):Promise<api.DataSource>;
 
 export function TableEditorInfo(arg1:string):Promise<api.TableEditorInfo>;
+
+export function TableTotals(arg1:string,arg2:string,arg3:string,arg4:string,arg5:Array<api.FilterCond>):Promise<api.TotalsResult>;
 
 export function TakeVersion(arg1:string,arg2:string,arg3:string,arg4:number,arg5:number):Promise<history.Source>;
 

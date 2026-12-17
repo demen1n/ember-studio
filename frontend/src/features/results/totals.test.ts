@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { query } from '../../wailsjs/go/models';
+import { api, query } from '../../wailsjs/go/models';
 import { compareDecimal } from './decimal';
-import { type ColumnTotal, totalFns, Totals } from './totals';
+import { type ColumnTotal, serverTotal, totalFns, Totals } from './totals';
 
 const total = (type: string, values: unknown[]): ColumnTotal => {
   const t = new Totals([query.Column.createFrom({ name: 'A', type })]);
@@ -89,4 +89,35 @@ test('compareDecimal tells numbers a double cannot', () => {
 test('the default total comes first', () => {
   expect(totalFns('INT64')[0]).toBe('sum');
   expect(totalFns('VARYING')).toEqual(['count']);
+});
+
+test.each<[string, object, ColumnTotal]>([
+  [
+    'LONG',
+    { count: 3, sum: 7, min: 1, max: 4 },
+    { count: '3', sum: '7', avg: '2.333333', min: '1', max: '4' },
+  ],
+  [
+    'INT64',
+    { count: 2, sum: '110.75', min: '0.25', max: '110.50' },
+    { count: '2', sum: '110.75', avg: '55.375', min: '0.25', max: '110.50' },
+  ],
+  [
+    'DOUBLE',
+    { count: 2, sum: 0.30000000000000004, min: 0.1, max: 0.2 },
+    { count: '2', sum: '0.3', avg: '0.15', min: '0.1', max: '0.2' },
+  ],
+  [
+    'LONG',
+    { count: 0, sum: null, min: null, max: null },
+    { count: '0', sum: null, avg: null, min: null, max: null },
+  ],
+  [
+    'DATE',
+    { count: 1, sum: null, min: '2024-01-02', max: '2024-01-02' },
+    { count: '1', min: '2024-01-02', max: '2024-01-02' },
+  ],
+  ['VARYING', { count: 5, sum: null, min: null, max: null }, { count: '5' }],
+])('serverTotal %s %j', (type, t, want) => {
+  expect(serverTotal(type, api.ColumnTotals.createFrom(t))).toEqual(want);
 });

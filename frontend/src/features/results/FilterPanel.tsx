@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { errorText } from '../../shared/errors';
 import { FilterSQL } from '../../wailsjs/go/api/App';
-import { api, type query } from '../../wailsjs/go/models';
+import type { query } from '../../wailsjs/go/models';
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 import {
   type Condition,
@@ -15,6 +15,7 @@ import {
   opsOf,
   type Ready,
 } from './filter';
+import { filterConds } from './filterConds';
 
 const opLabels: Record<Op, string> = {
   eq: 'равно',
@@ -43,12 +44,13 @@ interface FilterPanelProps {
   conds: Condition[];
   used: Ready[];
   onChange: (conds: Condition[]) => void;
+  onApply?: () => void; // asks the server; without it changes apply at once
 }
 
 const kindAt = (columns: query.Column[], col: number) => kindOf(columns[col]?.type ?? '');
 
 // FilterPanel edits the conditions of a result and shows them as WHERE.
-export function FilterPanel({ columns, conds, used, onChange }: FilterPanelProps) {
+export function FilterPanel({ columns, conds, used, onChange, onApply }: FilterPanelProps) {
   const patch = (id: number, p: Partial<Condition>) => {
     onChange(conds.map((c) => (c.id === id ? { ...c, ...p } : c)));
   };
@@ -110,6 +112,9 @@ export function FilterPanel({ columns, conds, used, onChange }: FilterPanelProps
                   onChange={(e) => {
                     patch(c.id, { value: e.target.value });
                   }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') onApply?.();
+                  }}
                 />
               )}
               <button
@@ -138,6 +143,11 @@ export function FilterPanel({ columns, conds, used, onChange }: FilterPanelProps
         >
           + условие
         </button>
+        {onApply && (
+          <button type="button" className="primary" onClick={onApply}>
+            Отобрать
+          </button>
+        )}
       </div>
       <WhereText columns={columns} used={used} />
     </div>
@@ -152,17 +162,7 @@ function WhereText({ columns, used }: { columns: query.Column[]; used: Ready[] }
     const show = (s: string) => {
       if (!stale) setSql(s);
     };
-    FilterSQL(
-      used.map((c) =>
-        api.FilterCond.createFrom({
-          or: c.or,
-          column: columns[c.col]?.name ?? '',
-          kind: c.kind,
-          op: c.op,
-          value: c.value,
-        }),
-      ),
-    ).then(show, (e: unknown) => {
+    FilterSQL(filterConds(columns, used)).then(show, (e: unknown) => {
       show(errorText(e));
     });
     return () => {

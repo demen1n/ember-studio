@@ -12,8 +12,7 @@ import { FilterPanel } from './FilterPanel';
 import { GridFontControl } from './GridFontControl';
 import { isNumericType, rowsText } from './numbers';
 import { ReadState } from './ReadState';
-import { TotalCell, type TotalCellParams } from './TotalCell';
-import { type TotalFn, totalFns } from './totals';
+import { type ChosenFns, totalColumn, totalsCells } from './totalsRow';
 import { useFilter } from './useFilter';
 import { useTotals } from './useTotals';
 import { useResultBuffer, type Page } from './useResultBuffer';
@@ -28,10 +27,6 @@ interface QueryGridProps {
 
 const blockSize = 200;
 
-// fnOf is the total shown for a column: the chosen one or the default.
-const fnOf = (chosen: Partial<Record<number, TotalFn>>, i: number, type: string): TotalFn =>
-  chosen[i] ?? totalFns(type)[0] ?? 'count';
-
 // QueryGrid shows a result with virtual scrolling; rows are read from the
 // cursor only as the user scrolls.
 export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridProps) {
@@ -42,7 +37,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
   );
   const gridApi = useRef<GridApi<Row>>(undefined);
   const [withTotals, setWithTotals] = useState(false);
-  const [fns, setFns] = useState<Partial<Record<number, TotalFn>>>({});
+  const [fns, setFns] = useState<ChosenFns>({});
   const [withFilter, setWithFilter] = useState(false);
   const [conds, setConds] = useState<Condition[]>([]);
   const busy = reading || paused;
@@ -82,23 +77,9 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
             onBlob(rowOf(row), col, ref);
           },
         },
-        cellRendererSelector: (p) =>
-          p.node.rowPinned
-            ? {
-                component: TotalCell,
-                params: {
-                  fns: totalFns(c.type),
-                  fn: fnOf(fns, i, c.type),
-                  numeric: isNumericType(c.type),
-                  onFn: (fn) => {
-                    setFns((m) => ({ ...m, [i]: fn }));
-                  },
-                } satisfies TotalCellParams,
-              }
-            : undefined,
-        // The list of totals takes its own keys.
-        suppressKeyboardEvent: (p) =>
-          !!p.node.rowPinned && p.event.target instanceof HTMLSelectElement,
+        ...totalColumn<Row>(c, i, fns, (col, fn) => {
+          setFns((m) => ({ ...m, [col]: fn }));
+        }),
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
       })),
     ],
@@ -143,7 +124,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
     setWithTotals(!withTotals);
   };
   const totalsRow = useMemo<Row[]>(
-    () => (totals ? [columns.map((c, i) => totals[i]?.[fnOf(fns, i, c.type)])] : []),
+    () => (totals ? [totalsCells(columns, totals, fns)] : []),
     [columns, fns, totals],
   );
 

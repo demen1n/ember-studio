@@ -15,6 +15,8 @@ import { CellView } from '../results/CellView';
 import { copyCell } from '../results/copy';
 import { GridFontControl } from '../results/GridFontControl';
 import { isNumericType } from '../results/numbers';
+import type { ColumnTotal } from '../results/totals';
+import { type ChosenFns, totalColumn, totalsCells } from '../results/totalsRow';
 import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
@@ -24,6 +26,15 @@ import type { useDataEditor } from './useDataEditor';
 
 export type DataEditor = ReturnType<typeof useDataEditor>;
 
+// TotalsView is the totals row of the data tab of a table.
+export interface TotalsView {
+  on: boolean;
+  busy: boolean;
+  error: string;
+  columns?: ColumnTotal[];
+  onToggle: () => void;
+}
+
 interface DataGridProps {
   connId: string;
   docId: string;
@@ -32,6 +43,7 @@ interface DataGridProps {
   prod: boolean;
   onSort?: (keys: SortKey[]) => void; // server-side order; none without it
   onReload: () => void;
+  totals?: TotalsView;
   txOpen?: boolean; // the data tab of a table shows and ends its transaction
 }
 
@@ -40,12 +52,19 @@ const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);
 // DataGrid shows a result and edits it: cells, new rows, deleted rows,
 // NULL and long text. Changes are marked until they are saved.
 export function DataGrid(props: DataGridProps) {
-  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen } = props;
+  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen, totals } = props;
   const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
   const [text, setText] = useState<TextTarget>();
   const [lookup, setLookup] = useState<LookupTarget>();
   const [confirm, setConfirm] = useState(false);
+  const [fns, setFns] = useState<ChosenFns>({});
+  const counted = totals?.columns;
+  const totalsRow = useMemo<DataRow[]>(() => {
+    if (!counted) return [];
+    const cells = totalsCells(columns, counted, fns);
+    return [{ id: 'totals', orig: cells, cur: cells, deleted: false }];
+  }, [columns, counted, fns]);
   const src = ed.src;
   const readOnly = !src || src.readOnly !== '';
 
@@ -82,7 +101,10 @@ export function DataGrid(props: DataGridProps) {
         type: 'rightAligned',
         sortable: false,
         editable: false,
-        valueGetter: (p) => (p.data?.orig ? rowIndex(p.data) + 1 : '+'),
+        valueGetter: (p) => {
+          if (p.node?.rowPinned) return 'Σ';
+          return p.data?.orig ? rowIndex(p.data) + 1 : '+';
+        },
         cellClass: 'cell-rownum',
       },
       ...columns.map((c, i): ColDef<DataRow> => ({
@@ -99,8 +121,11 @@ export function DataGrid(props: DataGridProps) {
           ed.setCell(p.data.id, i, p.newValue ?? '');
           return false;
         },
-        editable: (p) => editable(p.data, i),
+        editable: (p) => !p.node.rowPinned && editable(p.data, i),
         cellRenderer: lookupsOf(src, i).length > 0 ? LookupCell : CellView,
+        ...totalColumn<DataRow>(c, i, fns, (col, fn) => {
+          setFns((m) => ({ ...m, [col]: fn }));
+        }),
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
         cellRendererParams: {
           col: i,
@@ -120,7 +145,7 @@ export function DataGrid(props: DataGridProps) {
       })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest state through refs of the grid
-    [columns, src, readOnly, onSort],
+    [columns, src, readOnly, onSort, fns],
   );
 
   const rowClassRules = useMemo<RowClassRules<DataRow>>(
@@ -134,7 +159,7 @@ export function DataGrid(props: DataGridProps) {
 
   const focused = (): [DataRow, number] | undefined => {
     const f = gridApi.current?.getFocusedCell();
-    if (!f) return undefined;
+    if (!f || f.rowPinned) return undefined; // the totals row is no data
     const node = gridApi.current?.getDisplayedRowAtIndex(f.rowIndex);
     const col = Number(f.column.getColId());
     return node?.data && !Number.isNaN(col) ? [node.data, col] : undefined;
@@ -254,6 +279,7 @@ export function DataGrid(props: DataGridProps) {
           getRowId={(p) => p.data.id}
           defaultColDef={{ resizable: true, minWidth: 60 }}
           rowClassRules={rowClassRules}
+          pinnedBottomRowData={totalsRow}
           rowSelection={{
             mode: 'multiRow',
             checkboxes: false,
@@ -267,7 +293,7 @@ export function DataGrid(props: DataGridProps) {
             copyCell(e);
             const col = Number(e.column.getColId());
             if (!(e.event instanceof KeyboardEvent) || e.event.key !== 'F4') return;
-            if (!e.data || Number.isNaN(col)) return;
+            if (!e.data || e.rowPinned || Number.isNaN(col)) return;
             e.event.preventDefault();
             e.api.stopEditing(true);
             openLookup(e.data, col);
@@ -301,7 +327,19 @@ export function DataGrid(props: DataGridProps) {
             Ещё 200
           </button>
         )}
+        {totals?.on && totals.busy && <span>Итоги считаются…</span>}
+        {totals?.on && totals.error && <span className="status-error">{totals.error}</span>}
         <span className="grow" />
+        {totals && (
+          <button
+            type="button"
+            className={totals.on ? 'active' : ''}
+            title="Итоги по всем строкам с этим отбором, считает сервер. Несохранённые правки не учитываются"
+            onClick={totals.onToggle}
+          >
+            Σ Итоги
+          </button>
+        )}
         <GridFontControl />
       </div>
       {text && (

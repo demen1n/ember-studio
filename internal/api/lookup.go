@@ -16,8 +16,9 @@ import (
 // search narrows a longer one.
 const lookupPage = 500
 
-// ErrLookupDoc is returned for a list that names a query tab.
-var ErrLookupDoc = errors.New("a lookup needs a document of its own")
+// ErrOwnDoc is returned when a call that ends its transaction names a query
+// tab: that would end the one of the editor.
+var ErrOwnDoc = errors.New("a document of its own is needed")
 
 // Lookup is a foreign key all columns of which are in a result.
 type Lookup struct {
@@ -67,7 +68,7 @@ func (a *App) LookupRows(connID, docID, table string, key []ColumnValue, search 
 	sp := a.op("data.lookup", connID, "search", search != "")
 	defer func() { sp.End(err, errAttrs) }()
 	if strings.Contains(docID, "/") {
-		return LookupResult{}, ErrLookupDoc
+		return LookupResult{}, ErrOwnDoc
 	}
 	sess, err := a.session(connID)
 	if err != nil {
