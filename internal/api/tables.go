@@ -116,7 +116,7 @@ func (a *App) PlanTable(connID string, orig *ddl.Table, edited ddl.Table) (_ Tab
 			return TablePlan{}, err
 		}
 		if !ddl.Same(server, orig) {
-			out.Changed, out.Server = true, server
+			out.Plan, out.Changed, out.Server = listed(out.Plan), true, server
 			return out, nil
 		}
 	} else if _, ok := s.Table(edited.Name); ok {
@@ -127,7 +127,7 @@ func (a *App) PlanTable(connID string, orig *ddl.Table, edited ddl.Table) (_ Tab
 	if sess.conn.ReadOnly() {
 		p.Blocked = append(p.Blocked, "подключение только для чтения")
 	}
-	out.Plan, out.Script = p, p.Script()
+	out.Plan, out.Script = listed(p), p.Script()
 	return out, nil
 }
 
@@ -141,5 +141,12 @@ func (a *App) PlanDropTable(connID, name string) (TablePlan, error) {
 	if sess.conn.ReadOnly() {
 		p.Blocked = append(p.Blocked, "подключение только для чтения")
 	}
-	return TablePlan{Plan: p, Script: p.Script()}, nil
+	return TablePlan{Plan: listed(p), Script: p.Script()}, nil
+}
+
+// listed makes the empty lists of a plan empty for the interface: it reads
+// their length, and nil comes to it as null.
+func listed(p ddl.Plan) ddl.Plan {
+	p.Statements, p.Blocked, p.Warnings = nonNil(p.Statements), nonNil(p.Blocked), nonNil(p.Warnings)
+	return p
 }
