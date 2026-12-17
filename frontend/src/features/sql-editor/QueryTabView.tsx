@@ -5,6 +5,7 @@ import { ScriptProgressView } from '../script-runner/ScriptProgressView';
 import { SummaryDialog } from '../script-runner/SummaryDialog';
 import { useScriptRun } from '../script-runner/useScriptRun';
 import { AnalysisPanel } from './AnalysisPanel';
+import { EndTxDialog } from './EndTxDialog';
 import { HistoryView } from './HistoryView';
 import { clearMarkers, markError, selectRange } from './markers';
 import { ParamsDialog } from './ParamsDialog';
@@ -60,6 +61,7 @@ export function QueryTabView({
 }: QueryTabViewProps) {
   const editor = useRef<CodeEditor>(undefined);
   const [ask, setAsk] = useState<ParamsRequest>();
+  const [ending, setEnding] = useState<'commit' | 'rollback'>(); // asks to confirm
   const [runs, setRuns] = useState(0);
   const docId = `${editorId}/${qtab.id}`;
   const reportTx = useCallback(
@@ -181,6 +183,13 @@ export function QueryTabView({
   const canExport =
     runner.result !== undefined && ['SELECT', 'WITH'].includes(runner.result.verb) && !runner.error;
 
+  // endTx asks first when there are changes to commit or lose.
+  const endTx = (commit: boolean) => {
+    if (!tx.active || busy || ending) return;
+    if (tx.dirty) setEnding(commit ? 'commit' : 'rollback');
+    else void runner.endTx(commit);
+  };
+
   // Ctrl+Alt+C and Ctrl+Alt+R end the transaction, as in IBExpert, from
   // the editor or the result. e.code: the same key in any keyboard layout.
   const txKeys = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -189,13 +198,11 @@ export function QueryTabView({
     if (!commit && e.code !== 'KeyR') return;
     e.preventDefault();
     e.stopPropagation();
-    if (tx.active && !busy) {
-      void runner.endTx(commit);
-    }
+    endTx(commit);
   };
 
   const root = useRef<HTMLDivElement>(null);
-  const dialog = ask !== undefined || script.confirm !== undefined;
+  const dialog = ask !== undefined || script.confirm !== undefined || ending !== undefined;
   useRunKeys(root, active && !dialog, run, prepare);
 
   return (
@@ -213,10 +220,10 @@ export function QueryTabView({
         scriptRunning={script.running}
         onCancel={runner.cancel}
         onCommit={() => {
-          void runner.endTx(true);
+          endTx(true);
         }}
         onRollback={() => {
-          void runner.endTx(false);
+          endTx(false);
         }}
         onExport={(f) => {
           void runner.exportAs(f);
@@ -306,6 +313,19 @@ export function QueryTabView({
           plan={script.confirm.plan}
           onRun={script.confirm.start}
           onCancel={script.dismissConfirm}
+        />
+      )}
+      {ending && (
+        <EndTxDialog
+          commit={ending === 'commit'}
+          prod={prod}
+          onConfirm={() => {
+            setEnding(undefined);
+            void runner.endTx(ending === 'commit');
+          }}
+          onCancel={() => {
+            setEnding(undefined);
+          }}
         />
       )}
       {ask && (
