@@ -2,6 +2,7 @@ import type { api } from '../../wailsjs/go/models';
 import { EditorGrid } from './EditorGrid';
 import { ConstraintIndexRow, IndexRow } from './IndexRows';
 import { type Index, type Table, uniqueName } from './model';
+import { Icon } from '../../shared/Icon';
 
 interface IndicesTabProps {
   info: api.TableEditorInfo;
@@ -54,7 +55,8 @@ export function IndicesTab({ info, table, details, onChange }: IndicesTabProps) 
     <div className="te-list">
       <div className="te-actions">
         <button type="button" onClick={add}>
-          + индекс
+          <Icon name="plus" />
+          индекс
         </button>
       </div>
       <div className="te-scroll">

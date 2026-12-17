@@ -45,5 +45,5 @@ export const setThemeChoice = (theme: ThemeChoice) => {
 export const useTheme = () => useSyncExternalStore(subscribe, currentTheme);
 export const useThemeChoice = () => useSettings((s) => s.theme);
 
-// useMonacoTheme names the built-in Monaco theme for the current one.
-export const useMonacoTheme = () => (useTheme() === 'light' ? 'vs' : 'vs-dark');
+// useMonacoTheme names the Monaco theme (monaco/themes.ts) for the current one.
+export const useMonacoTheme = () => (useTheme() === 'light' ? 'ember-light' : 'ember-dark');

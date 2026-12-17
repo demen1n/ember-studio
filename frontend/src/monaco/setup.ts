@@ -8,10 +8,12 @@ import 'monaco-editor/features/register.all';
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker';
 
 import { registerFirebirdSql } from './firebird';
+import { defineThemes } from './themes';
 
 self.MonacoEnvironment = {
   getWorker: () => new EditorWorker(),
 };
 
 registerFirebirdSql();
+defineThemes();
 loader.config({ monaco });

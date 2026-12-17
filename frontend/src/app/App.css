@@ -1,3 +1,14 @@
+/*
+ * Cold steel, one ember. Surfaces, lines and states are a blue-grey scale;
+ * the ember is only for what runs or applies (button.primary) and for the
+ * open document (its tab, the text cursor). Meanings never share a colour:
+ *   ember  - the main action and "you are here"; light fill, dark text
+ *   steel  - selection, focus, links
+ *   yellow - not committed, not saved, warnings
+ *   red    - errors and destructive actions
+ *   PROD   - solid crimson with white text, used for nothing else
+ * The editor repeats some of these in monaco/themes.ts.
+ */
 :root,
 :root[data-theme='dark'] {
   /* kinds of work in the query analysis, checked for color blindness */
@@ -7,41 +18,49 @@
   --work-upd: #d28e05;
   --work-del: #e24d8b;
   color-scheme: dark;
-  --bg: #1e1e1e;
-  --panel: #252526;
-  --border: #333;
-  --text: #ddd;
-  --muted: #8f8f8f;
-  --faint: #4a4a4a;
-  --accent: #0e639c;
-  --on-accent: #fff;
-  --focus: #007acc;
-  --input-bg: #3c3c3c;
-  --control-border: #555;
-  --button-bg: #3a3d41;
-  --hover: #2a2d2e;
-  --selected: #04395e;
-  --chip: #37373d;
-  --row-border: #2a2a2a;
-  --overlay-border: #454545;
-  --shadow: rgb(0 0 0 / 50%);
-  --error: #f48771;
-  --error-bg: #5a1d1d;
-  --danger: #8b2b2b;
-  --danger-bg: #4b1818;
-  --prod-tab-bg: #3a1f1f;
-  --ok: #89d185;
-  --ok-bg: #1d3d1f;
-  --warn: #e5a443;
-  --warn-bg: #5a4a1d;
-  --changed: #cca700;
-  --rolled: #d7ba7d;
-  --link: #4fc1ff;
-  --system: #9cdcfe;
-  --null: #d16969;
-  --dev: #2e7d32;
-  --test: #b26a00;
-  --prod: #c62828;
+  /* surfaces, from the frame to what is being worked on */
+  --chrome: #13161b;
+  --panel: #181b21;
+  --bg: #1d2129;
+  --raised: #272d37;
+  --border: #2c323c;
+  --row-border: #282d36;
+  --overlay-border: #3b4451;
+  --text: #dbe0e8;
+  --muted: #98a2b1;
+  --faint: #4d5665;
+  --accent: #f2803f;
+  --accent-hover: #ff9657;
+  --accent-line: #f2803f;
+  --on-accent: #1d0f06;
+  --on-solid: #fff;
+  --focus: #6f9fd8;
+  --link: #8ab4f8;
+  --input-bg: #14171d;
+  --control-border: #3d4654;
+  --button-bg: #272d37;
+  --hover: #ffffff0f;
+  --selected: #293a52;
+  --chip: #303844;
+  --shadow: rgb(0 0 0 / 55%);
+  --backdrop: rgb(8 10 14 / 55%);
+  --error: #ff8f9a;
+  --error-bg: #40212a;
+  --danger: #b3304b;
+  --danger-bg: #40212a;
+  --prod-tab-bg: #3a1a24;
+  --ok: #7cc79a;
+  --ok-bg: #1e3a2c;
+  --warn: #e6c455;
+  --warn-bg: #3d3620;
+  --changed: #e6c455;
+  --rolled: #cdb678;
+  --system: #9db4d0;
+  --null: #808b9b;
+  --dev: #7dbba0;
+  --test: #b3a2ee;
+  --prod: #cc1f41;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2398a2b1' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4.8 6.3 8 9.5l3.2-3.2'/%3E%3C/svg%3E");
 }
 
 :root[data-theme='light'] {
@@ -51,41 +70,48 @@
   --work-upd: #f2a600;
   --work-del: #ee7fac;
   color-scheme: light;
+  --chrome: #e5e9ef;
+  --panel: #f1f4f7;
   --bg: #fff;
-  --panel: #f3f3f3;
-  --border: #d4d4d4;
-  --text: #1f1f1f;
-  --muted: #6a6a6a;
-  --faint: #bdbdbd;
-  --accent: #0e639c;
-  --on-accent: #fff;
-  --focus: #0078d4;
+  --raised: #fff;
+  --border: #d6dce4;
+  --row-border: #e9edf2;
+  --overlay-border: #c3cad4;
+  --text: #1b2029;
+  --muted: #566070;
+  --faint: #b2bac6;
+  --accent: #f2803f;
+  --accent-hover: #f89156;
+  --accent-line: #d4550c;
+  --on-accent: #1d0f06;
+  --on-solid: #fff;
+  --focus: #2c6cb8;
+  --link: #1d5fae;
   --input-bg: #fff;
-  --control-border: #c4c4c4;
-  --button-bg: #e8e8e8;
-  --hover: #e8e8e8;
-  --selected: #cce4f7;
-  --chip: #e4e4e4;
-  --row-border: #ececec;
-  --overlay-border: #c4c4c4;
-  --shadow: rgb(0 0 0 / 20%);
-  --error: #c72e0f;
-  --error-bg: #fbe3df;
-  --danger: #c62828;
-  --danger-bg: #fbe3df;
-  --prod-tab-bg: #fbe3df;
-  --ok: #2f7d32;
-  --ok-bg: #e0f2e0;
-  --warn: #a35a00;
-  --warn-bg: #fff2cc;
-  --changed: #9a7b00;
-  --rolled: #8a6a00;
-  --link: #006ab1;
-  --system: #0451a5;
-  --null: #b03a2e;
-  --dev: #2e7d32;
-  --test: #b26a00;
-  --prod: #c62828;
+  --control-border: #bcc5d1;
+  --button-bg: #fff;
+  --hover: #1b304d12;
+  --selected: #d9e6f6;
+  --chip: #e3e8ef;
+  --shadow: rgb(27 38 56 / 28%);
+  --backdrop: rgb(27 38 56 / 35%);
+  --error: #b81e3a;
+  --error-bg: #fbe6ea;
+  --danger: #b3304b;
+  --danger-bg: #fbe6ea;
+  --prod-tab-bg: #fbdfe5;
+  --ok: #1e7a4a;
+  --ok-bg: #e1f3e8;
+  --warn: #7a5900;
+  --warn-bg: #fdf1c5;
+  --changed: #8f6a00;
+  --rolled: #7a5900;
+  --system: #3c5f8c;
+  --null: #6a7585;
+  --dev: #1b6346;
+  --test: #6544b5;
+  --prod: #c41a3b;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23566070' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4.8 6.3 8 9.5l3.2-3.2'/%3E%3C/svg%3E");
 }
 
 html,
@@ -95,8 +121,9 @@ body,
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, 'Segoe UI', sans-serif;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 13px;
+  scrollbar-color: var(--faint) transparent;
 }
 
 button,
@@ -108,28 +135,115 @@ select {
 
 input,
 select {
+  box-sizing: border-box;
+  height: 26px;
   background: var(--input-bg);
   border: 1px solid var(--control-border);
-  border-radius: 3px;
-  padding: 4px 6px;
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+select:not([multiple]) {
+  padding-right: 22px;
+  appearance: none;
+  background-image: var(--chevron);
+  background-position: right 4px center;
+  background-repeat: no-repeat;
+}
+
+select[multiple] {
+  height: auto;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-height: 26px;
   background: var(--button-bg);
   border: 1px solid var(--control-border);
-  border-radius: 3px;
-  padding: 4px 10px;
+  border-radius: 4px;
+  padding: 2px 10px;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+
+.icon-svg {
+  flex: none;
+}
+
+/* In a bar the actions are plain until pointed at: only button.primary has
+   weight there. In a form or a dialog a button keeps its outline. */
+
+:where(
+    .app-header,
+    .conn-info,
+    .doc-tabs,
+    .query-tabs,
+    .sql-toolbar,
+    .data-toolbar,
+    .routine-toolbar,
+    .te-actions,
+    .monitor-view > .te-line,
+    .query-grid-footer,
+    .history-actions
+  )
+  button:not(.primary, .danger, .link) {
+  padding: 2px 7px;
+  background-color: transparent;
+  border-color: transparent;
+}
+
+:where(.sql-toolbar, .conn-info, .data-toolbar, .routine-toolbar, .te-line, .te-actions)
+  button
+  > .icon-svg {
+  margin-left: -2px;
 }
 
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+button.primary:disabled {
+  background: var(--chip);
+  border-color: var(--chip);
+  color: var(--muted);
+  opacity: 1;
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -150,23 +264,50 @@ button:disabled {
 .app-header {
   display: flex;
   align-items: center;
-  padding: 6px 12px;
+  gap: 6px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 6px 0 10px;
+  background: var(--chrome);
   border-bottom: 1px solid var(--border);
+}
+
+.mark-flame {
+  fill: var(--accent);
+}
+
+.mark-gap {
+  fill: none;
+  stroke: var(--mark-gap, var(--chrome));
+  stroke-width: 1.6;
+}
+
+/* Labels and bars are not text to select: a double click works in them. */
+
+.app-header,
+.profile-list,
+.conn-tabs,
+.conn-info button,
+.doc-tabs,
+.query-tabs,
+.sub-tabs,
+.sql-toolbar,
+.te-grid th,
+label,
+button {
+  user-select: none;
 }
 
 .app-theme {
   margin-left: auto;
-  margin-right: 8px;
-  padding: 1px 4px;
-}
-
-.app-logs {
-  margin-left: 8px;
+  background-color: transparent;
+  border-color: transparent;
 }
 
 .error-banner {
   padding: 6px 12px;
   background: var(--error-bg);
+  color: var(--error);
   cursor: pointer;
   white-space: pre-wrap;
 }
@@ -186,6 +327,15 @@ button:disabled {
 
 .empty {
   margin: auto;
+}
+
+.welcome {
+  --mark-gap: var(--bg);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
 }
 
 /* a view that failed to render */
@@ -212,30 +362,42 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-/* environment marks */
+/* environment marks: dev and test are told by a word and its colour, only
+   PROD is a solid plate */
 
 .env-badge {
   display: inline-block;
-  min-width: 34px;
-  margin-right: 6px;
-  padding: 0 4px;
+  box-sizing: border-box;
+  min-width: 40px;
+  padding: 1px 4px;
   border-radius: 3px;
   font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
   text-align: center;
-  color: var(--on-accent);
 }
 
 .env-badge.env-dev {
-  background: var(--dev);
+  color: var(--dev);
+  background: color-mix(in srgb, var(--dev) 12%, transparent);
 }
 
 .env-badge.env-test {
-  background: var(--test);
+  color: var(--test);
+  background: color-mix(in srgb, var(--test) 14%, transparent);
 }
 
 .env-badge.env-prod {
+  color: var(--on-solid);
   background: var(--prod);
-  font-weight: bold;
+  font-weight: 700;
+}
+
+.ro {
+  flex: none;
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--muted);
 }
 
 /* profile list */
@@ -250,9 +412,11 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 8px;
-  text-transform: uppercase;
-  font-size: 11px;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 6px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
 }
 
@@ -265,7 +429,10 @@ button:disabled {
 .profile-list li {
   display: flex;
   align-items: center;
-  padding: 4px 8px;
+  gap: 8px;
+  height: 24px;
+  box-sizing: border-box;
+  padding: 0 6px 0 8px;
   cursor: default;
 }
 
@@ -285,19 +452,32 @@ button:disabled {
 }
 
 .profile-actions {
-  visibility: hidden;
+  display: none;
 }
 
 .profile-list li:hover .profile-actions {
-  visibility: visible;
+  display: flex;
 }
 
 .profile-actions button,
 .profile-list-header button,
 .conn-tab button {
-  padding: 0 5px;
+  min-height: 20px;
+  padding: 0 3px;
   background: none;
   border: none;
+  color: var(--muted);
+}
+
+/* The cross of a tab: quiet, a target of its own when pointed at. */
+
+.conn-tab button:hover:not(:disabled),
+.doc-tab button:hover:not(:disabled),
+.query-tab button:hover:not(:disabled),
+.profile-actions button:hover,
+.profile-list-header button:hover {
+  background: var(--chip);
+  color: var(--text);
 }
 
 /* connection tabs */
@@ -306,22 +486,25 @@ button:disabled {
   display: flex;
   min-height: 30px;
   overflow-x: auto;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  background: var(--chrome);
+  scrollbar-width: none;
 }
 
 .conn-tab {
   display: flex;
   align-items: center;
-  padding: 0 6px 0 10px;
-  border-right: 1px solid var(--border);
-  border-top: 3px solid transparent;
+  gap: 6px;
+  padding: 0 6px 0 8px;
+  color: var(--muted);
+  border-top: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .conn-tab.active {
-  background: var(--bg);
+  background: var(--panel);
+  color: var(--text);
 }
 
 .conn-tab.env-prod {
@@ -342,23 +525,36 @@ button:disabled {
 }
 
 .prod-stripe {
-  padding: 4px 12px;
+  padding: 3px 12px;
   background: var(--prod);
-  color: var(--on-accent);
-  font-weight: bold;
+  color: var(--on-solid);
+  font-weight: 600;
 }
 
 .conn-info {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 6px 3px 12px;
+  gap: 2px;
+  height: 31px;
+  box-sizing: border-box;
+  padding: 0 6px 0 12px;
+  background: var(--panel);
   color: var(--muted);
   border-bottom: 1px solid var(--border);
 }
 
+.env-prod > .conn-info {
+  background: var(--prod-tab-bg);
+}
+
+.conn-server {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .conn-info button {
-  padding: 1px 8px;
   color: var(--text);
 }
 
@@ -378,7 +574,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--shadow);
+  background: var(--backdrop);
 }
 
 .modal {
@@ -390,9 +586,10 @@ button:disabled {
   max-height: 100vh;
   padding: 16px;
   overflow: auto;
-  background: var(--panel);
+  background: var(--raised);
   border: 1px solid var(--overlay-border);
-  border-radius: 6px;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px var(--shadow);
 }
 
 .modal h2 {
@@ -410,12 +607,21 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.profile-form label > :is(input, select) {
+  font-size: 13px;
+  color: var(--text);
 }
 
 .profile-form label.check {
   flex-direction: row;
   align-items: center;
   gap: 6px;
+  font-size: 13px;
+  color: var(--text);
 }
 
 .profile-form .row {
@@ -428,9 +634,16 @@ button:disabled {
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  padding: 6px 10px 10px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  padding: 10px 0 0;
+  border: none;
+  border-top: 1px solid var(--overlay-border);
+}
+
+.profile-form legend,
+.settings legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
 }
 
 .profile-form .port {
@@ -446,7 +659,7 @@ button:disabled {
 .status {
   margin: 0;
   padding: 6px 8px;
-  border-radius: 3px;
+  border-radius: 4px;
   white-space: pre-wrap;
 }
 
@@ -484,40 +697,61 @@ button:disabled {
 
 .doc-tabs {
   display: flex;
-  min-height: 28px;
+  align-items: stretch;
+  min-height: 29px;
   overflow-x: auto;
   background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
 }
 
 .doc-tab {
   display: flex;
+  flex: none;
   align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
   max-width: 220px;
-  padding: 0 4px 0 8px;
-  border-right: 1px solid var(--border);
+  padding: 0 5px 0 9px;
+  color: var(--muted);
+  border-top: 2px solid transparent;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 
 .doc-tab.active {
   background: var(--bg);
+  border-top-color: var(--accent-line);
+  color: var(--text);
+}
+
+.doc-tab:hover:not(.active),
+.conn-tab:hover:not(.active) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.doc-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .doc-tab button,
-.doc-new {
-  padding: 0 5px;
+.query-tab button {
+  min-height: 18px;
+  padding: 0 2px;
   background: none;
   border: none;
+  color: var(--muted);
 }
 
-.doc-icon {
-  margin-right: 5px;
-  font-size: 10px;
+.doc-new {
+  align-self: center;
+  min-height: 22px;
   color: var(--muted);
-  text-transform: uppercase;
+}
+
+.doc-tabs > button.doc-new {
+  min-height: 22px;
 }
 
 /* explorer */
@@ -544,7 +778,7 @@ button:disabled {
 .explorer-toolbar {
   display: flex;
   gap: 4px;
-  padding: 6px;
+  padding: 5px 6px;
 }
 
 .explorer-toolbar input {
@@ -555,8 +789,9 @@ button:disabled {
 .explorer-system {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 0 8px 6px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -573,7 +808,11 @@ button:disabled {
 
 .tree-node,
 .tree-leaf {
-  padding: 1px 6px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 6px;
   white-space: nowrap;
   cursor: default;
 }
@@ -587,12 +826,29 @@ button:disabled {
   font-weight: 600;
 }
 
+.tree-group > .twisty + .icon-svg {
+  color: var(--muted);
+}
+
+.tree-count {
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.tree-node.current {
+  background: var(--selected);
+  /* the row is marked up to the edge whatever its depth is */
+  box-shadow: -60px 0 var(--selected);
+}
+
 .tree-children {
   padding-left: 14px;
 }
 
 .tree-leaf {
-  padding-left: 20px;
+  padding-left: 25px;
 }
 
 .tree-node.inactive,
@@ -612,34 +868,38 @@ button:disabled {
 }
 
 .twisty {
-  display: inline-block;
-  width: 12px;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 14px;
   color: var(--muted);
+  vertical-align: -2px;
 }
 
 .context-menu {
   position: fixed;
   z-index: 10;
-  min-width: 170px;
+  min-width: 190px;
   margin: 0;
-  padding: 4px 0;
+  padding: 4px;
   list-style: none;
-  background: var(--panel);
+  background: var(--raised);
   border: 1px solid var(--overlay-border);
-  box-shadow: 0 2px 8px var(--shadow);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px var(--shadow);
 }
 
 .context-menu button {
   width: 100%;
-  padding: 4px 14px;
-  text-align: left;
+  justify-content: flex-start;
+  min-height: 24px;
+  padding: 0 10px;
   background: none;
   border: none;
 }
 
 .context-menu button:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--selected);
 }
 
 /* object card */
@@ -657,19 +917,23 @@ button:disabled {
 .sub-tabs {
   display: flex;
   gap: 2px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--border);
 }
 
 .sub-tabs button {
+  min-height: 26px;
+  padding: 0 8px;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
   border-radius: 0;
+  color: var(--muted);
 }
 
 .sub-tabs button.active {
-  border-bottom-color: var(--accent);
+  border-bottom-color: currentcolor;
+  color: var(--text);
 }
 
 .object-body {
@@ -684,7 +948,11 @@ button:disabled {
 }
 
 .doc-dirty {
-  color: var(--warn);
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--changed);
 }
 
 .sql-doc {
@@ -703,21 +971,27 @@ button:disabled {
 
 .query-tabs {
   display: flex;
-  min-height: 24px;
+  align-items: center;
+  gap: 2px;
+  min-height: 25px;
+  padding: 0 6px;
   overflow-x: auto;
   font-size: 12px;
   background: var(--bg);
-  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
 }
 
 .query-tab {
   display: flex;
+  flex: none;
   align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 20px;
   max-width: 200px;
   padding: 0 4px 0 8px;
   color: var(--muted);
-  border-right: 1px solid var(--border);
-  border-top: 2px solid transparent;
+  border-radius: 4px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -726,18 +1000,30 @@ button:disabled {
 
 .query-tab.active {
   color: inherit;
-  border-top-color: var(--accent);
-}
-
-.query-tab button {
-  padding: 0 4px;
-  background: none;
-  border: none;
+  background: var(--chip);
 }
 
 .query-tab-title {
   width: 120px;
+  height: 18px;
   font: inherit;
+}
+
+.tab-running {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: 1.5px solid var(--focus);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: tab-running 1s linear infinite;
+}
+
+@keyframes tab-running {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 .query-tab-body {
@@ -753,8 +1039,8 @@ button:disabled {
   flex-wrap: wrap;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 6px;
+  gap: 2px;
+  padding: 3px 6px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -764,20 +1050,36 @@ button:disabled {
 }
 
 .sql-toolbar .sep {
-  width: 8px;
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--control-border);
 }
 
 .sql-toolbar button.active {
-  border-color: var(--accent);
+  background-color: var(--chip);
+}
+
+/* there is something to lose: the commit stands out with its state */
+.sql-toolbar button.pending {
+  color: var(--warn);
+  font-weight: 600;
 }
 
 .tx-state {
-  margin-left: 6px;
+  margin-left: 4px;
+  padding: 2px 0;
+  border-radius: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 
 .tx-state.dirty {
+  padding: 2px 8px;
   color: var(--warn);
+  background: var(--warn-bg);
+  font-weight: 600;
 }
 
 .sql-doc-body {
@@ -808,10 +1110,15 @@ button:disabled {
 
 .status-line {
   display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 3px 8px;
+  height: 23px;
+  box-sizing: border-box;
+  padding: 0 8px;
   border-top: 1px solid var(--border);
   background: var(--panel);
+  font-size: 12px;
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -852,7 +1159,10 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 8px;
+  min-height: 23px;
+  padding: 0 8px;
+  border-top: 1px solid var(--row-border);
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -878,19 +1188,23 @@ button:disabled {
 .query-grid-footer .grid-font {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .query-grid-footer .grid-font button {
-  padding: 0 6px;
+  padding: 0 5px;
+}
+
+.query-grid-footer button {
+  min-height: 20px;
 }
 
 .cell-blob {
+  min-height: 0;
   padding: 0 4px;
   background: none;
   border: none;
   color: var(--link);
-  cursor: pointer;
 }
 
 .blob-viewer {
@@ -1111,7 +1425,7 @@ button:disabled {
 .routine-toolbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   padding: 4px 6px;
   border-bottom: 1px solid var(--border);
   min-width: 0;
@@ -1188,17 +1502,23 @@ button:disabled {
 .routine-tabs {
   display: flex;
   gap: 2px;
-  padding: 4px 6px 0;
+  padding: 0 6px;
   border-bottom: 1px solid var(--border);
 }
 
 .routine-tabs button {
-  border-radius: 3px 3px 0 0;
-  border-bottom: none;
+  min-height: 27px;
+  padding: 0 8px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
 }
 
 .routine-tabs button.active {
-  border-color: var(--accent);
+  border-bottom-color: currentcolor;
+  color: var(--text);
 }
 
 .routine-body {
@@ -1238,16 +1558,15 @@ button:disabled {
   padding: 2px 0;
 }
 
-button.link {
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--accent);
-  text-decoration: underline;
+button.danger {
+  color: var(--error);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--error) 45%, transparent);
 }
 
-button.danger {
-  color: var(--on-accent);
+button.danger:hover:not(:disabled),
+.modal button.danger {
+  color: var(--on-solid);
   background: var(--danger);
   border-color: var(--danger);
 }
@@ -1259,14 +1578,14 @@ button.danger {
 .warn-banner {
   padding: 6px 10px;
   background: var(--warn-bg);
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .info-banner {
   padding: 6px 10px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .diff-labels {
@@ -1289,6 +1608,7 @@ button.danger {
 }
 
 .sql-toolbar label.check {
+  margin: 0 6px;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -1456,22 +1776,44 @@ button.danger {
   cursor: col-resize;
 }
 
-.col-resize:hover,
-.splitter:hover {
+.col-resize:hover {
   background: var(--focus);
 }
 
 .splitter {
+  position: relative;
   flex: none;
-  width: 5px;
+  width: 1px;
   touch-action: none;
   cursor: col-resize;
   background: var(--border);
 }
 
+/* the line is 1 px, the place to take it is 7 */
+.splitter::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0 -3px;
+  content: '';
+}
+
+.splitter.horizontal::after {
+  inset: -3px 0;
+}
+
+.splitter:hover::after {
+  background: var(--focus);
+  background-clip: content-box;
+  padding: 0 2px;
+}
+
+.splitter.horizontal:hover::after {
+  padding: 2px 0;
+}
+
 .splitter.horizontal {
   width: auto;
-  height: 5px;
+  height: 1px;
   cursor: row-resize;
 }
 
@@ -1517,16 +1859,19 @@ body.dragging {
 .te-grid th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--panel);
   text-align: left;
-  font-weight: normal;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
   padding: 3px 6px;
   border-bottom: 1px solid var(--border);
 }
 
 .te-grid td {
-  padding: 1px 4px;
+  height: 26px;
+  padding: 0 4px;
   border-bottom: 1px solid var(--row-border);
   overflow: hidden;
 }
@@ -1535,6 +1880,21 @@ body.dragging {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+}
+
+/* A cell is text until it is edited: a frame in every cell hid the names. */
+.te-grid td :is(input:not([type='checkbox']), select) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.te-grid td :is(input:not([type='checkbox']), select):hover:not(:disabled) {
+  border-color: var(--control-border);
+}
+
+.te-grid td :is(input:not([type='checkbox']), select):focus {
+  background-color: var(--input-bg);
+  border-color: var(--focus);
 }
 
 .te-grid td.type {
@@ -1560,6 +1920,10 @@ body.dragging {
 .te-grid td.drag.off {
   cursor: default;
   color: var(--faint);
+}
+
+.te-grid tbody tr:hover {
+  background: var(--hover);
 }
 
 .te-grid tr.selected {
@@ -1606,14 +1970,23 @@ body.dragging {
 .te-line label {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+:is(.te-details, .te-line) label > :is(input, select, textarea) {
+  font-size: 13px;
+  color: var(--text);
 }
 
 .te-details label.check,
 .te-line label.check {
   flex-direction: row;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--text);
 }
 
 .te-details label.wide,
@@ -1658,9 +2031,9 @@ input.num {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 1px 2px 1px 6px;
+  padding: 0 1px 0 7px;
   background: var(--chip);
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .chip.missing {
@@ -1668,6 +2041,7 @@ input.num {
 }
 
 button.icon {
+  min-height: 22px;
   padding: 0 4px;
   background: none;
   border: none;
@@ -1679,11 +2053,16 @@ button.icon:hover {
 }
 
 button.link {
+  min-height: 0;
   padding: 0;
   background: none;
   border: none;
   color: var(--link);
   cursor: pointer;
+}
+
+button.link:hover {
+  text-decoration: underline;
 }
 
 .te-triggers {
@@ -1795,7 +2174,7 @@ button.link {
 .te-blocked {
   padding: 6px 10px;
   background: var(--error-bg);
-  border-radius: 3px;
+  border-radius: 4px;
 }
 
 .te-blocked ul,
@@ -1982,8 +2361,9 @@ input.mono {
 }
 
 .splitter.collapsed {
+  width: 6px;
   cursor: pointer;
-  background: var(--faint);
+  background: var(--chip);
 }
 
 .search-view {
@@ -2101,7 +2481,7 @@ input.mono {
 }
 
 .compare-item.active {
-  background: var(--panel);
+  background: var(--selected);
 }
 
 .compare-details {
@@ -2219,14 +2599,35 @@ input.mono {
   flex-direction: column;
   gap: 8px;
   margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  padding: 10px 0 0;
+  border: none;
+  border-top: 1px solid var(--overlay-border);
 }
 
 .settings fieldset > label {
   display: flex;
   flex-direction: column;
   gap: 3px;
+}
+
+.settings label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.settings label :is(input, select) {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.te-grid td.center input {
+  vertical-align: middle;
 }
 
 .settings-row {
@@ -2242,4 +2643,5 @@ input.mono {
   overflow: auto;
   background: var(--bg);
   border: 1px solid var(--border);
+  border-radius: 4px;
 }

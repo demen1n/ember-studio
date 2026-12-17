@@ -6,6 +6,7 @@ import type { api } from '../../wailsjs/go/models';
 import { DdlView } from '../object-editor/DdlView';
 import { EditorGrid } from './EditorGrid';
 import { TriggerGroup } from './TriggerGroup';
+import { Icon } from '../../shared/Icon';
 
 interface TriggersTabProps {
   connId: string;
@@ -48,7 +49,8 @@ export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
             open('');
           }}
         >
-          + триггер
+          <Icon name="plus" />
+          триггер
         </button>
         <span className="muted">двойной щелчок — открыть в редакторе</span>
       </div>

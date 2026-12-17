@@ -10,6 +10,7 @@ import { QueryGrid } from '../results/QueryGrid';
 import type { Page } from '../results/useResultBuffer';
 import { statsSummary } from './stats';
 import type { ShownResult } from './useSqlRunner';
+import { Icon } from '../../shared/Icon';
 
 interface ResultPanelProps {
   connId: string;
@@ -171,7 +172,8 @@ export function ResultPanel({
               );
             }}
           >
-            ✎ править
+            <Icon name="edit" size={14} />
+            править
           </button>
         )}
         {message && <span className="message">{message}</span>}

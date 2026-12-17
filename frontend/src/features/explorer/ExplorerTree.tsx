@@ -4,6 +4,8 @@ import type { api } from '../../wailsjs/go/models';
 import { ContextMenu, type MenuItem } from './ContextMenu';
 import { RelationChildren } from './RelationChildren';
 import type { VisibleGroup } from './useExplorer';
+import { Icon } from '../../shared/Icon';
+import { kindIcon } from '../../shared/kindIcon';
 
 export interface ExplorerActions {
   open: (kind: string, name: string) => void;
@@ -46,6 +48,7 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(['table']));
   const [openItems, setOpenItems] = useState<Set<string>>(() => new Set());
   const [menu, setMenu] = useState<Menu>();
+  const [current, setCurrent] = useState('');
 
   const toggle = (set: Set<string>, key: string) => {
     const next = new Set(set);
@@ -112,6 +115,7 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
   return (
     <div className="tree">
       {groups.map((g) => {
+        const icon = kindIcon(g.kind);
         const groupOpen = filtering ? g.items.length > 0 : openGroups.has(g.kind);
         return (
           <div key={g.kind}>
@@ -125,8 +129,12 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                 setMenu({ x: e.clientX, y: e.clientY, kind: g.kind });
               }}
             >
-              <span className="twisty">{groupOpen ? '▾' : '▸'}</span>
-              {g.title} <span className="muted">({g.items.length})</span>
+              <span className="twisty">
+                <Icon name={groupOpen ? 'down' : 'right'} size={14} />
+              </span>
+              {icon && <Icon name={icon} size={14} />}
+              {g.title}
+              <span className="tree-count">{g.items.length}</span>
             </div>
             {groupOpen && (
               <div className="tree-children">
@@ -138,8 +146,9 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                   return (
                     <div key={key}>
                       <div
-                        className={`tree-node${it.inactive ? ' inactive' : ''}${it.system ? ' system' : ''}`}
+                        className={`tree-node${it.inactive ? ' inactive' : ''}${it.system ? ' system' : ''}${key === current ? ' current' : ''}`}
                         onClick={() => {
+                          setCurrent(key);
                           if (expandable) setOpenItems((s) => toggle(s, key));
                         }}
                         onDoubleClick={() => {
@@ -147,10 +156,13 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                         }}
                         onContextMenu={(e) => {
                           e.preventDefault();
+                          setCurrent(key);
                           setMenu({ x: e.clientX, y: e.clientY, kind: g.kind, item: it });
                         }}
                       >
-                        <span className="twisty">{expandable ? (expanded ? '▾' : '▸') : ' '}</span>
+                        <span className="twisty">
+                          {expandable && <Icon name={expanded ? 'down' : 'right'} size={14} />}
+                        </span>
                         {it.name}
                         {it.detail && <span className="muted"> {it.detail}</span>}
                       </div>

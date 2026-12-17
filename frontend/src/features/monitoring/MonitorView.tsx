@@ -9,6 +9,7 @@ import { MonitorGrid } from './MonitorGrid';
 import { StatementDetail } from './StatementDetail';
 import { StopDialog, type StopTarget } from './StopDialog';
 import { useMonitor } from './useMonitor';
+import { Icon } from '../../shared/Icon';
 
 interface MonitorViewProps {
   connId: string;
@@ -94,7 +95,8 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
       </div>
       <div className="te-line">
         <button type="button" disabled={busy} onClick={() => void refresh()}>
-          ⟳ Обновить
+          <Icon name="refresh" />
+          Обновить
         </button>
         <label className="check">
           обновлять
@@ -152,7 +154,8 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
                   setOnly(undefined);
                 }}
               >
-                Подключение {only} ✕
+                Подключение {only}
+                <Icon name="close" size={14} />
               </button>
             )}
             {tab === 'statements' && (

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import type { QueryTab } from './queryTabs';
+import { Icon } from '../../shared/Icon';
 
 interface QueryTabStripProps {
   tabs: QueryTab[];
@@ -76,7 +77,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
             />
           ) : (
             <span>
-              {p.running(t.id) && '⏳ '}
+              {p.running(t.id) && <span className="tab-running" title="Выполняется" />}
               {t.title}
             </span>
           )}
@@ -90,7 +91,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
                 p.onClose(t.id);
               }}
             >
-              ✕
+              <Icon name="close" size={14} />
             </button>
           )}
         </div>
@@ -101,7 +102,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
         title="Новая вкладка запроса (Ctrl+T)"
         onClick={p.onAdd}
       >
-        +
+        <Icon name="plus" />
       </button>
     </div>
   );
