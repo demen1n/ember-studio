@@ -182,6 +182,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     review,
     status,
     busy: busy || runner.running,
+    running: runner.running, // a script changes the table
     dirty,
     plan,
     planDrop,
