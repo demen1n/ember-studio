@@ -894,6 +894,70 @@ button:disabled {
   cursor: pointer;
 }
 
+.query-grid-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.query-grid-main .query-grid-body {
+  min-width: 0;
+}
+
+/* beside the rows: the result is often low, and above them it would leave
+   no place for them */
+.filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(440px, 50%);
+  padding: 4px 6px;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+}
+
+.filter-conds {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.filter-cond {
+  display: flex;
+  gap: 4px;
+  width: 100%;
+}
+
+.filter-cond select,
+.filter-cond input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.filter-cond .join {
+  flex: 0 0 56px;
+}
+
+.filter-cond input.bad {
+  background: color-mix(in srgb, var(--error) 18%, transparent);
+}
+
+.filter-where {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-where code {
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .cell-total {
   display: flex;
   align-items: center;

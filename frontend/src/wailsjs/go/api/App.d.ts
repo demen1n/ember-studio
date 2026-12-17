@@ -68,6 +68,8 @@ export function Export(arg1:string,arg2:string,arg3:string,arg4:Record<string, a
 
 export function Fetch(arg1:string,arg2:string,arg3:number):Promise<api.Page>;
 
+export function FilterSQL(arg1:Array<api.FilterCond>):Promise<string>;
+
 export function ForgetImport(arg1:string,arg2:string):Promise<void>;
 
 export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEntry>>;

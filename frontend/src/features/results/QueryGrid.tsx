@@ -1,17 +1,20 @@
 import type { ColDef, GridApi, IDatasource } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGridTheme } from '../../app/grid';
 import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
 import { CellView } from './CellView';
 import { copyCell } from './copy';
+import { type Condition, newCondition } from './filter';
+import { FilterPanel } from './FilterPanel';
 import { GridFontControl } from './GridFontControl';
-import { isNumericType } from './numbers';
+import { isNumericType, rowsText } from './numbers';
 import { ReadState } from './ReadState';
 import { TotalCell, type TotalCellParams } from './TotalCell';
 import { type TotalFn, totalFns } from './totals';
+import { useFilter } from './useFilter';
 import { useTotals } from './useTotals';
 import { useResultBuffer, type Page } from './useResultBuffer';
 
@@ -33,14 +36,28 @@ const fnOf = (chosen: Partial<Record<number, TotalFn>>, i: number, type: string)
 // cursor only as the user scrolls.
 export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridProps) {
   const gridTheme = useGridTheme();
-  const { buf, ensure, readAll, stop, count, done, reading, paused, failed } = useResultBuffer(
+  const { buf, ensure, readAll, stop, rows, done, reading, paused, failed } = useResultBuffer(
     first,
     fetch,
   );
   const gridApi = useRef<GridApi<Row>>(undefined);
   const [withTotals, setWithTotals] = useState(false);
   const [fns, setFns] = useState<Partial<Record<number, TotalFn>>>({});
-  const totals = useTotals(columns, buf, count, withTotals, reading || paused);
+  const [withFilter, setWithFilter] = useState(false);
+  const [conds, setConds] = useState<Condition[]>([]);
+  const busy = reading || paused;
+  const { used, filtered } = useFilter(columns, rows, withFilter, conds, busy);
+  const totals = useTotals(columns, rows, withTotals, busy, filtered?.rows);
+
+  // The first condition reads the rest of the result: a filter of a part
+  // would look like one of all.
+  const filtering = used.length > 0;
+  useEffect(() => {
+    if (filtering) void readAll();
+  }, [filtering, readAll]);
+
+  const index = filtered?.index;
+  const rowOf = useCallback((shown: number) => index?.[shown] ?? shown, [index]);
 
   const columnDefs = useMemo<ColDef<Row>[]>(
     () => [
@@ -49,7 +66,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         width: 56,
         pinned: 'left',
         type: 'rightAligned',
-        valueGetter: (p) => (p.node?.rowPinned ? 'Σ' : (p.node?.rowIndex ?? 0) + 1),
+        valueGetter: (p) => (p.node?.rowPinned ? 'Σ' : rowOf(p.node?.rowIndex ?? 0) + 1),
         cellClass: 'cell-rownum',
       },
       ...columns.map((c, i): ColDef<Row> => ({
@@ -58,7 +75,13 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         colId: String(i),
         valueGetter: (p) => p.data?.[i],
         cellRenderer: CellView,
-        cellRendererParams: { col: i, onBlob, numeric: isNumericType(c.type) },
+        cellRendererParams: {
+          col: i,
+          numeric: isNumericType(c.type),
+          onBlob: (row: number, col: number, ref: BlobRef) => {
+            onBlob(rowOf(row), col, ref);
+          },
+        },
         cellRendererSelector: (p) =>
           p.node.rowPinned
             ? {
@@ -79,12 +102,16 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
       })),
     ],
-    [columns, fns, onBlob],
+    [columns, fns, onBlob, rowOf],
   );
 
   const datasource = useMemo<IDatasource>(
     () => ({
       getRows: (p) => {
+        if (filtered) {
+          p.successCallback(filtered.rows.slice(p.startRow, p.endRow), filtered.rows.length);
+          return;
+        }
         ensure(p.endRow).then(
           () => {
             const b = buf.current;
@@ -97,18 +124,18 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         );
       },
     }),
-    [buf, ensure, onError],
+    [buf, ensure, filtered, onError],
   );
 
   // The grid learns the number of rows once they are read.
   const wasReading = useRef(false);
   useEffect(() => {
-    if (wasReading.current && !reading) {
+    if (wasReading.current && !reading && !filtering) {
       gridApi.current?.setRowCount(buf.current.rows.length, buf.current.done);
       gridApi.current?.refreshInfiniteCache();
     }
     wasReading.current = reading;
-  }, [buf, reading]);
+  }, [buf, filtering, reading]);
 
   // Totals of a part of the rows would pass for totals of all.
   const toggleTotals = () => {
@@ -122,34 +149,59 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
 
   return (
     <div className="query-grid">
-      <div className="query-grid-body">
-        <AgGridReact<Row>
-          theme={gridTheme}
-          columnDefs={columnDefs}
-          defaultColDef={{ resizable: true, sortable: false, minWidth: 60 }}
-          rowModelType="infinite"
-          datasource={datasource}
-          pinnedBottomRowData={totalsRow}
-          cacheBlockSize={blockSize}
-          infiniteInitialRowCount={first.rows.length}
-          onCellKeyDown={copyCell}
-          onGridReady={(e) => {
-            gridApi.current = e.api;
-          }}
-        />
+      <div className="query-grid-main">
+        <div className="query-grid-body">
+          <AgGridReact<Row>
+            theme={gridTheme}
+            columnDefs={columnDefs}
+            defaultColDef={{ resizable: true, sortable: false, minWidth: 60 }}
+            rowModelType="infinite"
+            datasource={datasource}
+            pinnedBottomRowData={totalsRow}
+            cacheBlockSize={blockSize}
+            infiniteInitialRowCount={first.rows.length}
+            onCellKeyDown={copyCell}
+            onGridReady={(e) => {
+              gridApi.current = e.api;
+            }}
+          />
+        </div>
+        {withFilter && (
+          <FilterPanel columns={columns} conds={conds} used={used} onChange={setConds} />
+        )}
       </div>
       <div className="query-grid-footer">
         <ReadState
-          count={count}
+          count={rows.length}
           done={done}
           reading={reading}
           paused={paused}
           failed={failed}
-          totals={withTotals}
+          partial={filtering ? 'Отбор неполный' : withTotals ? 'Итоги неполные' : ''}
           onReadAll={() => void readAll()}
           onStop={stop}
         />
+        {filtered && (
+          <span className="filter-count">Отобрано: {rowsText(filtered.rows.length)}</span>
+        )}
         <span className="grow" />
+        <button
+          type="button"
+          className={withFilter ? 'active' : ''}
+          title="Отбор строк по условиям. Результат дочитывается до конца"
+          onClick={() => {
+            if (!withFilter && conds.length === 0)
+              setConds([
+                newCondition(
+                  columns.map((c) => c.type),
+                  [],
+                ),
+              ]);
+            setWithFilter(!withFilter);
+          }}
+        >
+          Фильтр
+        </button>
         <button
           type="button"
           className={withTotals ? 'active' : ''}

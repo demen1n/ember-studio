@@ -1,15 +1,15 @@
+import { rowsText } from './numbers';
+
 interface ReadStateProps {
   count: number;
   done: boolean;
   reading: boolean;
   paused: boolean;
   failed: string;
-  totals: boolean;
+  partial: string; // what counts only the rows read so far, '' for nothing
   onReadAll: () => void;
   onStop: () => void;
 }
-
-const rowsText = (n: number) => n.toLocaleString('ru-RU');
 
 // ReadState tells how much of a result is read and reads the rest.
 export function ReadState(p: ReadStateProps) {
@@ -49,7 +49,7 @@ export function ReadState(p: ReadStateProps) {
           Загрузить все
         </button>
       )}
-      {p.totals && !p.done && <span className="status-warn">Итоги неполные</span>}
+      {p.partial && !p.done && <span className="status-warn">{p.partial}</span>}
       {p.failed && !p.done && (
         <span className="status-error">
           {closed

@@ -32,3 +32,6 @@ export function groupThousands(v: number | string): string {
   const [, sign = '', int = '', frac = ''] = m;
   return sign + int.replace(/\B(?=(\d{3})+(?!\d))/g, sep) + frac;
 }
+
+// rowsText is a number of rows for the interface.
+export const rowsText = (n: number) => n.toLocaleString('ru-RU');
