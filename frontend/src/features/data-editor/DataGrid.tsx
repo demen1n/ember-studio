@@ -29,13 +29,15 @@ interface DataGridProps {
   prod: boolean;
   onSort?: (keys: SortKey[]) => void; // server-side order; none without it
   onReload: () => void;
+  txOpen?: boolean; // the data tab of a table shows and ends its transaction
 }
 
 const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);
 
 // DataGrid shows a result and edits it: cells, new rows, deleted rows,
 // NULL and long text. Changes are marked until they are saved.
-export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }: DataGridProps) {
+export function DataGrid(props: DataGridProps) {
+  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen } = props;
   const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
   const [text, setText] = useState<TextTarget>();
@@ -201,6 +203,19 @@ export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }:
         >
           ⟳
         </button>
+        {txOpen !== undefined && (
+          <>
+            <span className="tx-state">{txOpen ? 'транзакция открыта' : 'нет транзакции'}</span>
+            <button
+              type="button"
+              disabled={!txOpen || ed.busy}
+              onClick={ed.endTx}
+              title="Завершить транзакцию чтения. Несохранённые правки останутся"
+            >
+              Завершить
+            </button>
+          </>
+        )}
         {ed.status && (
           <span className={ed.status.ok ? 'status-ok' : 'status-error'} title={ed.status.text}>
             {ed.status.text}
@@ -244,7 +259,12 @@ export function DataGrid({ connId, docId, columns, ed, prod, onSort, onReload }:
       <div className="query-grid-footer">
         Строк: {ed.rows.filter((r) => r.orig).length}
         {ed.more && (
-          <button type="button" disabled={ed.busy} onClick={ed.fetchMore}>
+          <button
+            type="button"
+            disabled={ed.busy || txOpen === false}
+            title={txOpen === false ? 'Транзакция завершена: перечитайте данные (⟳)' : undefined}
+            onClick={ed.fetchMore}
+          >
             Ещё 200
           </button>
         )}

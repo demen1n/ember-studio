@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
-import { Fetch, SaveRows } from '../../wailsjs/go/api/App';
-import { api, type query } from '../../wailsjs/go/models';
+import { Fetch, Rollback, SaveRows } from '../../wailsjs/go/api/App';
+import { api, query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { buildEdits, type DataRow, rowChanged } from './model';
 
@@ -101,6 +101,25 @@ export function useDataEditor(
     setStatus(undefined);
   }, []);
 
+  // endTx ends the transaction the rows were read in. Edits not saved stay;
+  // reading further needs a new result.
+  const endTx = useCallback(() => {
+    setBusy(true);
+    Rollback(connId, docId)
+      .then(
+        (tx) => {
+          onTx?.(tx);
+        },
+        (e: unknown) => {
+          onTx?.(query.TxState.createFrom({})); // the core drops it on a failure too
+          setStatus({ ok: false, text: errorText(e) });
+        },
+      )
+      .finally(() => {
+        setBusy(false);
+      });
+  }, [connId, docId, onTx]);
+
   const pending = rows.filter(rowChanged).length;
 
   // save applies the edits; onSaved re-reads the data.
@@ -162,5 +181,6 @@ export function useDataEditor(
     toggleDelete,
     revert,
     save,
+    endTx,
   };
 }

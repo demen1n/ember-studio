@@ -159,6 +159,7 @@ export function TableEditor(props: TableEditorProps) {
               docId={docId}
               table={base.name}
               prod={prod}
+              active={tab === 'data' && !e.running}
               onDirty={setDataDirty}
             />
           </div>

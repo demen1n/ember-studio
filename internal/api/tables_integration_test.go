@@ -4,6 +4,7 @@ package api
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -75,4 +76,30 @@ func TestTableEditor(t *testing.T) {
 	require.Zero(t, done.Failed, done.Error)
 	_, err = app.OpenTable(conn.ID, "EDITED")
 	require.ErrorIs(t, err, ErrNotTable)
+}
+
+// TestDropWaitsForData: the transaction of the data tab keeps DROP TABLE
+// waiting, ending it lets the drop through. The interface relies on it.
+func TestDropWaitsForData(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+	ui := &recordUI{}
+	app.ui = ui
+	execCommit(t, app, conn.ID, "create table t (a integer)")
+	execCommit(t, app, conn.ID, "insert into t values (1)")
+	require.Len(t, selectAll(t, app, conn.ID, "data", "select a from t"), 1)
+
+	ended := make(chan error, 1)
+	var at time.Time
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+		at = time.Now()
+		_, err := app.Rollback(conn.ID, "data")
+		ended <- err
+	}()
+	_, _, done := runScript(t, app, ui, conn.ID, "drop table t;", script.Options{AutoDDL: true})
+	finished := time.Now()
+	require.NoError(t, <-ended)
+	assert.Zero(t, done.Failed)
+	assert.True(t, finished.After(at), "the drop waits for the transaction")
 }
