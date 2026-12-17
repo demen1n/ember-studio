@@ -523,6 +523,26 @@ export namespace api {
 	        this.description = source["description"];
 	    }
 	}
+	export class FilterCond {
+	    or: boolean;
+	    column: string;
+	    kind: string;
+	    op: string;
+	    value: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FilterCond(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.or = source["or"];
+	        this.column = source["column"];
+	        this.kind = source["kind"];
+	        this.op = source["op"];
+	        this.value = source["value"];
+	    }
+	}
 	export class HistoryPlan {
 	    create: boolean;
 	    sql: string;

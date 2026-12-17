@@ -19,7 +19,7 @@ const pauseEvery = 500_000;
 export function useResultBuffer(first: Page, fetch: (n: number) => Promise<Page>) {
   const buf = useRef({ rows: first.rows, done: !first.more });
   const chain = useRef<Promise<void>>(Promise.resolve());
-  const [count, setCount] = useState(first.rows.length);
+  const [rows, setRows] = useState(first.rows); // those of buf, for rendering
   const [done, setDone] = useState(!first.more);
   const [reading, setReading] = useState(false); // all the rows
   const [paused, setPaused] = useState(false);
@@ -44,7 +44,7 @@ export function useResultBuffer(first: Page, fetch: (n: number) => Promise<Page>
           const page = await fetch(Math.max(chunk, end - b.rows.length));
           b.rows = b.rows.concat(page.rows);
           b.done = !page.more;
-          setCount(b.rows.length);
+          setRows(b.rows);
           setDone(b.done);
         }
       });
@@ -82,5 +82,5 @@ export function useResultBuffer(first: Page, fetch: (n: number) => Promise<Page>
     setPaused(false);
   }, []);
 
-  return { buf, ensure, readAll, stop, count, done, reading, paused, failed };
+  return { buf, ensure, readAll, stop, rows, done, reading, paused, failed };
 }
