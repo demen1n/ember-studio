@@ -28,6 +28,7 @@ type DataSource struct {
 	Columns  []DataColumn `json:"columns"` // in result order
 	Key      []string     `json:"key"`     // primary key columns
 	ReadOnly string       `json:"readOnly"`
+	Lookups  []Lookup     `json:"lookups"` // foreign keys of the rows
 }
 
 // SortKey orders the data of a table.
@@ -81,7 +82,7 @@ func (a *App) TableData(connID, table, where string, order []SortKey) (_ DataSou
 // dataSource maps result columns (table fields, "" for expressions) onto
 // a table and tells whether its rows can be changed.
 func dataSource(t *meta.Table, fields []string, readOnly bool) DataSource {
-	src := DataSource{Table: t.Name, Columns: make([]DataColumn, len(fields)), Key: []string{}}
+	src := DataSource{Table: t.Name, Columns: make([]DataColumn, len(fields)), Key: []string{}, Lookups: lookups(t, fields)}
 	for _, c := range t.Constraints {
 		if c.Kind == meta.PrimaryKey {
 			src.Key = slices.Clone(c.Fields)
@@ -234,13 +235,15 @@ type editStmt struct {
 	one    bool // must touch exactly one row
 }
 
+// arg adds a parameter and returns its mark.
+func (st *editStmt) arg(v *string) string {
+	st.params[strconv.Itoa(len(st.params)+1)] = v
+	return "?"
+}
+
 // editSQL builds the statement of an edit with ? parameters.
 func editSQL(table string, e RowEdit) (editStmt, error) {
 	st := editStmt{params: map[string]*string{}}
-	arg := func(v *string) string {
-		st.params[strconv.Itoa(len(st.params)+1)] = v
-		return "?"
-	}
 	where := func() (string, error) {
 		if len(e.Key) == 0 {
 			return "", fmt.Errorf("no key: %w", ErrBadEdit)
@@ -250,7 +253,7 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 			if k.Value == nil {
 				return "", fmt.Errorf("NULL in key %s: %w", k.Column, ErrBadEdit)
 			}
-			conds = append(conds, fbtypes.QuoteIdent(k.Column)+" = "+arg(k.Value))
+			conds = append(conds, fbtypes.QuoteIdent(k.Column)+" = "+st.arg(k.Value))
 		}
 		return " WHERE " + strings.Join(conds, " AND "), nil
 	}
@@ -262,7 +265,7 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 		}
 		sets := make([]string, 0, len(e.Values))
 		for _, c := range e.Values {
-			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+arg(c.Value))
+			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+st.arg(c.Value))
 		}
 		w, err := where()
 		st.sql, st.one = "UPDATE "+t+" SET "+strings.Join(sets, ", ")+w, true
@@ -279,7 +282,7 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 		cols := make([]string, len(e.Values))
 		marks := make([]string, len(e.Values))
 		for i, c := range e.Values {
-			cols[i], marks[i] = c.Column, arg(c.Value)
+			cols[i], marks[i] = c.Column, st.arg(c.Value)
 		}
 		st.sql = "INSERT INTO " + t + " (" + quoteNames(cols) + ") VALUES (" + strings.Join(marks, ", ") + ")"
 		return st, nil
