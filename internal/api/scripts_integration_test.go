@@ -155,6 +155,7 @@ func TestScriptDDLHint(t *testing.T) {
 	assert.Equal(t, []string{"ok", "ok"}, statuses(ev))
 	assert.Zero(t, done.Failed)
 	assert.EqualValues(t, 1, countRows(t, app, conn.ID, "s3"))
+	ui.waitMetaChanged(t) // the reload would keep the database in use
 }
 
 func TestScriptCancel(t *testing.T) {
