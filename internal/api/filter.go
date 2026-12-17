@@ -36,6 +36,10 @@ var numberText = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
 // FilterSQL returns the conditions as the text of a WHERE clause, without
 // the keyword, for showing and copying.
 func (a *App) FilterSQL(conds []FilterCond) (string, error) {
+	return filterSQL(conds)
+}
+
+func filterSQL(conds []FilterCond) (string, error) {
 	var groups [][]string // joined with OR; the conditions of one with AND
 	for i, c := range conds {
 		s, err := c.sql()

@@ -294,12 +294,16 @@ export function StartImport(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['StartImport'](arg1, arg2, arg3, arg4);
 }
 
-export function TableData(arg1, arg2, arg3, arg4) {
-  return window['go']['api']['App']['TableData'](arg1, arg2, arg3, arg4);
+export function TableData(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['TableData'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function TableEditorInfo(arg1) {
   return window['go']['api']['App']['TableEditorInfo'](arg1);
+}
+
+export function TableTotals(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['TableTotals'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function TakeVersion(arg1, arg2, arg3, arg4, arg5) {

@@ -1973,7 +1973,14 @@ button.link {
   min-height: 0;
 }
 
+.te-data-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .te-data-rows {
+  min-width: 0;
   display: flex;
   flex: 1;
   flex-direction: column;

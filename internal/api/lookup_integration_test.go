@@ -31,7 +31,7 @@ func TestLookupRows(t *testing.T) {
 				execCommit(t, app, conn.ID, sql)
 			}
 
-			src, err := app.TableData(conn.ID, "GOODS", "", nil)
+			src, err := app.TableData(conn.ID, "GOODS", "", nil, nil)
 			require.NoError(t, err)
 			assert.ElementsMatch(t, []Lookup{
 				{Table: "KINDS", Columns: []LookupColumn{{Index: 1, Ref: "ID"}}},
@@ -76,7 +76,7 @@ func TestLookupRows(t *testing.T) {
 			assert.Equal(t, []any{int64(1), "y", "two"}, res.Current)
 
 			_, err = app.LookupRows(conn.ID, "sql/q1", "KINDS", nil, "")
-			require.ErrorIs(t, err, ErrLookupDoc)
+			require.ErrorIs(t, err, ErrOwnDoc)
 			sess, err := app.session(conn.ID)
 			require.NoError(t, err)
 			d, _ := sess.doc("l")

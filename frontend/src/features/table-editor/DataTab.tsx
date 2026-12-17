@@ -1,10 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CloseDoc, Execute, TableData } from '../../wailsjs/go/api/App';
 import { api, type query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { type Condition, newCondition, ready } from '../results/filter';
+import { filterConds } from '../results/filterConds';
+import { FilterPanel } from '../results/FilterPanel';
 import { DataGrid, type SortKey } from '../data-editor/DataGrid';
 import { useDataEditor } from '../data-editor/useDataEditor';
+import { type Counted, useTableTotals } from './useTableTotals';
+
+interface Query {
+  where: string; // as typed
+  conds: api.FilterCond[];
+  order: SortKey[];
+}
 
 interface DataTabProps {
   connId: string;
@@ -32,10 +42,25 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   // What the rows are read by; a new value reads them again.
-  const [filter, setFilter] = useState<{ where: string; order: SortKey[] }>({
-    where: '',
-    order: [],
-  });
+  const [filter, setFilter] = useState<Query>({ where: '', conds: [], order: [] });
+  const [withFilter, setWithFilter] = useState(false);
+  const [conds, setConds] = useState<Condition[]>([]);
+  const used = useMemo(
+    () =>
+      ready(
+        conds,
+        columns.map((c) => c.type),
+      ),
+    [columns, conds],
+  );
+  const [withTotals, setWithTotals] = useState(false);
+  const [shown, setShown] = useState<Counted>(); // what the rows on the screen are
+  const totals = useTableTotals(
+    connId,
+    `${dataDoc}-totals`,
+    table,
+    withTotals && active && !loading ? shown : undefined,
+  );
   const seq = useRef(0); // of the last load; a later one drops it
   const closed = useRef(false);
 
@@ -44,7 +69,7 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
     const stale = () => closed.current || id !== seq.current;
     const keys = filter.order.map((k) => api.SortKey.createFrom(k));
     setLoading(true);
-    TableData(connId, table, filter.where, keys)
+    TableData(connId, table, filter.where, filter.conds, keys)
       .then(async (src) => {
         if (stale()) return;
         const res = await Execute(connId, dataDoc, src.sql, {});
@@ -54,6 +79,7 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
         setError(res.error?.message ?? '');
         if (res.error) return;
         setColumns(res.result.columns);
+        setShown({ columns: res.result.columns, where: filter.where, conds: filter.conds });
         reset(src, res.result.rows, res.result.more);
       })
       .catch((e: unknown) => {
@@ -93,12 +119,29 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
     onDirty(ed.pending > 0);
   }, [ed.pending, onDirty]);
 
-  const requery = (patch: Partial<typeof filter>) => {
+  const requery = (patch: Partial<Query>) => {
     if (ed.pending > 0) {
       setStatus({ ok: false, text: 'сначала сохраните или отмените правки' });
-      return;
+      return false;
     }
     setFilter({ ...filter, ...patch });
+    return true;
+  };
+  const apply = () => requery({ where, conds: withFilter ? filterConds(columns, used) : [] });
+
+  // Hiding the panel drops its conditions from the query, not what is typed.
+  const toggleFilter = () => {
+    if (withFilter) {
+      if (filter.conds.length > 0 && !requery({ conds: [] })) return;
+    } else if (conds.length === 0) {
+      setConds([
+        newCondition(
+          columns.map((c) => c.type),
+          [],
+        ),
+      ]);
+    }
+    setWithFilter(!withFilter);
   };
 
   return (
@@ -113,33 +156,60 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
             setWhere(e.target.value);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') requery({ where });
+            if (e.key === 'Enter') apply();
           }}
         />
         <button
           type="button"
           onClick={() => {
-            requery({ where });
+            apply();
           }}
         >
           Отобрать
         </button>
+        <button
+          type="button"
+          className={withFilter ? 'active' : ''}
+          disabled={columns.length === 0}
+          title="Условия по столбцам, вместе с WHERE"
+          onClick={toggleFilter}
+        >
+          Фильтр
+        </button>
       </div>
       {error && <div className="tree-error">{error}</div>}
       {ed.src && (
-        <div className="te-data-rows" inert={loading}>
-          <DataGrid
-            connId={connId}
-            docId={dataDoc}
-            columns={columns}
-            ed={ed}
-            prod={prod}
-            txOpen={txOpen}
-            onSort={(order) => {
-              requery({ order });
-            }}
-            onReload={load}
-          />
+        <div className="te-data-main">
+          <div className="te-data-rows" inert={loading}>
+            <DataGrid
+              connId={connId}
+              docId={dataDoc}
+              columns={columns}
+              ed={ed}
+              prod={prod}
+              txOpen={txOpen}
+              onSort={(order) => {
+                requery({ order });
+              }}
+              onReload={load}
+              totals={{
+                ...totals,
+                on: withTotals,
+                onToggle: () => {
+                  setWithTotals(!withTotals);
+                },
+              }}
+            />
+          </div>
+          {withFilter && (
+            <FilterPanel
+              columns={columns}
+              conds={conds}
+              used={used}
+              onChange={setConds}
+              onApply={apply}
+            />
+          )}
         </div>
       )}
     </div>
