@@ -10,6 +10,7 @@ import {
   Rollback,
 } from '../../wailsjs/go/api/App';
 import type { api, fb, query } from '../../wailsjs/go/models';
+import { getSettings } from '../../app/settings';
 import { errorText } from '../../shared/errors';
 import { clearMarkers, markError, selectionOffsets } from './markers';
 import type { CodeEditor } from './SqlEditor';
@@ -129,6 +130,15 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     [connId, docId, setTx],
   );
 
+  // clearData drops a result with rows when the editor transaction ends, as
+  // IBExpert does: its cursor is closed and the rows may be rolled back
+  // (#70). A summary of affected rows stays.
+  const clearData = useCallback(() => {
+    seq.current++; // pages being read are of the dropped result
+    setResult((r) => (r && r.columns.length > 0 ? undefined : r));
+    setMore(false);
+  }, []);
+
   const fetch = useCallback(
     async (n: number) => {
       // The read would wait for the statement and take rows of its result.
@@ -162,7 +172,8 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       }
       setMessage('Экспорт…');
       try {
-        const out = await Export(connId, docId, last.current.sql, last.current.params, format);
+        const l = last.current;
+        const out = await Export(connId, docId, l.sql, l.params, format, getSettings().dateFormat);
         setMessage(out.path ? `Сохранено строк: ${String(out.rows)} → ${out.path}` : '');
       } catch (e) {
         setMessage(errorText(e));
@@ -182,6 +193,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     lastSql,
     run,
     endTx,
+    clearData,
     fetch,
     again,
     cancel,

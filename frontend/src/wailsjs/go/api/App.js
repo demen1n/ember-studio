@@ -106,8 +106,8 @@ export function Explorer(arg1) {
   return window['go']['api']['App']['Explorer'](arg1);
 }
 
-export function Export(arg1, arg2, arg3, arg4, arg5) {
-  return window['go']['api']['App']['Export'](arg1, arg2, arg3, arg4, arg5);
+export function Export(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['api']['App']['Export'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function Fetch(arg1, arg2, arg3) {

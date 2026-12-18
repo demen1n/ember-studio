@@ -1609,6 +1609,7 @@ export namespace config {
 	    theme: string;
 	    codeFont: CodeFont;
 	    gridFont: GridFont;
+	    dateFormat: string;
 	    panels: Record<string, number>;
 	
 	    static createFrom(source: any = {}) {
@@ -1620,6 +1621,7 @@ export namespace config {
 	        this.theme = source["theme"];
 	        this.codeFont = this.convertValues(source["codeFont"], CodeFont);
 	        this.gridFont = this.convertValues(source["gridFont"], GridFont);
+	        this.dateFormat = source["dateFormat"];
 	        this.panels = source["panels"];
 	    }
 	

@@ -78,6 +78,15 @@ export function QueryTabView({
     onRunning(qtab.id, runner.running);
   }, [qtab.id, runner.running, onRunning]);
 
+  // The transaction is shared by the tabs of the editor: when it ends, from
+  // any tab, every tab drops its rows.
+  const clearData = runner.clearData;
+  const wasActive = useRef(tx.active);
+  useEffect(() => {
+    if (wasActive.current && !tx.active) clearData();
+    wasActive.current = tx.active;
+  }, [tx.active, clearData]);
+
   // The editor takes the focus when its tab opens.
   useEffect(() => {
     if (active) editor.current?.focus();

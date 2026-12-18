@@ -9,7 +9,14 @@ import {
   useGridFont,
   useGridFontCss,
 } from '../../app/fonts';
-import { codeFontSize, defaultFonts, gridFontSize, updateSettings } from '../../app/settings';
+import {
+  codeFontSize,
+  defaultFonts,
+  gridFontSize,
+  updateSettings,
+  useDateFormat,
+} from '../../app/settings';
+import { asDateFormat, showDate } from '../results/dates';
 import { FontFamilyField } from './FontFamilyField';
 
 const preview = `SELECT ID, NAME FROM CUSTOMER -- заказчики
@@ -41,11 +48,13 @@ function SizeSelect({ value, range, onChange }: SizeSelectProps) {
   );
 }
 
-// SettingsDialog changes the fonts; a change shows at once everywhere.
+// SettingsDialog changes the fonts and the date format; a change shows at
+// once everywhere.
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const code = useCodeFont();
   const grid = useGridFont();
   const gridCss = useGridFontCss();
+  const dateFormat = useDateFormat();
   const [fonts] = useState(installedFonts);
   const [custom, setCustom] = useState(grid.family !== '' && grid.family !== 'code');
   return (
@@ -135,15 +144,30 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             />
           )}
           <div className="settings-sample" style={{ fontFamily: gridCss, fontSize: grid.size }}>
-            1 234 567.50 · 2026-12-15 · Текст в таблице
+            1 234 567.50 · {showDate('2026-12-15', dateFormat)} · Текст в таблице
           </div>
+        </fieldset>
+        <fieldset>
+          <legend>Даты</legend>
+          <label title="В таблицах с данными, при копировании ячейки и в экспорте в CSV и XLSX">
+            Формат{' '}
+            <select
+              value={dateFormat}
+              onChange={(e) => {
+                updateSettings({ dateFormat: asDateFormat(e.target.value) });
+              }}
+            >
+              <option value="dmy">31.12.2026</option>
+              <option value="iso">2026-12-31</option>
+            </select>
+          </label>
         </fieldset>
         <div className="actions">
           <button
             type="button"
             onClick={() => {
               setCustom(false);
-              updateSettings(defaultFonts);
+              updateSettings({ ...defaultFonts, dateFormat: 'dmy' });
             }}
           >
             По умолчанию
