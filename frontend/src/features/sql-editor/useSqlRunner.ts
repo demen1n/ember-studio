@@ -130,6 +130,15 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     [connId, docId, setTx],
   );
 
+  // clearData drops a result with rows when the editor transaction ends, as
+  // IBExpert does: its cursor is closed and the rows may be rolled back
+  // (#70). A summary of affected rows stays.
+  const clearData = useCallback(() => {
+    seq.current++; // pages being read are of the dropped result
+    setResult((r) => (r && r.columns.length > 0 ? undefined : r));
+    setMore(false);
+  }, []);
+
   const fetch = useCallback(
     async (n: number) => {
       // The read would wait for the statement and take rows of its result.
@@ -184,6 +193,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     lastSql,
     run,
     endTx,
+    clearData,
     fetch,
     again,
     cancel,
