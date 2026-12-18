@@ -3,10 +3,12 @@ import { AgGridReact } from 'ag-grid-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGridTheme } from '../../app/grid';
+import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
 import { CellView } from './CellView';
 import { copyCell } from './copy';
+import { dateColumn } from './dates';
 import { type Condition, newCondition } from './filter';
 import { FilterPanel } from './FilterPanel';
 import { GridFontControl } from './GridFontControl';
@@ -38,6 +40,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
   const gridApi = useRef<GridApi<Row>>(undefined);
   const [withTotals, setWithTotals] = useState(false);
   const [fns, setFns] = useState<ChosenFns>({});
+  const dateFormat = useDateFormat();
   const [withFilter, setWithFilter] = useState(false);
   const [conds, setConds] = useState<Condition[]>([]);
   const busy = reading || paused;
@@ -81,9 +84,10 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
           setFns((m) => ({ ...m, [col]: fn }));
         }),
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
+        ...dateColumn<Row>(c.type, dateFormat),
       })),
     ],
-    [columns, fns, onBlob, rowOf],
+    [columns, fns, onBlob, rowOf, dateFormat],
   );
 
   const datasource = useMemo<IDatasource>(

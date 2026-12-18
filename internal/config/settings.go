@@ -16,6 +16,9 @@ type Settings struct {
 	Theme    string   `json:"theme"` // light, dark or system
 	CodeFont CodeFont `json:"codeFont"`
 	GridFont GridFont `json:"gridFont"`
+	// DateFormat is how grids, the clipboard and export show dates: dmy
+	// (dd.mm.yyyy, the default) or iso (yyyy-mm-dd).
+	DateFormat string `json:"dateFormat"`
 	// Panels are sizes in pixels and flags (0, 1) of panels, by name.
 	Panels map[string]int `json:"panels"`
 }

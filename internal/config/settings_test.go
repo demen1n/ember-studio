@@ -19,10 +19,11 @@ func TestSettingsFile(t *testing.T) {
 	assert.Equal(t, Settings{Panels: map[string]int{}}, s)
 
 	want := Settings{
-		Theme:    "dark",
-		CodeFont: CodeFont{Family: "PragmataPro Mono", Size: 15, Ligatures: true},
-		GridFont: GridFont{Family: "code", Size: 13},
-		Panels:   map[string]int{"size:explorer": 300, "flag:explorer": 0},
+		Theme:      "dark",
+		CodeFont:   CodeFont{Family: "PragmataPro Mono", Size: 15, Ligatures: true},
+		GridFont:   GridFont{Family: "code", Size: 13},
+		DateFormat: "iso",
+		Panels:     map[string]int{"size:explorer": 300, "flag:explorer": 0},
 	}
 	require.NoError(t, f.Save(want))
 	s, err = f.Load()

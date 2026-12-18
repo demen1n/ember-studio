@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/xuri/excelize/v2"
@@ -14,8 +15,27 @@ import (
 	"github.com/demen1n/ember-studio/internal/query"
 )
 
+// DateFormat is how dates are written, as the grids show them.
+type DateFormat string
+
+// Date formats; any other value is DMY, the default of the settings.
+const (
+	DMY DateFormat = "dmy" // 29.02.2024
+	ISO DateFormat = "iso" // 2024-02-29
+)
+
+// formatTime prints a date or time value in the date format df.
+func formatTime(t time.Time, typ string, df DateFormat) string {
+	s := query.FormatTime(t, typ)
+	if df == ISO || !strings.HasPrefix(typ, "DATE") && !strings.HasPrefix(typ, "TIMESTAMP") {
+		return s
+	}
+	// s starts with yyyy-mm-dd.
+	return s[8:10] + "." + s[5:7] + "." + s[0:4] + s[10:]
+}
+
 // text prints a driver value for CSV.
-func text(v any, typ string) string {
+func text(v any, typ string, df DateFormat) string {
 	switch v := v.(type) {
 	case nil:
 		return ""
@@ -24,7 +44,7 @@ func text(v any, typ string) string {
 	case []byte:
 		return "0x" + hex.EncodeToString(v)
 	case time.Time:
-		return query.FormatTime(v, typ)
+		return formatTime(v, typ, df)
 	case float64:
 		if typ == "FLOAT" {
 			return strconv.FormatFloat(v, 'g', -1, 32)
@@ -40,17 +60,18 @@ func text(v any, typ string) string {
 type CSV struct {
 	w     *csv.Writer
 	types []string
+	df    DateFormat
 }
 
-// NewCSV starts a CSV export to w.
-func NewCSV(w io.Writer) (*CSV, error) {
+// NewCSV starts a CSV export to w with dates in the format df.
+func NewCSV(w io.Writer, df DateFormat) (*CSV, error) {
 	if _, err := io.WriteString(w, "\uFEFF"); err != nil {
 		return nil, fmt.Errorf("write csv: %w", err)
 	}
 	cw := csv.NewWriter(w)
 	cw.Comma = ';'
 	cw.UseCRLF = true
-	return &CSV{w: cw}, nil
+	return &CSV{w: cw, df: df}, nil
 }
 
 // Header implements query.RowWriter.
@@ -67,7 +88,7 @@ func (c *CSV) Header(cols []query.Column) error {
 func (c *CSV) Row(vals []any) error {
 	rec := make([]string, len(vals))
 	for i, v := range vals {
-		rec[i] = text(v, c.types[i])
+		rec[i] = text(v, c.types[i], c.df)
 	}
 	return c.write(rec)
 }
@@ -100,23 +121,27 @@ type XLSX struct {
 	sw    *excelize.StreamWriter
 	types []string
 	row   int
+	df    DateFormat
 	date  int // style IDs
 	stamp int
 }
 
-// NewXLSX starts an XLSX export.
-func NewXLSX() (*XLSX, error) {
+// NewXLSX starts an XLSX export; date cells show in the format df.
+func NewXLSX(df DateFormat) (*XLSX, error) {
 	f := excelize.NewFile()
 	sw, err := f.NewStreamWriter("Sheet1")
 	if err != nil {
 		return nil, fmt.Errorf("create xlsx: %w", err)
 	}
-	x := &XLSX{f: f, sw: sw}
-	if x.date, err = f.NewStyle(&excelize.Style{NumFmt: 14}); err != nil {
+	x := &XLSX{f: f, sw: sw, df: df}
+	date, stamp := "dd.mm.yyyy", "dd.mm.yyyy hh:mm:ss"
+	if df == ISO {
+		date, stamp = "yyyy-mm-dd", "yyyy-mm-dd hh:mm:ss"
+	}
+	if x.date, err = f.NewStyle(&excelize.Style{CustomNumFmt: &date}); err != nil {
 		return nil, fmt.Errorf("create xlsx: %w", err)
 	}
-	format := "yyyy-mm-dd hh:mm:ss"
-	if x.stamp, err = f.NewStyle(&excelize.Style{CustomNumFmt: &format}); err != nil {
+	if x.stamp, err = f.NewStyle(&excelize.Style{CustomNumFmt: &stamp}); err != nil {
 		return nil, fmt.Errorf("create xlsx: %w", err)
 	}
 	return x, nil
@@ -159,7 +184,7 @@ func (x *XLSX) cell(v any, typ string) any {
 			}
 		}
 	}
-	return text(v, typ)
+	return text(v, typ, x.df)
 }
 
 // isNumeric tells types the driver returns as decimal strings.

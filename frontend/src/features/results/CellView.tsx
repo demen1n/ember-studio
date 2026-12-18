@@ -19,9 +19,9 @@ export interface CellViewProps extends CustomCellRendererProps<Row> {
   numeric?: boolean; // group thousands
 }
 
-// CellView shows NULL explicitly, numbers with thousands separators and BLOB
-// references as buttons.
-export function CellView({ value, node, onBlob, col, numeric }: CellViewProps) {
+// CellView shows NULL explicitly, numbers with thousands separators, BLOB
+// references as buttons and the rest as the column formats it (dates).
+export function CellView({ value, valueFormatted, node, onBlob, col, numeric }: CellViewProps) {
   if (value === null) {
     return <span className="cell-null">&lt;null&gt;</span>;
   }
@@ -48,5 +48,5 @@ export function CellView({ value, node, onBlob, col, numeric }: CellViewProps) {
   if (numeric && (typeof value === 'number' || typeof value === 'string')) {
     return <>{groupThousands(value)}</>;
   }
-  return <>{String(value)}</>;
+  return <>{valueFormatted ?? String(value)}</>;
 }

@@ -2,6 +2,7 @@
 // settings.json next to the profiles and read once, before the first render.
 import { useSyncExternalStore } from 'react';
 
+import { asDateFormat, type DateFormat } from '../features/results/dates';
 import { report } from '../shared/report';
 import { SaveSettings, Settings } from '../wailsjs/go/api/App';
 import { config } from '../wailsjs/go/models';
@@ -23,6 +24,7 @@ export interface AppSettings {
   theme: ThemeChoice;
   codeFont: CodeFont;
   gridFont: GridFont;
+  dateFormat: DateFormat; // grids, the clipboard and export
   panels: Record<string, number>;
 }
 
@@ -34,7 +36,7 @@ export const defaultFonts: Pick<AppSettings, 'codeFont' | 'gridFont'> = {
   gridFont: { family: '', size: gridFontSize.initial },
 };
 
-let current: AppSettings = { theme: 'system', ...defaultFonts, panels: {} };
+let current: AppSettings = { theme: 'system', ...defaultFonts, dateFormat: 'dmy', panels: {} };
 const listeners = new Set<() => void>();
 
 export const getSettings = () => current;
@@ -50,6 +52,8 @@ export const subscribeSettings = (f: () => void) => {
 // object until that part changes.
 export const useSettings = <T>(pick: (s: AppSettings) => T) =>
   useSyncExternalStore(subscribeSettings, () => pick(current));
+
+export const useDateFormat = () => useSettings((s) => s.dateFormat);
 
 // Dragging a splitter or the wheel changes a setting many times a second:
 // the file is written a moment after the last change.
@@ -101,6 +105,7 @@ export async function initSettings() {
         family: s.gridFont.family,
         size: sizeOr(s.gridFont.size || old.gridSize, gridFontSize),
       },
+      dateFormat: asDateFormat(s.dateFormat),
       panels: { ...old.panels, ...s.panels },
     };
     if (old.keys.length === 0) return;

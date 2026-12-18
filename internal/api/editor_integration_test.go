@@ -132,7 +132,7 @@ func TestEditorFlow(t *testing.T) {
 	assert.True(t, res.Result.Tx.Dirty, "the failed statement keeps the transaction")
 
 	// Export of the uncommitted row, from the tab's own transaction.
-	out, err := app.Export(conn.ID, "d1", "select * from t", nil, "csv")
+	out, err := app.Export(conn.ID, "d1", "select * from t", nil, "csv", "dmy")
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), out.Rows)
 	data, err := os.ReadFile(ui.path)

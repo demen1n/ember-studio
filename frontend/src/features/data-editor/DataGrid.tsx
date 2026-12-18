@@ -3,6 +3,7 @@ import { AgGridReact } from 'ag-grid-react';
 import { useMemo, useRef, useState } from 'react';
 
 import { useGridTheme } from '../../app/grid';
+import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 
 // SortKey is an order by a column of the result.
@@ -13,6 +14,7 @@ export interface SortKey {
 import { isBlobRef } from '../results/blob';
 import { CellView } from '../results/CellView';
 import { copyCell } from '../results/copy';
+import { dateColumn } from '../results/dates';
 import { GridFontControl } from '../results/GridFontControl';
 import { isNumericType } from '../results/numbers';
 import type { ColumnTotal } from '../results/totals';
@@ -59,6 +61,7 @@ export function DataGrid(props: DataGridProps) {
   const [lookup, setLookup] = useState<LookupTarget>();
   const [confirm, setConfirm] = useState(false);
   const [fns, setFns] = useState<ChosenFns>({});
+  const dateFormat = useDateFormat();
   const counted = totals?.columns;
   const totalsRow = useMemo<DataRow[]>(() => {
     if (!counted) return [];
@@ -127,6 +130,7 @@ export function DataGrid(props: DataGridProps) {
           setFns((m) => ({ ...m, [col]: fn }));
         }),
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
+        ...dateColumn<DataRow>(c.type, dateFormat),
         cellRendererParams: {
           col: i,
           numeric: isNumericType(c.type),
@@ -145,7 +149,7 @@ export function DataGrid(props: DataGridProps) {
       })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest state through refs of the grid
-    [columns, src, readOnly, onSort, fns],
+    [columns, src, readOnly, onSort, fns, dateFormat],
   );
 
   const rowClassRules = useMemo<RowClassRules<DataRow>>(

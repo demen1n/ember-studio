@@ -3,11 +3,13 @@ import { AgGridReact } from 'ag-grid-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGridTheme } from '../../app/grid';
+import { useDateFormat } from '../../app/settings';
 import { errorText } from '../../shared/errors';
 import { Cancel, CloseDoc, LookupRows } from '../../wailsjs/go/api/App';
 import { api } from '../../wailsjs/go/models';
 import type { Row } from '../results/blob';
 import { CellView } from '../results/CellView';
+import { dateColumn } from '../results/dates';
 import { isNumericType } from '../results/numbers';
 import { lookupDoc, lookupKey, picked } from './lookup';
 
@@ -33,6 +35,7 @@ const searchDelay = 300;
 export function LookupDialog({ connId, docId, target, onPick, onClose }: LookupDialogProps) {
   const listDoc = lookupDoc(docId);
   const gridTheme = useGridTheme();
+  const dateFormat = useDateFormat();
   const grid = useRef<GridApi<Row>>(undefined);
   const [lookup, setLookup] = useState(target.lookups[0]);
   const [text, setText] = useState('');
@@ -96,8 +99,9 @@ export function LookupDialog({ connId, docId, target, onPick, onClose }: LookupD
         cellRenderer: CellView,
         cellRendererParams: { col: i, numeric: isNumericType(c.type) },
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
+        ...dateColumn<Row>(c.type, dateFormat),
       })),
-    [res?.columns],
+    [res?.columns, dateFormat],
   );
 
   const pick = (row: Row | undefined) => {

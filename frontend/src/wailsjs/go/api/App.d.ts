@@ -64,7 +64,7 @@ export function Execute(arg1:string,arg2:string,arg3:string,arg4:Record<string, 
 
 export function Explorer(arg1:string):Promise<api.Explorer>;
 
-export function Export(arg1:string,arg2:string,arg3:string,arg4:Record<string, any>,arg5:string):Promise<api.ExportResult>;
+export function Export(arg1:string,arg2:string,arg3:string,arg4:Record<string, any>,arg5:string,arg6:string):Promise<api.ExportResult>;
 
 export function Fetch(arg1:string,arg2:string,arg3:number):Promise<api.Page>;
 

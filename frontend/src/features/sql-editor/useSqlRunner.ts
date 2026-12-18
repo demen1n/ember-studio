@@ -10,6 +10,7 @@ import {
   Rollback,
 } from '../../wailsjs/go/api/App';
 import type { api, fb, query } from '../../wailsjs/go/models';
+import { getSettings } from '../../app/settings';
 import { errorText } from '../../shared/errors';
 import { clearMarkers, markError, selectionOffsets } from './markers';
 import type { CodeEditor } from './SqlEditor';
@@ -162,7 +163,8 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       }
       setMessage('Экспорт…');
       try {
-        const out = await Export(connId, docId, last.current.sql, last.current.params, format);
+        const l = last.current;
+        const out = await Export(connId, docId, l.sql, l.params, format, getSettings().dateFormat);
         setMessage(out.path ? `Сохранено строк: ${String(out.rows)} → ${out.path}` : '');
       } catch (e) {
         setMessage(errorText(e));

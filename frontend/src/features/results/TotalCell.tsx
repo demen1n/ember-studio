@@ -21,7 +21,8 @@ export interface TotalCellParams {
 
 // TotalCell is a cell of the totals row: which total of the column, and it.
 export function TotalCell(p: CustomCellRendererProps<Row> & TotalCellParams) {
-  const v = p.value as string | null | undefined;
+  // valueFormatted: minimum and maximum of dates in the date format.
+  const v = (p.valueFormatted ?? p.value) as string | null | undefined;
   return (
     <span className="cell-total">
       {p.fns.length > 1 ? (
