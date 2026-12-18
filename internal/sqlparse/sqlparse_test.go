@@ -123,6 +123,11 @@ func TestPrepare(t *testing.T) {
 		{"positional", "insert into t values (?, ?)", "insert into t values (?, ?)", []string{"1", "2"}, []int{0, 1}},
 		{"not in strings", "select ':x', \":y\" from t where a = :z", "select ':x', \":y\" from t where a = ? ", []string{"Z"}, []int{0}},
 		{"psql variables", "execute block (a int = ?) as declare x int; begin x = :a; end", "execute block (a int = ?) as declare x int; begin x = :a; end", []string{"1"}, []int{0}},
+		{"block inputs", "execute block (a numeric(18, 2) = :a, b int = ?)\nreturns (r int) as begin r = :a + :b; suspend; end", "execute block (a numeric(18, 2) = ? , b int = ?)\nreturns (r int) as begin r = :a + :b; suspend; end", []string{"A", "1"}, []int{0, 1}},
+		{"block inputs after a comment", "/* p */ EXECUTE /* x */ BLOCK(id int = :Id) as begin end", "/* p */ EXECUTE /* x */ BLOCK(id int = ?  ) as begin end", []string{"ID"}, []int{0}},
+		{"block without inputs", "execute block returns (x int) as begin x = :y; end", "execute block returns (x int) as begin x = :y; end", nil, nil},
+		{"unclosed block inputs", "execute block (a int = :a", "execute block (a int = :a", nil, nil},
+		{"procedure", "create procedure p (a int) as begin a = :a; end", "create procedure p (a int) as begin a = :a; end", nil, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

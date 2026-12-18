@@ -167,6 +167,22 @@ func TestValues(t *testing.T) {
 	assert.Equal(t, []any{"1.50", 0.1, "9007199254740993", "2024-02-29", "10:11:12.3456", "2024-02-29 10:11:12.0000", true, "0x0a0b"}, res.Rows[0])
 }
 
+// TestBlockInputs runs EXECUTE BLOCK with :name in its input parameters, as
+// IBExpert does (#71); in the body :name stays a variable.
+func TestBlockInputs(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+
+	res, err := d.Execute("", `execute block (id_period numeric(18, 0) = :id_period, k int = ?)
+		returns (r numeric(18, 0)) as
+		begin
+			r = :id_period * :k;
+			suspend;
+		end`, map[string]*string{"ID_PERIOD": ptr("21"), "1": ptr("2")}, 200)
+	require.NoError(t, err)
+	assert.Equal(t, [][]any{{int64(42)}}, res.Rows)
+}
+
 func TestRejected(t *testing.T) {
 	t.Parallel()
 	d := open(t)
