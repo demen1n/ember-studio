@@ -31,6 +31,8 @@ export function useConnectionsPanel() {
   const [dropping, setDropping] = useState<Dropping>();
   const [busy, setBusy] = useState<string>(); // connection being reopened
   const [error, setError] = useState('');
+  const [picking, setPicking] = useState(false); // the dialog of one more connection
+  const [connecting, setConnecting] = useState<api.Profile[]>([]);
   // tabStates has, by connection, the tabs with changes a disconnect loses.
   const [tabStates, setTabStates] = useState<Record<string, TabState>>({});
 
@@ -44,12 +46,17 @@ export function useConnectionsPanel() {
   }
 
   function connect(p: api.Profile, password = '') {
+    if (connecting.some((x) => x.id === p.id)) return;
     if (!p.hasPassword && password === '') {
       setAskPassword({ profile: p });
       return;
     }
     setAskPassword(undefined);
-    void run(() => conns.connect(p.id, password));
+    setPicking(false);
+    setConnecting((list) => [...list, p]);
+    void run(() => conns.connect(p.id, password)).finally(() => {
+      setConnecting((list) => list.filter((x) => x.id !== p.id));
+    });
   }
 
   function reopen(conn: api.Connection, password = '') {
@@ -101,6 +108,7 @@ export function useConnectionsPanel() {
 
   return {
     profiles: profiles.profiles,
+    profilesLoaded: profiles.loaded,
     connections: conns.connections,
     active: conns.active,
     gens: conns.gens,
@@ -117,6 +125,9 @@ export function useConnectionsPanel() {
     uncommitted: conns.connections.flatMap((c) =>
       (tabStates[c.id]?.uncommitted ?? []).map((t) => ({ connId: c.id, ...t })),
     ),
+    picking,
+    setPicking,
+    connecting: connecting.map((p) => p.name),
     dropping,
     acceptDrop: () => {
       if (dropping) drop(dropping.conn, dropping.reconnect);

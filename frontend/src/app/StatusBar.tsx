@@ -20,6 +20,7 @@ interface StatusBarProps {
   connections: api.Connection[];
   active?: api.Connection;
   busyId?: string;
+  connecting: string[]; // names of the connections being opened
   openTx: OpenTx[]; // of all connections
   commands: ConnectionCommands;
   onShowTx: (tx: OpenTx) => void;
@@ -54,12 +55,10 @@ export function StatusBar(p: StatusBarProps) {
           commands.select(c.id);
         },
       })),
-    ...(commands.connectNew
-      ? [{ label: 'Подключиться к базе…', onClick: commands.connectNew }]
-      : []),
+    { label: 'Подключиться к базе…', onClick: commands.connectNew },
     ...(active
       ? connectionItems(active, p.busyId === active.id, commands).map((it, i) =>
-          i === 0 ? { ...it, divider: p.connections.length > 1 || !!commands.connectNew } : it,
+          i === 0 ? { ...it, divider: true } : it,
         )
       : []),
   ];
@@ -74,7 +73,7 @@ export function StatusBar(p: StatusBarProps) {
       {active && (
         <button
           type="button"
-          title={sideOpen ? 'Скрыть дерево объектов' : 'Показать дерево объектов'}
+          title={sideOpen ? 'Скрыть левую колонку' : 'Показать левую колонку'}
           aria-pressed={sideOpen}
           onClick={() => {
             setSideOpen(!sideOpen);
@@ -97,6 +96,9 @@ export function StatusBar(p: StatusBarProps) {
         </button>
       )}
       {p.busyId && <span>переподключение…</span>}
+      {p.connecting.length > 0 && (
+        <span className="app-status-busy">подключение к {p.connecting.join(', ')}…</span>
+      )}
       {env === 'prod' && (
         <span className="app-status-prod">каждое изменение требует подтверждения</span>
       )}

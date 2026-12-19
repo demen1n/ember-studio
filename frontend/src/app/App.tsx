@@ -1,19 +1,15 @@
 import { useEffect, useState } from 'react';
 
 import type { ConnectionCommands } from '../features/connections/connectionMenu';
-import { ConnectionTabs } from '../features/connections/ConnectionTabs';
+import { ConnectionPicker } from '../features/connections/ConnectionPicker';
 import { DropDialog } from '../features/connections/DropDialog';
 import { PasswordDialog } from '../features/connections/PasswordDialog';
 import { ProfileForm } from '../features/connections/ProfileForm';
-import { ProfileList } from '../features/connections/ProfileList';
 import { useConnectionsPanel } from '../features/connections/useConnectionsPanel';
 import { type OpenRequest, Workspace } from '../features/workspace/Workspace';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
-import { Mark } from '../shared/Icon';
 import { report } from '../shared/report';
-import { Splitter } from '../shared/Splitter';
-import { useStoredFlag, useStoredSize } from '../shared/useStoredSize';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { StatusBar } from './StatusBar';
 import './App.css';
@@ -23,8 +19,6 @@ export function App() {
   const [version, setVersion] = useState('');
   const [openRequest, setOpenRequest] = useState<OpenRequest>();
   const [settings, setSettings] = useState(false);
-  const [listW, setListW] = useStoredSize('profiles', 260, 160, 600);
-  const [listOpen, setListOpen] = useStoredFlag('profiles', true);
 
   useEffect(() => {
     Version()
@@ -45,12 +39,27 @@ export function App() {
     },
     reconnect: panel.reconnect,
     disconnect: panel.disconnect,
-    connectNew: listOpen
-      ? undefined
-      : () => {
-          setListOpen(true);
-        },
+    connectNew: () => {
+      panel.setPicking(true);
+    },
   };
+  const picker = (onClose?: () => void) => (
+    <ConnectionPicker
+      profiles={panel.profiles}
+      openProfiles={panel.connections.map((c) => c.profileId)}
+      onConnect={(p) => {
+        panel.connect(p);
+      }}
+      onEdit={(profile) => {
+        panel.setEditing({ mode: 'edit', profile });
+      }}
+      onDelete={panel.remove}
+      onNew={() => {
+        panel.setEditing({ mode: 'new' });
+      }}
+      onClose={onClose}
+    />
+  );
 
   return (
     <div className="app">
@@ -59,78 +68,44 @@ export function App() {
           {panel.error}
         </div>
       )}
-      <div className="app-body">
-        {listOpen && (
-          <div className="side-pane" style={{ width: listW }}>
-            <ProfileList
-              profiles={panel.profiles}
-              onConnect={(p) => {
-                panel.connect(p);
-              }}
-              onEdit={(profile) => {
-                panel.setEditing({ mode: 'edit', profile });
-              }}
-              onDelete={panel.remove}
-              onNew={() => {
-                panel.setEditing({ mode: 'new' });
-              }}
-            />
-          </div>
-        )}
-        <Splitter
-          size={listW}
-          onResize={setListW}
-          collapsed={!listOpen}
-          onToggle={() => {
-            setListOpen(!listOpen);
-          }}
-        />
-        <main className="app-main">
-          <ConnectionTabs
-            connections={panel.connections}
-            activeId={panel.active?.id}
-            onSelect={panel.select}
-            onClose={panel.disconnect}
-          />
-          {panel.connections.map((c) => (
-            <ErrorBoundary
-              key={c.id}
-              where="workspace"
-              title={`Вкладка соединения «${c.name}» не может быть показана`}
-              hint="Переподключение откатит открытые транзакции и откроет вкладку заново. Текст SQL-редакторов сохранён в черновиках."
-              action="Переподключиться"
-              hidden={c.id !== panel.active?.id}
-              onRestart={() => {
-                panel.reconnect(c.id);
-              }}
-              restartKey={panel.gens[c.id] ?? 0}
-            >
-              {() => (
-                <Workspace
-                  connection={c}
-                  connections={panel.connections}
-                  openRequest={openRequest}
-                  onOpenIn={openIn}
-                  gen={panel.gens[c.id] ?? 0}
-                  hidden={c.id !== panel.active?.id}
-                  onTabState={panel.reportTabs}
-                />
-              )}
-            </ErrorBoundary>
-          ))}
-          {!panel.active && (
-            <div className="empty welcome muted">
-              <Mark size={56} />
-              Выберите подключение слева или создайте новое
-            </div>
-          )}
-        </main>
-      </div>
+      <main className="app-main">
+        {panel.connections.map((c) => (
+          <ErrorBoundary
+            key={c.id}
+            where="workspace"
+            title={`Вкладка соединения «${c.name}» не может быть показана`}
+            hint="Переподключение откатит открытые транзакции и откроет вкладку заново. Текст SQL-редакторов сохранён в черновиках."
+            action="Переподключиться"
+            hidden={c.id !== panel.active?.id}
+            onRestart={() => {
+              panel.reconnect(c.id);
+            }}
+            restartKey={panel.gens[c.id] ?? 0}
+          >
+            {() => (
+              <Workspace
+                connection={c}
+                connections={panel.connections}
+                openRequest={openRequest}
+                onOpenIn={openIn}
+                gen={panel.gens[c.id] ?? 0}
+                busyId={panel.busy}
+                hidden={c.id !== panel.active?.id}
+                uncommitted={(id) => panel.uncommitted.some((t) => t.connId === id)}
+                commands={commands}
+                onTabState={panel.reportTabs}
+              />
+            )}
+          </ErrorBoundary>
+        ))}
+        {!panel.active && panel.profilesLoaded && <div className="start">{picker()}</div>}
+      </main>
       <StatusBar
         version={version}
         connections={panel.connections}
         active={panel.active}
         busyId={panel.busy}
+        connecting={panel.connecting}
         openTx={panel.uncommitted}
         commands={commands}
         onShowTx={(t) => {
@@ -146,6 +121,15 @@ export function App() {
         }}
       />
 
+      {panel.picking && panel.active && (
+        <div className="modal-backdrop">
+          <div className="modal picker-modal">
+            {picker(() => {
+              panel.setPicking(false);
+            })}
+          </div>
+        </div>
+      )}
       {panel.editing.mode !== 'closed' && (
         <div className="modal-backdrop">
           <div className="modal">

@@ -7,15 +7,20 @@ import { errorText } from '../../shared/errors';
 export function useProfiles() {
   const [profiles, setProfiles] = useState<api.Profile[]>([]);
   const [error, setError] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   const reload = useCallback(async () => {
     setProfiles(await Profiles());
   }, []);
 
   useEffect(() => {
-    Profiles().then(setProfiles, (e: unknown) => {
-      setError(errorText(e));
-    });
+    Profiles()
+      .then(setProfiles, (e: unknown) => {
+        setError(errorText(e));
+      })
+      .finally(() => {
+        setLoaded(true);
+      });
   }, []);
 
   const save = useCallback(
@@ -35,5 +40,5 @@ export function useProfiles() {
     [reload],
   );
 
-  return { profiles, error, save, remove };
+  return { profiles, loaded, error, save, remove };
 }
