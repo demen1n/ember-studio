@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import { ContextMenu } from '../../shared/ContextMenu';
+import { menuAt, type MenuPlace } from '../../shared/menuAt';
+import { Icon } from '../../shared/Icon';
 import { DdlView } from '../object-editor/DdlView';
 import { useRelationDetails } from '../object-editor/useRelationDetails';
 import { ApplyDialog } from './ApplyDialog';
@@ -37,6 +40,7 @@ interface TableEditorProps {
 export function TableEditor(props: TableEditorProps) {
   const { connId, docId, name, prod, onOpenObject, onRenamed, onDropped, onDirty } = props;
   const [tab, setTab] = useState<Tab>('columns');
+  const [menu, setMenu] = useState<MenuPlace>();
   const [dataOpened, setDataOpened] = useState(false);
   const [dataDirty, setDataDirty] = useState(false);
   const events = useMemo<TableEvents>(() => ({ onRenamed, onDropped }), [onRenamed, onDropped]);
@@ -61,7 +65,7 @@ export function TableEditor(props: TableEditorProps) {
 
   return (
     <div className="table-editor">
-      <div className="routine-toolbar">
+      <div className="routine-toolbar te-head">
         {info.readOnly ? (
           <span className="muted">только просмотр</span>
         ) : (
@@ -77,67 +81,89 @@ export function TableEditor(props: TableEditorProps) {
         <button type="button" disabled={!e.dirty || e.busy} onClick={e.revert}>
           Отменить правки
         </button>
-        {isNew ? (
-          <input
-            className="te-name"
-            value={table.name}
-            onChange={(ev) => {
-              e.setTable({ ...table, name: ev.target.value.toUpperCase() });
-            }}
-          />
-        ) : (
-          <strong>{table.name}</strong>
-        )}
         {isNew && (
-          <select
-            value={table.temporary}
-            onChange={(ev) => {
-              e.setTable({ ...table, temporary: ev.target.value });
-            }}
-          >
-            <option value="">обычная</option>
-            <option value="PRESERVE">GTT, ON COMMIT PRESERVE ROWS</option>
-            <option value="DELETE">GTT, ON COMMIT DELETE ROWS</option>
-          </select>
+          <>
+            <input
+              className="te-name"
+              placeholder="имя таблицы"
+              value={table.name}
+              onChange={(ev) => {
+                e.setTable({ ...table, name: ev.target.value.toUpperCase() });
+              }}
+            />
+            <select
+              value={table.temporary}
+              onChange={(ev) => {
+                e.setTable({ ...table, temporary: ev.target.value });
+              }}
+            >
+              <option value="">обычная</option>
+              <option value="PRESERVE">GTT, ON COMMIT PRESERVE ROWS</option>
+              <option value="DELETE">GTT, ON COMMIT DELETE ROWS</option>
+            </select>
+          </>
         )}
+        <div className="sub-tabs">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={t === tab ? 'active' : ''}
+              onClick={() => {
+                setTab(t);
+                if (t === 'data') setDataOpened(true);
+              }}
+            >
+              {tabTitles[t]}
+            </button>
+          ))}
+        </div>
         {!isNew && table.temporary && (
           <span className="muted">GTT ON COMMIT {table.temporary} ROWS</span>
         )}
         <input
-          className="grow"
-          placeholder="описание"
+          className="grow te-description"
+          placeholder="Описание таблицы"
+          title={table.description || 'Описание таблицы'}
           value={table.description}
           onChange={(ev) => {
             e.setTable({ ...table, description: ev.target.value });
           }}
         />
-        {e.dirty && <span className="muted">изменена</span>}
         {e.status && (
           <span className={e.status.ok ? 'status-ok' : 'status-error'} title={e.status.text}>
             {e.status.text}
           </span>
         )}
         {!isNew && !info.readOnly && (
-          <button type="button" className="danger" disabled={e.busy} onClick={e.planDrop}>
-            Удалить таблицу
+          <button
+            type="button"
+            className="quiet"
+            title="Другие действия с таблицей"
+            onClick={(ev) => {
+              setMenu(menuAt(ev.currentTarget));
+            }}
+          >
+            <Icon name="more" />
           </button>
         )}
       </div>
-      <div className="sub-tabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            className={t === tab ? 'active' : ''}
-            onClick={() => {
-              setTab(t);
-              if (t === 'data') setDataOpened(true);
-            }}
-          >
-            {tabTitles[t]}
-          </button>
-        ))}
-      </div>
+      {menu && (
+        <ContextMenu
+          {...menu}
+          items={[
+            {
+              label: `Удалить таблицу ${table.name}…`,
+              danger: true,
+              disabled: e.busy,
+              onClick: e.planDrop,
+            },
+          ]}
+          onClose={() => {
+            setMenu(undefined);
+          }}
+        />
+      )}
       <div className="te-body">
         {tab === 'columns' && (
           <ColumnsTab info={info} base={base} table={table} setTable={e.setTable} />
