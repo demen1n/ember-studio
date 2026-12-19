@@ -54,6 +54,8 @@
   --warn: #e6c455;
   --warn-bg: #3d3620;
   --changed: #e6c455;
+  --pending: #f0cf4e;
+  --on-pending: #221b00;
   --rolled: #cdb678;
   --system: #9db4d0;
   --null: #808b9b;
@@ -105,6 +107,8 @@
   --warn: #7a5900;
   --warn-bg: #fdf1c5;
   --changed: #8f6a00;
+  --pending: #f0cf4e;
+  --on-pending: #221b00;
   --rolled: #7a5900;
   --system: #3c5f8c;
   --null: #6a7585;
@@ -1061,12 +1065,6 @@ button {
   background-color: var(--chip);
 }
 
-/* there is something to lose: the commit stands out with its state */
-.sql-toolbar button.pending {
-  color: var(--warn);
-  font-weight: 600;
-}
-
 .tx-state {
   margin-left: 4px;
   padding: 2px 0;
@@ -1096,16 +1094,15 @@ button {
 }
 
 .sql-doc-editor {
-  flex: 3;
-  min-height: 80px;
+  flex: 1 0 120px;
+  min-height: 120px;
 }
 
 .result-panel {
   display: flex;
-  flex: 2;
+  flex: 0 1 auto;
   flex-direction: column;
   min-height: 80px;
-  border-top: 1px solid var(--border);
 }
 
 .status-line {
@@ -2810,4 +2807,136 @@ input.mono {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+
+/* toolbar of an SQL editor: what acts on the text, then the transaction */
+.sql-run {
+  container-type: inline-size;
+  gap: 4px 6px;
+}
+
+.sql-run.uncommitted {
+  border-bottom: 2px solid var(--pending);
+}
+
+.sql-toolbar .stop.running {
+  color: var(--on-solid);
+  background-color: var(--danger);
+}
+
+.tx-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border-radius: 4px;
+}
+
+.tx-control .tx-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--faint);
+  border-radius: 50%;
+}
+
+.tx-control.open .tx-text {
+  color: var(--text);
+}
+
+.tx-control.open .tx-dot {
+  background: var(--focus);
+}
+
+/* there is something to lose: the whole control is filled */
+.tx-control.dirty {
+  background: var(--pending);
+  outline: 2px solid var(--pending);
+}
+
+.tx-control.dirty .tx-text {
+  font-weight: 600;
+  color: var(--on-pending);
+}
+
+.tx-control.dirty .tx-dot {
+  background: var(--on-pending);
+}
+
+.tx-control.dirty button:not(:disabled) {
+  color: var(--text);
+  background-color: var(--bg);
+}
+
+/* result: its sections and what acts on it */
+.result-head {
+  container-type: inline-size;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.sub-tabs .result-action {
+  padding: 2px 8px;
+  border: none;
+}
+
+.sub-tabs .result-action:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.result-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: auto;
+}
+
+.result-hint kbd {
+  display: inline-block;
+  min-width: 130px;
+  margin-right: 8px;
+  color: var(--text);
+  text-align: right;
+}
+
+.query-grid-footer .stats,
+.query-grid-footer .message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+@container (max-width: 760px) {
+  .tx-control .tx-text {
+    flex: none;
+    padding: 0 4px;
+  }
+
+  .tx-text span:last-child,
+  .sql-run .quiet .icon-svg,
+  .tx-control button .icon-svg {
+    display: none;
+  }
+}
+
+@container (max-width: 560px) {
+  .sql-run button,
+  .sub-tabs button,
+  .sub-tabs .result-action {
+    padding-right: 7px;
+    padding-left: 7px;
+  }
 }
