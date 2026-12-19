@@ -10,7 +10,7 @@ export interface ConnectionCommands {
   openTool: (connId: string, tool: Tool) => void;
   reconnect: (connId: string) => void;
   disconnect: (connId: string) => void;
-  connectNew?: () => void; // undefined: the list of connections is in sight
+  connectNew: () => void;
 }
 
 // connectionItems are the menu of a connection, the same in the list and in

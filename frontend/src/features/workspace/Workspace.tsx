@@ -6,7 +6,8 @@ import { errorText } from '../../shared/errors';
 import { ErrorBoundary } from '../../shared/ErrorBoundary';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
-import type { Tool } from '../connections/connectionMenu';
+import { ConnectionList } from '../connections/ConnectionList';
+import type { ConnectionCommands, Tool } from '../connections/connectionMenu';
 import { asEnv } from '../connections/env';
 import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
@@ -46,7 +47,10 @@ interface WorkspaceProps {
   openRequest?: OpenRequest;
   onOpenIn: (r: OpenRequest) => void;
   gen: number; // grows on every reconnect
+  busyId?: string; // the connection being reopened
   hidden: boolean;
+  uncommitted: (connId: string) => boolean;
+  commands: ConnectionCommands;
   onTabState: (connId: string, state: TabState) => void;
 }
 
@@ -135,6 +139,13 @@ export function Workspace(props: WorkspaceProps) {
       )}
       <div className="workspace-body">
         <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
+          <ConnectionList
+            connections={connections}
+            activeId={connection.id}
+            busyId={props.busyId}
+            uncommitted={props.uncommitted}
+            commands={props.commands}
+          />
           <ErrorBoundary key={gen} where="explorer" title="Дерево объектов не может быть показано">
             {() => <ExplorerPanel connId={connection.id} actions={actions} />}
           </ErrorBoundary>
