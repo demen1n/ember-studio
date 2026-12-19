@@ -2,7 +2,7 @@ import type { ColDef } from 'ag-grid-community';
 
 import type { Row } from '../results/ResultGrid';
 
-const yes = (v: unknown) => (v ? '✓' : '');
+const yes = (v: unknown) => (v ? 'да' : '');
 
 export const fieldColumns: ColDef<Row>[] = [
   { field: 'position', headerName: '#', width: 60 },

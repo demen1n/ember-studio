@@ -108,7 +108,7 @@ export const transactionColumns: ColDef<monitor.Transaction>[] = [
     headerName: 'Только чтение',
     width: 120,
     cellDataType: false,
-    valueFormatter: (p) => (p.value ? '✓' : ''),
+    valueFormatter: (p) => (p.value ? 'да' : ''),
   },
   {
     field: 'oldestActive',

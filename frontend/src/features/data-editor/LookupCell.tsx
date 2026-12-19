@@ -1,3 +1,4 @@
+import { Icon } from '../../shared/Icon';
 import { CellView, type CellViewProps } from '../results/CellView';
 
 interface LookupCellProps extends CellViewProps {
@@ -16,11 +17,12 @@ export function LookupCell({ onLookup, ...cell }: LookupCellProps) {
         type="button"
         tabIndex={-1}
         title="Строки связанной таблицы (F4)"
+        aria-label="Строки связанной таблицы"
         onClick={() => {
           onLookup(cell.node.rowIndex ?? 0, cell.col);
         }}
       >
-        ▾
+        <Icon name="down" size={14} />
       </button>
     </span>
   );

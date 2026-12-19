@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
+import { Icon } from '../../shared/Icon';
 
 interface TriggerGroupProps {
   title: string;
@@ -23,7 +24,9 @@ export function TriggerGroup({ title, list, selected, onSelect, onOpen }: Trigge
         }}
       >
         <td colSpan={4}>
-          <span className="twisty">{empty ? '' : open ? '▾' : '▸'}</span>
+          <span className="twisty">
+            {!empty && <Icon name={open ? 'down' : 'right'} size={14} />}
+          </span>
           {title}
           {!empty && <span className="muted"> ({list.length})</span>}
         </td>

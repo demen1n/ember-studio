@@ -7,6 +7,7 @@ import type { api } from '../../wailsjs/go/models';
 import { ColumnDetails } from './ColumnDetails';
 import { ColumnRow, type RowHandlers } from './ColumnRow';
 import { blankColumn, type Column, columnState, moved, type Table, uniqueName } from './model';
+import { Icon } from '../../shared/Icon';
 
 interface ColumnsTabProps {
   info: api.TableEditorInfo;
@@ -142,7 +143,8 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
               : `${String(shown.length)} из ${String(cols.length)}`}
           </span>
           <button type="button" onClick={add}>
-            + столбец
+            <Icon name="plus" />
+            столбец
           </button>
           <button
             type="button"
@@ -152,7 +154,9 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
               setSideOpen(!sideOpen);
             }}
           >
-            {sideOpen ? 'свойства ▸' : '◂ свойства'}
+            {!sideOpen && <Icon name="left" />}
+            свойства
+            {sideOpen && <Icon name="right" />}
           </button>
           {removed.length > 0 && (
             <span className="te-removed">
@@ -167,7 +171,8 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
                     restore(o);
                   }}
                 >
-                  {o.name} ↺
+                  {o.name}
+                  <Icon name="rollback" size={14} />
                 </button>
               ))}
             </span>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { errorText } from '../../shared/errors';
+import { Icon } from '../../shared/Icon';
 import { FilterSQL } from '../../wailsjs/go/api/App';
 import type { query } from '../../wailsjs/go/models';
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
@@ -119,12 +120,14 @@ export function FilterPanel({ columns, conds, used, onChange, onApply }: FilterP
               )}
               <button
                 type="button"
+                className="icon"
                 title="Убрать условие"
+                aria-label="Убрать условие"
                 onClick={() => {
                   onChange(conds.filter((x) => x.id !== c.id));
                 }}
               >
-                ×
+                <Icon name="close" size={14} />
               </button>
             </div>
           );
@@ -141,7 +144,8 @@ export function FilterPanel({ columns, conds, used, onChange, onApply }: FilterP
             ]);
           }}
         >
-          + условие
+          <Icon name="plus" />
+          условие
         </button>
         {onApply && (
           <button type="button" className="primary" onClick={onApply}>

@@ -25,6 +25,7 @@ import { LookupDialog, type LookupTarget } from './LookupDialog';
 import { cellChanged, type DataRow } from './model';
 import { TextDialog, type TextTarget } from './TextDialog';
 import type { useDataEditor } from './useDataEditor';
+import { Icon } from '../../shared/Icon';
 
 export type DataEditor = ReturnType<typeof useDataEditor>;
 
@@ -197,7 +198,8 @@ export function DataGrid(props: DataGridProps) {
                 });
               }}
             >
-              + строка
+              <Icon name="plus" />
+              строка
             </button>
             <button
               type="button"
@@ -253,8 +255,9 @@ export function DataGrid(props: DataGridProps) {
           disabled={ed.busy || ed.pending > 0}
           onClick={onReload}
           title="Перечитать"
+          aria-label="Перечитать"
         >
-          ⟳
+          <Icon name="refresh" />
         </button>
         {txOpen !== undefined && (
           <>
@@ -325,7 +328,7 @@ export function DataGrid(props: DataGridProps) {
           <button
             type="button"
             disabled={ed.busy || txOpen === false}
-            title={txOpen === false ? 'Транзакция завершена: перечитайте данные (⟳)' : undefined}
+            title={txOpen === false ? 'Транзакция завершена: перечитайте данные' : undefined}
             onClick={ed.fetchMore}
           >
             Ещё 200

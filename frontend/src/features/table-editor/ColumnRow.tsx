@@ -1,6 +1,7 @@
 import { memo } from 'react';
 
 import { type Column, typeText } from './model';
+import { Icon } from '../../shared/Icon';
 
 // RowHandlers are stable across renders, so that editing one row does not
 // re-render the others.
@@ -58,7 +59,7 @@ export const ColumnRow = memo(function ColumnRow({
         }}
         onDragEnd={h.dragEnd}
       >
-        ⋮⋮
+        <Icon name="grip" size={14} />
       </td>
       <td className="muted num">{i + 1}</td>
       <td>
@@ -112,7 +113,7 @@ export const ColumnRow = memo(function ColumnRow({
             h.remove(i);
           }}
         >
-          ✕
+          <Icon name="close" size={14} />
         </button>
       </td>
     </tr>
