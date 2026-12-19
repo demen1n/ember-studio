@@ -47,6 +47,9 @@ func (x *Index) isObject(sc scope, toks []sqlparse.Token, i int, isRef bool) boo
 	if isRef {
 		return true
 	}
+	if i > 0 && toks[i-1].Is("AS") {
+		return false // the name of a result column
+	}
 	for _, r := range sc.refs {
 		if r.alias == w {
 			return false

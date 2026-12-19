@@ -176,6 +176,7 @@ func TestObjects(t *testing.T) {
 		{"a field named as a table", "select city from customer", []string{"customer"}},
 		{"a table named as a field", "select customer.city from customer, city", []string{"customer", "customer", "city"}},
 		{"alias named as a table", "select orders.id from customer orders", []string{"customer"}},
+		{"a result column named as a table", "select name as orders from customer", []string{"customer"}},
 		{"quoted, unknown", `select * from "Mixed Case", nothing`, []string{`"Mixed Case"`}},
 		{"routines", "select f_tax(1), pk_util.answer(), upper('x') from p_orders(1)", []string{"f_tax", "pk_util", "answer", "p_orders"}},
 		{"generator, exception", "select gen_id(gen_orders, 1) from rdb$relations; drop exception e_bad_order", []string{"gen_orders", "rdb$relations", "e_bad_order"}},
