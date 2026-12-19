@@ -203,8 +203,6 @@ button:hover:not(:disabled) {
    weight there. In a form or a dialog a button keeps its outline. */
 
 :where(
-    .app-header,
-    .conn-info,
     .doc-tabs,
     .query-tabs,
     .sql-toolbar,
@@ -221,9 +219,7 @@ button:hover:not(:disabled) {
   border-color: transparent;
 }
 
-:where(.sql-toolbar, .conn-info, .data-toolbar, .routine-toolbar, .te-line, .te-actions)
-  button
-  > .icon-svg {
+:where(.sql-toolbar, .data-toolbar, .routine-toolbar, .te-line, .te-actions) button > .icon-svg {
   margin-left: -2px;
 }
 
@@ -265,17 +261,6 @@ button:disabled {
   height: 100%;
 }
 
-.app-header {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  box-sizing: border-box;
-  padding: 0 6px 0 10px;
-  background: var(--chrome);
-  border-bottom: 1px solid var(--border);
-}
-
 .mark-flame {
   fill: var(--accent);
 }
@@ -288,10 +273,8 @@ button:disabled {
 
 /* Labels and bars are not text to select: a double click works in them. */
 
-.app-header,
 .profile-list,
 .conn-tabs,
-.conn-info button,
 .doc-tabs,
 .query-tabs,
 .sub-tabs,
@@ -300,12 +283,6 @@ button:disabled {
 label,
 button {
   user-select: none;
-}
-
-.app-theme {
-  margin-left: auto;
-  background-color: transparent;
-  border-color: transparent;
 }
 
 .error-banner {
@@ -526,40 +503,6 @@ button {
   flex: 1;
   flex-direction: column;
   min-height: 0;
-}
-
-.prod-stripe {
-  padding: 3px 12px;
-  background: var(--prod);
-  color: var(--on-solid);
-  font-weight: 600;
-}
-
-.conn-info {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 31px;
-  box-sizing: border-box;
-  padding: 0 6px 0 12px;
-  background: var(--panel);
-  color: var(--muted);
-  border-bottom: 1px solid var(--border);
-}
-
-.env-prod > .conn-info {
-  background: var(--prod-tab-bg);
-}
-
-.conn-server {
-  overflow: hidden;
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conn-info button {
-  color: var(--text);
 }
 
 .drop-tabs {
@@ -2938,5 +2881,149 @@ input.mono {
   .sub-tabs .result-action {
     padding-right: 7px;
     padding-left: 7px;
+  }
+}
+
+.context-menu {
+  z-index: 110;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  color: var(--text);
+}
+
+.context-menu .divider {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--overlay-border);
+}
+
+.context-menu button {
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 14px;
+  text-align: left;
+  white-space: nowrap;
+  background: none;
+  border: none;
+}
+
+.context-menu button:hover:not(:disabled),
+.context-menu button:hover:not(:disabled) kbd {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.context-menu kbd {
+  font-family: inherit;
+  color: var(--muted);
+}
+
+.context-menu .menu-danger {
+  color: var(--error);
+}
+
+/* status bar of the window */
+
+.app-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.app-status > button {
+  flex: none;
+  align-self: stretch;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+
+.app-status > button:hover {
+  background: var(--hover);
+}
+
+.app-status .app-status-conn {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.app-status-info {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-status.env-prod,
+.app-status.env-prod > button {
+  color: var(--on-solid);
+}
+
+.app-status.env-prod {
+  background: var(--prod);
+}
+
+.app-status.env-prod > button:hover {
+  background: rgb(0 0 0 / 20%);
+}
+
+.app-status > button.app-status-tx,
+.app-status > button.app-status-tx:hover,
+.app-status.env-prod > button.app-status-tx,
+.app-status.env-prod > button.app-status-tx:hover {
+  flex: 0 1 auto;
+  min-width: 120px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  color: var(--on-pending);
+  background: var(--pending);
+}
+
+.app-status {
+  --mark-gap: var(--chrome);
+
+  font-size: 12px;
+  background: var(--chrome);
+  user-select: none;
+}
+
+.app-status > button {
+  border-color: transparent;
+}
+
+.app-status.env-prod {
+  --mark-gap: var(--prod);
+  --accent: #fff;
+
+  background: var(--prod);
+}
+
+.app-status-tx .tx-dot {
+  background: var(--on-pending);
+}
+
+@media (max-width: 1000px) {
+  .app-status-info,
+  .app-status-prod {
+    display: none;
+  }
+
+  .app-status .app-status-conn {
+    flex-shrink: 0.2;
   }
 }

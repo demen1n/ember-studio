@@ -17,6 +17,8 @@ import {
   useDateFormat,
 } from '../../app/settings';
 import { asDateFormat, showDate } from '../results/dates';
+import type { ThemeChoice } from '../../app/settings';
+import { setThemeChoice, useThemeChoice } from '../../app/theme';
 import { FontFamilyField } from './FontFamilyField';
 
 const preview = `SELECT ID, NAME FROM CUSTOMER -- заказчики
@@ -48,9 +50,10 @@ function SizeSelect({ value, range, onChange }: SizeSelectProps) {
   );
 }
 
-// SettingsDialog changes the fonts and the date format; a change shows at
+// SettingsDialog changes the theme, the fonts and the date format; a change shows at
 // once everywhere.
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const theme = useThemeChoice();
   const code = useCodeFont();
   const grid = useGridFont();
   const gridCss = useGridFontCss();
@@ -61,6 +64,22 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     <div className="modal-backdrop">
       <div className="modal settings">
         <h2>Настройки</h2>
+        <fieldset>
+          <legend>Оформление</legend>
+          <label>
+            Тема
+            <select
+              value={theme}
+              onChange={(e) => {
+                setThemeChoice(e.target.value as ThemeChoice);
+              }}
+            >
+              <option value="system">как в системе</option>
+              <option value="light">светлая</option>
+              <option value="dark">тёмная</option>
+            </select>
+          </label>
+        </fieldset>
         <fieldset>
           <legend>Шрифт кода</legend>
           <label>
