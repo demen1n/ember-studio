@@ -24,6 +24,15 @@ const paths = {
   edit: <path d="M10.5 3l2.5 2.5-7 7-3 .5.5-3z" strokeLinejoin="round" />,
   right: <path d="M6.3 4.8L9.5 8l-3.2 3.2" />,
   down: <path d="M4.8 6.3L8 9.5l3.2-3.2" />,
+  up: <path d="M4.8 9.7L8 6.5l3.2 3.2" />,
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="3.5" cy="8" r="1.2" />
+      <circle cx="8" cy="8" r="1.2" />
+      <circle cx="12.5" cy="8" r="1.2" />
+    </g>
+  ),
+  sidebar: <path d="M2.5 3h11v10h-11zM6.3 3v10" strokeLinejoin="round" />,
   left: <path d="M9.7 4.8L6.5 8l3.2 3.2" />,
   open: <path d="M2.5 12.5v-9h3.7l1.5 1.8h5.8v7.2z" strokeLinejoin="round" />,
   settings: (

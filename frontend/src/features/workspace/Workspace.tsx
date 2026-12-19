@@ -4,9 +4,9 @@ import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { ErrorBoundary } from '../../shared/ErrorBoundary';
-import { Icon } from '../../shared/Icon';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
+import type { Tool } from '../connections/connectionMenu';
 import { asEnv } from '../connections/env';
 import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
@@ -24,15 +24,20 @@ import { type Doc, docTitle, type Goto, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
 import { useExplorerActions } from './useExplorerActions';
 
-// OpenRequest asks a workspace to open an object: from a search in another
-// one. seq tells requests apart.
-export interface OpenRequest {
-  connId: string;
-  kind: string;
-  name: string;
-  goto?: Goto;
-  text?: string; // with kind 'script': a new script with this text
-  seq: number;
+// OpenRequest asks a workspace to show something: an object found by a search
+// in another one, a new script, a tool, a tab. seq tells requests apart.
+export type OpenRequest = { connId: string; seq: number } & (
+  | { type: 'object'; kind: string; name: string; goto?: Goto }
+  | { type: 'script'; name: string; text: string }
+  | { type: 'tool'; tool: Tool }
+  | { type: 'tab'; docId: string }
+);
+
+// TabState lists the tabs a disconnect loses: all with changes, and those of
+// them with uncommitted ones.
+export interface TabState {
+  dirty: string[];
+  uncommitted: { docId: string; title: string }[];
 }
 
 interface WorkspaceProps {
@@ -41,11 +46,8 @@ interface WorkspaceProps {
   openRequest?: OpenRequest;
   onOpenIn: (r: OpenRequest) => void;
   gen: number; // grows on every reconnect
-  busy: boolean; // reconnecting
   hidden: boolean;
-  onDisconnect: (connId: string) => void;
-  onReconnect: (connId: string) => void;
-  onDirty: (connId: string, tabs: string[]) => void;
+  onTabState: (connId: string, state: TabState) => void;
 }
 
 // crashHint says what a tab keeps when its view starts again.
@@ -58,10 +60,9 @@ const crashHint: Partial<Record<Doc['type'], string>> = {
 };
 
 export function Workspace(props: WorkspaceProps) {
-  const { connection, connections, openRequest, gen, busy, hidden } = props;
-  const { onOpenIn, onDisconnect, onReconnect, onDirty } = props;
+  const { connection, connections, openRequest, gen, hidden } = props;
+  const { onOpenIn, onTabState } = props;
   const env = asEnv(connection.env);
-  const { server } = connection;
   const docs = useDocs(connection.profileId);
   const closing = useDocClose(connection.id, docs.docs, docs.close);
   const { actions, error, clearError } = useExplorerActions(connection.id, docs);
@@ -73,11 +74,16 @@ export function Workspace(props: WorkspaceProps) {
   const [fileError, setFileError] = useState('');
 
   // The parent asks before a disconnect loses changes in these tabs.
-  const dirtyTabs = docs.docs.filter((d) => closing.dirty(d.id)).map(docTitle);
-  const dirtyKey = JSON.stringify(dirtyTabs);
+  const tabState: TabState = {
+    dirty: docs.docs.filter((d) => closing.dirty(d.id)).map(docTitle),
+    uncommitted: docs.docs
+      .filter((d) => closing.txOf(d.id)?.dirty)
+      .map((d) => ({ docId: d.id, title: docTitle(d) })),
+  };
+  const tabStateKey = JSON.stringify(tabState);
   useEffect(() => {
-    onDirty(connection.id, JSON.parse(dirtyKey) as string[]);
-  }, [connection.id, dirtyKey, onDirty]);
+    onTabState(connection.id, JSON.parse(tabStateKey) as TabState);
+  }, [connection.id, tabStateKey, onTabState]);
 
   // A reconnect drops the transactions and cursors of the old connection:
   // the views start afresh from the tab list.
@@ -86,15 +92,16 @@ export function Workspace(props: WorkspaceProps) {
     reset();
   }, [gen, reset]);
 
-  // Objects found by a search of another workspace open here.
-  const { openObject, openSearch, openScript } = docs;
+  // Requests of other workspaces and of the status bar.
+  const { openObject, openSearch, openScript, openMonitor, openCompare, setActiveId } = docs;
   useEffect(() => {
     if (openRequest?.connId !== connection.id) return;
-    if (openRequest.text !== undefined) {
-      openScript({ name: openRequest.name, path: '', encoding: 'UTF-8', text: openRequest.text });
-    } else {
-      openObject(openRequest.kind, openRequest.name, openRequest.goto);
-    }
+    const r = openRequest;
+    if (r.type === 'script') {
+      openScript({ name: r.name, path: '', encoding: 'UTF-8', text: r.text });
+    } else if (r.type === 'object') openObject(r.kind, r.name, r.goto);
+    else if (r.type === 'tab') setActiveId(r.docId);
+    else ({ search: openSearch, monitor: openMonitor, compare: openCompare })[r.tool]();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request is handled once
   }, [openRequest]);
 
@@ -115,65 +122,6 @@ export function Workspace(props: WorkspaceProps) {
 
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
-      {env === 'prod' && (
-        <div className="prod-stripe">
-          PROD — любые изменения данных и метаданных требуют подтверждения
-        </div>
-      )}
-      <div className="conn-info">
-        <span className="conn-server">
-          Firebird {server.version} · ODS {server.ods} · кодировка базы {server.charset}
-          {connection.readOnly && ' · только чтение'}
-          <span className="muted" title="Транзакции SQL-вкладок, правки и загрузки данных">
-            {' · '}
-            {connection.txMode}
-          </span>
-        </span>
-        <span className="grow" />
-        <button type="button" title="Поиск в метаданных (Ctrl+Shift+F)" onClick={openSearch}>
-          <Icon name="search" />
-          Поиск
-        </button>
-        <button
-          type="button"
-          title="Сравнить структуру этой базы с другой открытой"
-          onClick={docs.openCompare}
-        >
-          <Icon name="compare" />
-          Сравнить
-        </button>
-        <button
-          type="button"
-          title="Подключения, транзакции и запросы на сервере"
-          onClick={docs.openMonitor}
-        >
-          <Icon name="activity" />
-          Мониторинг
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          title="Переподключиться: закрыть соединение и открыть заново; вкладки остаются"
-          aria-label="Переподключиться"
-          onClick={() => {
-            onReconnect(connection.id);
-          }}
-        >
-          <Icon name="refresh" />
-          {busy && 'переподключение…'}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          title="Отключиться: закрыть соединение с базой"
-          aria-label="Отключиться"
-          onClick={() => {
-            onDisconnect(connection.id);
-          }}
-        >
-          <Icon name="eject" />
-        </button>
-      </div>
       {(error || fileError) && (
         <div
           className="error-banner"
@@ -274,7 +222,8 @@ export function Workspace(props: WorkspaceProps) {
                         connections={connections}
                         onOpen={(connId, kind, name, goto) => {
                           if (connId === connection.id) openObject(kind, name, goto);
-                          else onOpenIn({ connId, kind, name, goto, seq: Date.now() });
+                          else
+                            onOpenIn({ connId, type: 'object', kind, name, goto, seq: Date.now() });
                         }}
                       />
                     )}
@@ -283,7 +232,7 @@ export function Workspace(props: WorkspaceProps) {
                         connId={connection.id}
                         connections={connections}
                         onOpenScript={(connId, name, text) => {
-                          onOpenIn({ connId, kind: 'script', name, text, seq: Date.now() });
+                          onOpenIn({ connId, type: 'script', name, text, seq: Date.now() });
                         }}
                       />
                     )}
