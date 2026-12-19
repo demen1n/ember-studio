@@ -220,8 +220,6 @@ export function QueryTabView({
         running={runner.running}
         locked={locked}
         tx={tx}
-        canExport={canExport}
-        historyOpen={tab === 'history'}
         onRun={() => {
           run();
         }}
@@ -234,13 +232,7 @@ export function QueryTabView({
         onRollback={() => {
           endTx(false);
         }}
-        onExport={(f) => {
-          void runner.exportAs(f);
-        }}
         onPrepare={prepare}
-        onHistory={() => {
-          showTab(tab === 'history' ? 'result' : 'history');
-        }}
       />
       <div className="sql-doc-body">
         <div className="sql-doc-main">
@@ -259,6 +251,7 @@ export function QueryTabView({
               onMount={(ed) => {
                 editor.current = ed;
                 setMounted(true);
+                if (active) ed.focus();
               }}
             />
           </div>
@@ -272,6 +265,13 @@ export function QueryTabView({
             fetch={runner.fetch}
             tab={tab}
             onTab={showTab}
+            onExport={
+              canExport
+                ? (f) => {
+                    void runner.exportAs(f);
+                  }
+                : undefined
+            }
             prod={prod}
             lastSql={runner.lastSql}
             again={runner.again}

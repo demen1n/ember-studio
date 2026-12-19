@@ -1,6 +1,6 @@
 import type { ColDef, GridApi, IDatasource } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
@@ -25,13 +25,14 @@ interface QueryGridProps {
   fetch: (n: number) => Promise<Page>;
   onBlob: (row: number, col: number, ref: BlobRef) => void;
   onError: (message: string) => void;
+  status?: ReactNode; // of the statement, at the left of the footer
 }
 
 const blockSize = 200;
 
 // QueryGrid shows a result with virtual scrolling; rows are read from the
 // cursor only as the user scrolls.
-export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridProps) {
+export function QueryGrid({ columns, first, fetch, onBlob, onError, status }: QueryGridProps) {
   const gridTheme = useGridTheme();
   const { buf, ensure, readAll, stop, rows, done, reading, paused, failed } = useResultBuffer(
     first,
@@ -156,6 +157,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError }: QueryGridP
         )}
       </div>
       <div className="query-grid-footer">
+        {status}
         <ReadState
           count={rows.length}
           done={done}

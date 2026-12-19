@@ -1,3 +1,4 @@
+import { TxControl } from './TxControl';
 import type { TxView } from './useSqlRunner';
 import { Icon } from '../../shared/Icon';
 
@@ -5,22 +6,20 @@ interface SqlToolbarProps {
   running: boolean;
   locked: boolean; // another query tab of the editor is running
   tx: TxView;
-  canExport: boolean;
-  historyOpen: boolean;
   onRun: () => void;
   onRunScript: () => void;
   scriptRunning: boolean;
   onCancel: () => void;
   onCommit: () => void;
   onRollback: () => void;
-  onExport: (format: 'csv' | 'xlsx') => void;
-  onHistory: () => void;
   onPrepare: () => void;
 }
 
+// SqlToolbar has what acts on the text, at the left, and the transaction, at
+// the right. What acts on the result is in the header of the result.
 export function SqlToolbar(p: SqlToolbarProps) {
   return (
-    <div className="sql-toolbar">
+    <div className={`sql-toolbar sql-run${p.tx.dirty ? ' uncommitted' : ''}`}>
       <button
         type="button"
         className="primary"
@@ -33,6 +32,17 @@ export function SqlToolbar(p: SqlToolbarProps) {
       </button>
       <button
         type="button"
+        className={`stop${p.running ? ' running' : ''}`}
+        disabled={!p.running}
+        onClick={p.onCancel}
+        title="Прервать выполнение"
+        aria-label="Прервать"
+      >
+        <Icon name="stop" />
+      </button>
+      <button
+        type="button"
+        className="quiet"
         disabled={p.running || p.locked}
         onClick={p.onPrepare}
         title="Ctrl+F9: проверить оператор на сервере и показать план, не выполняя"
@@ -42,6 +52,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       </button>
       <button
         type="button"
+        className="quiet"
         disabled={p.scriptRunning}
         onClick={p.onRunScript}
         title="Ctrl+Shift+Enter: весь текст как скрипт, в отдельной транзакции"
@@ -49,66 +60,13 @@ export function SqlToolbar(p: SqlToolbarProps) {
         <Icon name="script" />
         Скрипт
       </button>
-      <button
-        type="button"
-        disabled={!p.running}
-        onClick={p.onCancel}
-        title="Прервать выполнение"
-        aria-label="Прервать"
-      >
-        <Icon name="stop" />
-      </button>
-      <span className="sep" />
-      <button
-        type="button"
-        disabled={!p.tx.active || p.running || p.locked}
-        className={p.tx.dirty ? 'pending' : ''}
-        onClick={p.onCommit}
-        title="Ctrl+Alt+C"
-      >
-        <Icon name="commit" />
-        Commit
-      </button>
-      <button
-        type="button"
-        disabled={!p.tx.active || p.running || p.locked}
-        onClick={p.onRollback}
-        title="Ctrl+Alt+R"
-      >
-        <Icon name="rollback" />
-        Rollback
-      </button>
-      <span
-        className={`tx-state${p.tx.dirty ? ' dirty' : ''}`}
-        title={p.tx.dirty ? 'Есть незакоммиченные изменения' : undefined}
-      >
-        {!p.tx.active && 'нет транзакции'}
-        {p.tx.active && !p.tx.dirty && 'транзакция открыта'}
-        {p.tx.dirty && 'не закоммичено'}
-      </span>
       <span className="grow" />
-      <button
-        type="button"
-        disabled={!p.canExport}
-        onClick={() => {
-          p.onExport('csv');
-        }}
-      >
-        CSV
-      </button>
-      <button
-        type="button"
-        disabled={!p.canExport}
-        onClick={() => {
-          p.onExport('xlsx');
-        }}
-      >
-        XLSX
-      </button>
-      <button type="button" className={p.historyOpen ? 'active' : ''} onClick={p.onHistory}>
-        <Icon name="history" />
-        История
-      </button>
+      <TxControl
+        tx={p.tx}
+        disabled={p.running || p.locked}
+        onCommit={p.onCommit}
+        onRollback={p.onRollback}
+      />
     </div>
   );
 }
