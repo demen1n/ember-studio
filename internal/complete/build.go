@@ -10,25 +10,32 @@ import (
 
 // Groups order items of equal match quality.
 const (
-	gFirst = iota
+	gJoin = iota - 3 // by a foreign key
+	gJoinChild
+	gKeyword // keywords where a value is complete
+	gFirst
 	gSecond
 	gThird
 	gFourth
 	gFifth
 	gSixth
 	gLast
+	gRest // keywords that hardly fit
 )
 
 type cand struct {
 	Item
 	name  string // what the typed prefix is matched against
 	group int
+	order int // within the group
 }
 
 type builder struct {
 	x     *Index
 	c     cursorCtx
 	cands []cand
+	// linked is set when a foreign key gave something to offer.
+	linked bool
 }
 
 func (b *builder) add(group int, name, kind, detail string) {
@@ -68,8 +75,8 @@ func (b *builder) build() {
 
 func (b *builder) handlers() map[ctxKind]func() {
 	return map[ctxKind]func(){
-		ctxStart:      func() { b.keywords(gFirst, gLast, starters) },
-		ctxKeywords:   func() { b.keywords(gFirst, gLast, followers) },
+		ctxStart:      func() { b.keywords(gFirst, starters) },
+		ctxKeywords:   func() { b.keywords(gFirst, b.c.follow) },
 		ctxRelations:  func() { b.relations(true) },
 		ctxTables:     func() { b.relations(false) },
 		ctxViews:      b.views,
@@ -87,28 +94,48 @@ func (b *builder) handlers() map[ctxKind]func() {
 			}
 		},
 		ctxColumns:    b.columns,
-		ctxExpression: func() { b.functions(gFirst); b.builtins(gSecond); b.keywords(gThird, gThird, nil) },
+		ctxExpression: func() { b.functions(gFirst); b.builtins(gSecond); b.keywords(gThird, nil) },
 		ctxInsertColumns: func() {
 			if r, ok := b.x.lookupRelation(b.c.relation); ok {
 				b.fields(gFirst, r, "")
 			}
 		},
 		ctxQualified: b.qualified,
+		ctxPhrase:    b.phrase,
 	}
 }
 
-// keywords adds the keywords of the server version; preferred ones (if
-// any) get group, the rest rest.
-func (b *builder) keywords(group, rest int, preferred map[string]bool) {
+// keywords adds the keywords of the server version: the preferred in their
+// order as group, the rest last. Without preferred all of them are in group.
+func (b *builder) keywords(group int, preferred []string) {
+	order := make(map[string]int, len(preferred))
+	for i, w := range preferred {
+		if _, ok := order[w]; !ok {
+			order[w] = i
+		}
+	}
 	for _, k := range keywords {
 		if k.since > b.x.major {
 			continue
 		}
-		g := rest
-		if preferred == nil || preferred[k.text] {
-			g = group
+		n, ok := order[k.text]
+		g := group
+		if !ok && preferred != nil {
+			g = gRest
 		}
-		b.cands = append(b.cands, cand{Item: Item{Label: b.keyword(k.text), Kind: KindKeyword, Insert: b.keyword(k.text)}, name: k.text, group: g})
+		b.addKeyword(g, n, k.text)
+	}
+}
+
+func (b *builder) addKeyword(group, order int, text string) {
+	k := b.keyword(text)
+	b.cands = append(b.cands, cand{Item: Item{Label: k, Kind: KindKeyword, Insert: k}, name: text, group: group, order: order})
+}
+
+// phrase offers only the words that go on with the last one.
+func (b *builder) phrase() {
+	for i, w := range b.c.follow {
+		b.addKeyword(gFirst, i, w)
 	}
 }
 
@@ -228,7 +255,7 @@ func (b *builder) fields(group int, r *relation, owner string) {
 func (b *builder) columns() {
 	kw := gLast
 	if b.c.afterTerm {
-		kw = gFirst - 1 // before aliases: a value is complete
+		kw = gKeyword
 	}
 	for _, r := range b.c.sc.refs {
 		rel, known := b.x.lookupRelation(r.relation)
@@ -254,7 +281,7 @@ func (b *builder) columns() {
 	b.functions(gFourth)
 	b.packages(gFifth)
 	b.builtins(gSixth)
-	b.keywords(kw, gLast, followers)
+	b.keywords(kw, b.c.follow)
 }
 
 // qualified completes after "name.": fields of an alias or relation,

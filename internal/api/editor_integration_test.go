@@ -224,6 +224,11 @@ func TestEditorCompletion(t *testing.T) {
 	}
 	assert.Equal(t, []string{"id", `"Имя"`}, names, "lower case like the statement; quoted names as they are")
 
+	marks, err := app.ObjectNames(conn.ID, text)
+	require.NoError(t, err)
+	from := len([]rune("select 'ё', k. from "))
+	assert.Equal(t, []int{from, from + len([]rune(`"Клиенты"`))}, marks)
+
 	h, err := app.Hover(conn.ID, text, len([]rune(`select 'ё', k. from "Клие`)))
 	require.NoError(t, err)
 	assert.Contains(t, h, "таблица **Клиенты**")

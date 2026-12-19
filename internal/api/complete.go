@@ -56,6 +56,30 @@ func (a *App) Complete(connID, text string, offset int, trigger string) (_ Compl
 	return Completion{From: sqlparse.UTF16Offset(text, r.From), Items: r.Items, Loading: loading}, nil
 }
 
+// ObjectNames finds the names of database objects in the editor text, to
+// underline them. The answer is UTF-16 offsets: start, end, start, end...
+// It waits for the first load of the metadata, not for the later ones.
+func (a *App) ObjectNames(connID, text string) (_ []int, err error) {
+	s, err := a.session(connID)
+	if err != nil {
+		return nil, err
+	}
+	schema := s.meta.Current(a.ctx)
+	if schema == nil {
+		if schema, err = a.schema(connID, false); err != nil {
+			return nil, err
+		}
+	}
+	sp := a.op("complete.objects", connID, "len", len(text))
+	defer func() { sp.End(err, errAttrs) }()
+	spans := s.completer(schema).Objects(text)
+	offsets := make([]int, 0, 2*len(spans))
+	for _, o := range spans {
+		offsets = append(offsets, o.Start, o.End)
+	}
+	return sqlparse.UTF16Offsets(text, offsets), nil
+}
+
 // Hover describes the name at a UTF-16 offset in Markdown; "" if nothing.
 func (a *App) Hover(connID, text string, offset int) (_ string, err error) {
 	sp := a.op("complete.hover", connID)

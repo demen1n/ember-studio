@@ -351,20 +351,9 @@ func builtinByName(name string, major int) (word, bool) {
 	return word{}, false
 }
 
-// followers are likely after a value or a relation: offered before other
-// keywords there.
-var followers = map[string]bool{
-	"AND": true, "OR": true, "AS": true, "FROM": true, "WHERE": true, "JOIN": true, "LEFT JOIN": true,
-	"INNER JOIN": true, "ON": true, "ORDER BY": true, "GROUP BY": true, "HAVING": true, "IS NULL": true,
-	"IS NOT NULL": true, "IN": true, "NOT": true, "LIKE": true, "BETWEEN": true, "CONTAINING": true,
-	"STARTING WITH": true, "THEN": true, "ELSE": true, "END": true, "UNION": true, "UNION ALL": true,
-	"ASC": true, "DESC": true, "ROWS": true, "SET": true, "VALUES": true, "RETURNING": true,
-}
-
-// starters begin statements.
-var starters = map[string]bool{
-	"SELECT": true, "INSERT INTO": true, "UPDATE": true, "DELETE FROM": true, "UPDATE OR INSERT INTO": true,
-	"MERGE INTO": true, "EXECUTE PROCEDURE": true, "EXECUTE BLOCK": true, "WITH": true, "CREATE": true,
-	"CREATE OR ALTER": true, "ALTER": true, "RECREATE": true, "DROP": true, "COMMENT ON": true,
-	"GRANT": true, "REVOKE": true, "COMMIT": true, "ROLLBACK": true, "SET": true,
+// starters begin statements, the likely first.
+var starters = []string{
+	"SELECT", "INSERT INTO", "UPDATE", "DELETE FROM", "WITH", "EXECUTE PROCEDURE", "EXECUTE BLOCK",
+	"UPDATE OR INSERT INTO", "MERGE INTO", "CREATE OR ALTER", "CREATE", "ALTER", "RECREATE", "DROP", "COMMENT ON",
+	"GRANT", "REVOKE", "COMMIT", "ROLLBACK", "SET",
 }

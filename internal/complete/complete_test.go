@@ -52,7 +52,7 @@ func TestComplete(t *testing.T) {
 		{name: "aliases first", src: "select | from customer c join orders o on o.customer_id = c.id", first: "c"},
 		{name: "second alias fields", src: "select o.| from customer c join orders o on 1 = 1", has: []string{"total", "created"}, not: []string{"city"}},
 		{name: "where alias dot", src: "select * from customer c where c.|", has: []string{"id", "city"}},
-		{name: "where columns", src: "select * from customer c where |", has: []string{"c", "city", "and", "f_tax"}},
+		{name: "where columns", src: "select * from customer c where |", has: []string{"c", "city", "not", "f_tax"}},
 		{name: "relation name qualifier", src: "select * from customer where customer.|", has: []string{"city"}},
 		{name: "unknown qualifier", src: "select x.| from (select 1 a from rdb$database) x", empty: true},
 		{name: "order by alias", src: "select * from orders o order by o.|", has: []string{"total"}},

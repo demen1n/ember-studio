@@ -2398,3 +2398,10 @@ input.mono {
   background: var(--bg);
   border: 1px solid var(--border);
 }
+
+/* Names of database objects in SQL editors: Ctrl+click opens them. */
+.sql-object {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}

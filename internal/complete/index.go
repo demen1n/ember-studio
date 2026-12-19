@@ -21,6 +21,7 @@ const (
 	KindAlias     = "alias"
 	KindKeyword   = "keyword"
 	KindBuiltin   = "builtin"
+	KindJoin      = "join" // a condition or a table to join by a foreign key
 )
 
 // field is a column or an output parameter, as completion shows it.
@@ -54,6 +55,7 @@ type Index struct {
 	pkgByName  map[string]*meta.Package
 	genByName  map[string]bool
 	excByName  map[string]*meta.Exception
+	links      map[string][]link // foreign keys of a table, both ways
 }
 
 // NewIndex prepares s for completion; major is the server major version.
@@ -70,9 +72,11 @@ func NewIndex(s *meta.Schema, major int) *Index {
 		pkgByName:  map[string]*meta.Package{},
 		genByName:  map[string]bool{},
 		excByName:  map[string]*meta.Exception{},
+		links:      map[string][]link{},
 	}
 	for _, t := range s.Tables {
 		x.addRelation(&relation{name: t.Name, kind: KindTable, desc: t.Description, fields: fields(t.Fields), system: t.System})
+		x.addLinks(t)
 	}
 	for _, v := range s.Views {
 		x.addRelation(&relation{name: v.Name, kind: KindView, desc: v.Description, fields: fields(v.Fields), system: v.System})

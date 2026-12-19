@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 
 import { changeCase } from './letterCase';
 import { joinLines, splitIndent, splitList } from './lists';
+import { markObjects } from './objectMarks';
 import { bindModel, definitionAt } from './providers';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
@@ -114,7 +115,12 @@ export function SqlEditor(props: SqlEditorProps) {
         addCaseActions(ed);
         const model = ed.getModel();
         if (model && connId) {
-          unbind.current = bindModel(model, connId);
+          const unbindModel = bindModel(model, connId);
+          const stopMarks = markObjects(ed, connId);
+          unbind.current = () => {
+            stopMarks();
+            unbindModel();
+          };
         }
         // Ctrl+click (Cmd+click) opens the object under the mouse.
         ed.onMouseDown((e) => {
