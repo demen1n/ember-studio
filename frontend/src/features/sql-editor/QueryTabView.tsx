@@ -25,6 +25,8 @@ interface QueryTabViewProps {
   editorId: string;
   tab: QueryTab;
   active: boolean;
+  visible: boolean; // the editor is the open tab of the open connection
+  focusSeq: number;
   autorun: boolean;
   tx: TxView; // of the editor, shared by its tabs
   locked: boolean; // another tab of the editor is running
@@ -50,6 +52,8 @@ export function QueryTabView({
   editorId,
   tab: qtab,
   active,
+  visible,
+  focusSeq,
   autorun,
   tx,
   locked,
@@ -59,6 +63,7 @@ export function QueryTabView({
   onAutorunDone,
   onOpenObject,
 }: QueryTabViewProps) {
+  const root = useRef<HTMLDivElement>(null);
   const editor = useRef<CodeEditor>(undefined);
   const [ask, setAsk] = useState<ParamsRequest>();
   const [ending, setEnding] = useState<'commit' | 'rollback'>(); // asks to confirm
@@ -87,10 +92,11 @@ export function QueryTabView({
     wasActive.current = tx.active;
   }, [tx.active, clearData]);
 
-  // The editor takes the focus when its tab opens.
+  // The text takes the focus when its tab opens or is clicked: the keys of
+  // the tabs work at once. Until the editor is made the tab itself has it.
   useEffect(() => {
-    if (active) editor.current?.focus();
-  }, [active]);
+    if (active && visible) (editor.current ?? root.current)?.focus();
+  }, [active, visible, focusSeq]);
   const scriptEvents = useMemo(
     () => ({
       onDone: (_d: ScriptDone, first?: ScriptEvent) => {
@@ -210,12 +216,11 @@ export function QueryTabView({
     endTx(commit);
   };
 
-  const root = useRef<HTMLDivElement>(null);
   const dialog = ask !== undefined || script.confirm !== undefined || ending !== undefined;
   useRunKeys(root, active && !dialog, run, prepare);
 
   return (
-    <div ref={root} className="sql-doc" onKeyDown={txKeys}>
+    <div ref={root} tabIndex={-1} className="sql-doc" onKeyDown={txKeys}>
       <SqlToolbar
         running={runner.running}
         locked={locked}
@@ -251,7 +256,7 @@ export function QueryTabView({
               onMount={(ed) => {
                 editor.current = ed;
                 setMounted(true);
-                if (active) ed.focus();
+                if (active && visible) ed.focus();
               }}
             />
           </div>

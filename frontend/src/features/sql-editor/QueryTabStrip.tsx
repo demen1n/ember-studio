@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { QueryTab } from './queryTabs';
 import { Icon } from '../../shared/Icon';
@@ -22,9 +22,17 @@ export function QueryTabStrip(p: QueryTabStripProps) {
   const [editing, setEditing] = useState<string>();
   const cancelled = useRef(false); // Escape: blur without renaming
   const single = p.tabs.length === 1;
+  const root = useRef<HTMLDivElement>(null);
+
+  // A new tab may be outside of the scrolled strip.
+  useEffect(() => {
+    root.current
+      ?.querySelector('.query-tab.active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [p.activeTab]);
 
   return (
-    <div className="query-tabs" role="tablist">
+    <div className="query-tabs" role="tablist" aria-label="Запросы" ref={root}>
       {p.tabs.map((t) => (
         <div
           key={t.id}
@@ -76,7 +84,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
               }}
             />
           ) : (
-            <span>
+            <span className="query-tab-text">
               {p.running(t.id) && <span className="tab-running" title="Выполняется" />}
               {t.title}
             </span>
@@ -99,10 +107,11 @@ export function QueryTabStrip(p: QueryTabStripProps) {
       <button
         type="button"
         className="doc-new"
-        title="Новая вкладка запроса (Ctrl+T)"
+        title="Ещё один запрос в этой же транзакции (Ctrl+T)"
         onClick={p.onAdd}
       >
-        <Icon name="plus" />
+        <Icon name="plus" size={14} />
+        <span>запрос</span>
       </button>
     </div>
   );

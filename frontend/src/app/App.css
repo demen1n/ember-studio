@@ -734,33 +734,74 @@ button {
   min-height: 0;
 }
 
+/* The strip of tabs. An SQL editor is a group with its query tabs inside:
+   a group is one transaction. */
+
 .doc-tabs {
   display: flex;
-  align-items: stretch;
-  min-height: 29px;
+  flex: none;
+  height: 34px;
+  box-sizing: border-box;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+}
+
+.env-prod .doc-tabs {
+  border-bottom: 2px solid var(--prod);
+}
+
+.doc-prod {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 12px;
+  font-weight: 700;
+  color: var(--on-solid);
+  background: var(--prod);
+}
+
+.doc-strip {
+  display: flex;
+  min-width: 0;
   overflow-x: auto;
-  background: var(--panel);
   scrollbar-width: none;
+}
+
+.doc-group {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  border-top: 2px solid transparent;
+  border-right: 1px solid var(--border);
+}
+
+.doc-group.active {
+  background: var(--bg);
+  border-top-color: var(--accent-line);
+}
+
+.doc-group.uncommitted {
+  border-top-color: var(--pending);
 }
 
 .doc-tab {
   display: flex;
-  flex: none;
   align-items: center;
   gap: 6px;
   box-sizing: border-box;
-  max-width: 220px;
+  max-width: 240px;
   padding: 0 5px 0 9px;
   color: var(--muted);
-  border-top: 2px solid transparent;
   white-space: nowrap;
   cursor: pointer;
 }
 
 .doc-tab.active {
-  background: var(--bg);
-  border-top-color: var(--accent-line);
   color: var(--text);
+}
+
+.doc-tab.active .doc-title {
+  font-weight: 600;
 }
 
 .doc-tab:hover:not(.active) {
@@ -768,13 +809,15 @@ button {
   color: var(--text);
 }
 
-.doc-title {
+.doc-title,
+.query-tab-text {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .doc-tab button,
 .query-tab button {
+  flex: none;
   min-height: 18px;
   padding: 0 2px;
   background: none;
@@ -783,13 +826,28 @@ button {
 }
 
 .doc-new {
+  flex: none;
   align-self: center;
-  min-height: 22px;
   color: var(--muted);
 }
 
-.doc-tabs > button.doc-new {
-  min-height: 22px;
+/* all tabs are closed */
+
+.empty-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 300px;
+}
+
+.empty-actions button {
+  justify-content: space-between;
+  padding: 7px 12px;
+}
+
+.empty-actions kbd {
+  font-family: inherit;
+  color: var(--muted);
 }
 
 /* explorer */
@@ -994,19 +1052,24 @@ button {
 
 .doc-dirty {
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--changed);
+}
+
+.doc-dirty.uncommitted {
+  background: var(--pending);
 }
 
 .sql-doc {
   display: flex;
   flex-direction: column;
   height: 100%;
+  outline: none;
 }
 
-/* query tabs of an SQL editor */
+/* query tabs: inside the group of their SQL editor */
 
 .sql-editor-doc {
   display: flex;
@@ -1014,16 +1077,17 @@ button {
   height: 100%;
 }
 
+.query-slot {
+  display: flex;
+}
+
 .query-tabs {
   display: flex;
   align-items: center;
   gap: 2px;
-  min-height: 25px;
-  padding: 0 6px;
-  overflow-x: auto;
+  padding: 0 4px;
+  border-left: 1px solid var(--border);
   font-size: 12px;
-  background: var(--bg);
-  scrollbar-width: none;
 }
 
 .query-tab {
@@ -1032,20 +1096,33 @@ button {
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
-  height: 20px;
-  max-width: 200px;
+  height: 24px;
+  max-width: 180px;
   padding: 0 4px 0 8px;
   color: var(--muted);
   border-radius: 4px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
 }
 
+.query-tab:hover {
+  background: var(--hover);
+}
+
 .query-tab.active {
-  color: inherit;
+  color: var(--text);
   background: var(--chip);
+}
+
+@media (max-width: 1000px) {
+  .query-tabs .doc-new span {
+    display: none;
+  }
+}
+
+/* beside the cross of the editor: shown only where the mouse already is */
+.query-tab:not(.active, :hover) button:not(:focus-visible) {
+  opacity: 0;
 }
 
 .query-tab-title {

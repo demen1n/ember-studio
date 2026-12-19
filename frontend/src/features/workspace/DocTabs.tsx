@@ -1,3 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { ContextMenu } from '../../shared/ContextMenu';
+import { menuAt, type MenuPlace } from '../../shared/menuAt';
 import { Icon, type IconName } from '../../shared/Icon';
 import { kindIcon } from '../../shared/kindIcon';
 import { docTitle, type Doc } from './useDocs';
@@ -5,7 +9,12 @@ import { docTitle, type Doc } from './useDocs';
 interface DocTabsProps {
   docs: Doc[];
   activeId?: string;
+  prod: boolean;
   dirty: (id: string) => boolean;
+  uncommitted: (id: string) => boolean;
+  // The active SQL editor draws its query tabs into this element: a group of
+  // tabs in the strip is one transaction.
+  onQuerySlot: (el: HTMLElement | null) => void;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
   onNewSql: () => void;
@@ -28,61 +37,128 @@ function docIcon(d: Doc): IconName {
 }
 
 export function DocTabs(props: DocTabsProps) {
-  const { docs, activeId, dirty, onSelect, onClose, onNewSql, onNewScript, onOpenScript } = props;
+  const { docs, activeId, prod, dirty, uncommitted, onQuerySlot, onSelect, onClose } = props;
+  const [menu, setMenu] = useState<MenuPlace>();
+  const strip = useRef<HTMLDivElement>(null);
+
+  // A tab opened from the tree may be outside of the scrolled strip.
+  useEffect(() => {
+    strip.current
+      ?.querySelector('.doc-group.active')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [activeId, docs.length]);
+
+  // The strip has no scrollbar: the wheel moves it. React listens to the wheel
+  // passively, and the query tabs in the strip are drawn by another component.
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth || e.deltaX !== 0 || e.ctrlKey) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    // A middle click closes a tab and does not start the scrolling mode.
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('mousedown', onMouseDown);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('mousedown', onMouseDown);
+    };
+  }, []);
+
   return (
-    <div className="doc-tabs" role="tablist">
-      {docs.map((d) => (
-        <div
-          key={d.id}
-          role="tab"
-          aria-selected={d.id === activeId}
-          className={`doc-tab${d.id === activeId ? ' active' : ''}`}
-          onClick={() => {
-            onSelect(d.id);
-          }}
-          onAuxClick={(e) => {
-            if (e.button === 1) {
-              onClose(d.id);
-            }
-          }}
-          title={docTitle(d)}
+    <div className="doc-tabs">
+      {prod && (
+        <span
+          className="doc-prod"
+          title="Любые изменения данных и метаданных требуют подтверждения"
         >
-          <Icon name={docIcon(d)} />
-          <span className="doc-title">{docTitle(d)}</span>
-          {dirty(d.id) && (
-            <span
-              className="doc-dirty"
-              title="Есть несохранённые или незакоммиченные изменения"
-            ></span>
-          )}
-          <button
-            type="button"
-            title="Закрыть"
-            onClick={(e) => {
-              e.stopPropagation();
-              onClose(d.id);
-            }}
-          >
-            <Icon name="close" size={14} />
-          </button>
-        </div>
-      ))}
-      <button type="button" className="doc-new" title="Новый SQL-редактор" onClick={onNewSql}>
+          PROD
+        </span>
+      )}
+      <div className="doc-strip" role="tablist" ref={strip}>
+        {docs.map((d) => {
+          const active = d.id === activeId;
+          const state = `${active ? ' active' : ''}${uncommitted(d.id) ? ' uncommitted' : ''}`;
+          return (
+            <div key={d.id} className={`doc-group${state}`}>
+              <div
+                role="tab"
+                aria-selected={active}
+                className={`doc-tab${active ? ' active' : ''}`}
+                onClick={() => {
+                  onSelect(d.id);
+                }}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    onClose(d.id);
+                  }
+                }}
+                title={docTitle(d)}
+              >
+                <Icon name={docIcon(d)} />
+                <span className="doc-title">{docTitle(d)}</span>
+                {dirty(d.id) && (
+                  <span
+                    className={`doc-dirty${uncommitted(d.id) ? ' uncommitted' : ''}`}
+                    title={
+                      uncommitted(d.id)
+                        ? 'Есть незакоммиченные изменения'
+                        : 'Есть несохранённые изменения или идёт работа'
+                    }
+                  />
+                )}
+                <button
+                  type="button"
+                  title="Закрыть"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClose(d.id);
+                  }}
+                >
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
+              {active && d.type === 'sql' && <div className="query-slot" ref={onQuerySlot} />}
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="doc-new"
+        title="Новый SQL-редактор со своей транзакцией"
+        onClick={props.onNewSql}
+      >
         <Icon name="plus" />
-      </button>
-      <button type="button" className="doc-new" title="Новый скрипт" onClick={onNewScript}>
-        <Icon name="plus" />
-        скрипт
       </button>
       <button
         type="button"
         className="doc-new"
-        title="Открыть скрипт из файла"
-        onClick={onOpenScript}
+        title="Новый скрипт, открыть скрипт из файла"
+        onClick={(e) => {
+          setMenu(menuAt(e.currentTarget));
+        }}
       >
-        <Icon name="open" />
-        открыть…
+        <Icon name="down" />
       </button>
+      {menu && (
+        <ContextMenu
+          {...menu}
+          items={[
+            { label: 'Новый SQL-редактор', onClick: props.onNewSql },
+            { label: 'Новый скрипт', onClick: props.onNewScript },
+            { label: 'Открыть скрипт из файла…', onClick: props.onOpenScript },
+          ]}
+          onClose={() => {
+            setMenu(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
