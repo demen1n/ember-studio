@@ -11,6 +11,7 @@ import type { ScriptDone, ScriptEvent } from './events';
 import { ScriptProgressView } from './ScriptProgressView';
 import { SummaryDialog } from './SummaryDialog';
 import { useScriptRun } from './useScriptRun';
+import { Icon } from '../../shared/Icon';
 
 interface ScriptDocViewProps {
   connId: string;
@@ -113,7 +114,8 @@ export function ScriptDocView(props: ScriptDocViewProps) {
           onClick={run}
           title="F9"
         >
-          ▶ Выполнить скрипт
+          <Icon name="play" />
+          Выполнить скрипт
         </button>
         <label className="check">
           <input

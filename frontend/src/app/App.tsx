@@ -9,6 +9,7 @@ import { useConnectionsPanel } from '../features/connections/useConnectionsPanel
 import { type OpenRequest, Workspace } from '../features/workspace/Workspace';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
+import { Icon, Mark } from '../shared/Icon';
 import { report } from '../shared/report';
 import { Splitter } from '../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../shared/useStoredSize';
@@ -37,7 +38,9 @@ export function App() {
   return (
     <div className="app">
       <header className="app-header">
-        Ember Studio {version}
+        <Mark />
+        <strong>Ember Studio</strong>
+        <span className="muted">{version}</span>
         <select
           className="app-theme"
           title="Тема"
@@ -52,17 +55,16 @@ export function App() {
         </select>
         <button
           type="button"
-          className="link"
           title="Шрифты кода и таблиц"
           onClick={() => {
             setSettings(true);
           }}
         >
+          <Icon name="settings" />
           настройки
         </button>
         <button
           type="button"
-          className="link app-logs"
           title="Открыть папку с логами"
           onClick={() => {
             OpenLogs().catch((e: unknown) => {
@@ -70,6 +72,7 @@ export function App() {
             });
           }}
         >
+          <Icon name="logs" />
           логи
         </button>
       </header>
@@ -144,7 +147,10 @@ export function App() {
             </ErrorBoundary>
           ))}
           {!panel.active && (
-            <div className="empty muted">Выберите подключение слева или создайте новое</div>
+            <div className="empty welcome muted">
+              <Mark size={56} />
+              Выберите подключение слева или создайте новое
+            </div>
           )}
         </main>
       </div>

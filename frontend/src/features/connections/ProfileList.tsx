@@ -1,5 +1,6 @@
 import type { api } from '../../wailsjs/go/models';
 import { asEnv, envLabel } from './env';
+import { Icon } from '../../shared/Icon';
 
 interface ProfileListProps {
   profiles: api.Profile[];
@@ -15,7 +16,7 @@ export function ProfileList({ profiles, onConnect, onEdit, onDelete, onNew }: Pr
       <div className="profile-list-header">
         <span>Подключения</span>
         <button type="button" onClick={onNew} title="Новое подключение">
-          +
+          <Icon name="plus" />
         </button>
       </div>
       {profiles.length === 0 && <p className="muted">Профилей пока нет</p>}
@@ -32,7 +33,7 @@ export function ProfileList({ profiles, onConnect, onEdit, onDelete, onNew }: Pr
               <span className={`env-badge env-${env}`}>{envLabel[env]}</span>
               <span className="profile-name" title={`${p.host}:${String(p.port)} ${p.database}`}>
                 {p.name}
-                {p.readOnly && <span className="muted"> (RO)</span>}
+                {p.readOnly && <span className="ro">RO</span>}
               </span>
               <span className="profile-actions">
                 <button
@@ -42,7 +43,7 @@ export function ProfileList({ profiles, onConnect, onEdit, onDelete, onNew }: Pr
                   }}
                   title="Подключиться"
                 >
-                  ▶
+                  <Icon name="play" size={14} />
                 </button>
                 <button
                   type="button"
@@ -51,7 +52,7 @@ export function ProfileList({ profiles, onConnect, onEdit, onDelete, onNew }: Pr
                   }}
                   title="Изменить"
                 >
-                  ✎
+                  <Icon name="edit" size={14} />
                 </button>
                 <button
                   type="button"
@@ -60,7 +61,7 @@ export function ProfileList({ profiles, onConnect, onEdit, onDelete, onNew }: Pr
                   }}
                   title="Удалить"
                 >
-                  ✕
+                  <Icon name="close" size={14} />
                 </button>
               </span>
             </li>

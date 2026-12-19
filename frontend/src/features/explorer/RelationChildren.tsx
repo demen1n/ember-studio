@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { RelationDetails } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { Icon } from '../../shared/Icon';
 
 interface RelationChildrenProps {
   connId: string;
@@ -95,8 +96,11 @@ function SubGroup({
           setOpen(!open);
         }}
       >
-        <span className="twisty">{count > 0 ? (open ? '▾' : '▸') : ' '}</span>
-        {title} <span className="muted">({count})</span>
+        <span className="twisty">
+          {count > 0 && <Icon name={open ? 'down' : 'right'} size={14} />}
+        </span>
+        {title}
+        <span className="tree-count">{count}</span>
       </div>
       {open && count > 0 && <div className="tree-children">{children}</div>}
     </div>

@@ -1,5 +1,6 @@
 import type { api } from '../../wailsjs/go/models';
 import { asEnv, envLabel } from './env';
+import { Icon } from '../../shared/Icon';
 
 interface ConnectionTabsProps {
   connections: api.Connection[];
@@ -25,7 +26,7 @@ export function ConnectionTabs({ connections, activeId, onSelect, onClose }: Con
           >
             <span className={`env-badge env-${env}`}>{envLabel[env]}</span>
             {c.name}
-            {c.readOnly && <span className="muted"> RO</span>}
+            {c.readOnly && <span className="ro">RO</span>}
             <button
               type="button"
               title="Отключиться"
@@ -34,7 +35,7 @@ export function ConnectionTabs({ connections, activeId, onSelect, onClose }: Con
                 onClose(c.id);
               }}
             >
-              ✕
+              <Icon name="close" size={14} />
             </button>
           </div>
         );

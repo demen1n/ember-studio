@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { ddl } from '../../wailsjs/go/models';
 import type { Review } from './useTableEditor';
+import { Icon } from '../../shared/Icon';
 
 interface ApplyDialogProps {
   review: Review;
@@ -57,7 +58,11 @@ export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: A
             {plan.statements.map((s, i) => (
               <div key={i} className={s.danger ? 'stmt danger' : 'stmt'}>
                 <pre>{s.sql};</pre>
-                {s.danger && <div className="why">⚠ {s.danger}</div>}
+                {s.danger && (
+                  <div className="why">
+                    <Icon name="exception" size={14} /> {s.danger}
+                  </div>
+                )}
               </div>
             ))}
           </div>

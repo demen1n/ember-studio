@@ -1,3 +1,5 @@
+import { Icon, type IconName } from '../../shared/Icon';
+import { kindIcon } from '../../shared/kindIcon';
 import { docTitle, type Doc } from './useDocs';
 
 interface DocTabsProps {
@@ -12,13 +14,18 @@ interface DocTabsProps {
 }
 
 const icons = {
-  sql: 'SQL',
-  script: 'скрипт',
-  import: 'импорт',
-  search: 'поиск',
-  compare: 'diff',
-  monitor: 'MON$',
-};
+  sql: 'sql',
+  script: 'file',
+  import: 'download',
+  search: 'search',
+  compare: 'compare',
+  monitor: 'activity',
+} as const;
+
+function docIcon(d: Doc): IconName {
+  if (d.type !== 'object') return icons[d.type];
+  return kindIcon(d.kind) ?? 'table';
+}
 
 export function DocTabs(props: DocTabsProps) {
   const { docs, activeId, dirty, onSelect, onClose, onNewSql, onNewScript, onOpenScript } = props;
@@ -40,13 +47,13 @@ export function DocTabs(props: DocTabsProps) {
           }}
           title={docTitle(d)}
         >
-          <span className="doc-icon">{d.type === 'object' ? d.kind : icons[d.type]}</span>
-          {docTitle(d)}
+          <Icon name={docIcon(d)} />
+          <span className="doc-title">{docTitle(d)}</span>
           {dirty(d.id) && (
-            <span className="doc-dirty" title="Есть несохранённые или незакоммиченные изменения">
-              {' '}
-              ●
-            </span>
+            <span
+              className="doc-dirty"
+              title="Есть несохранённые или незакоммиченные изменения"
+            ></span>
           )}
           <button
             type="button"
@@ -56,15 +63,16 @@ export function DocTabs(props: DocTabsProps) {
               onClose(d.id);
             }}
           >
-            ✕
+            <Icon name="close" size={14} />
           </button>
         </div>
       ))}
       <button type="button" className="doc-new" title="Новый SQL-редактор" onClick={onNewSql}>
-        +
+        <Icon name="plus" />
       </button>
       <button type="button" className="doc-new" title="Новый скрипт" onClick={onNewScript}>
-        + скрипт
+        <Icon name="plus" />
+        скрипт
       </button>
       <button
         type="button"
@@ -72,6 +80,7 @@ export function DocTabs(props: DocTabsProps) {
         title="Открыть скрипт из файла"
         onClick={onOpenScript}
       >
+        <Icon name="open" />
         открыть…
       </button>
     </div>

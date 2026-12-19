@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react';
+
+import { Icon } from '../../shared/Icon';
 import type { api } from '../../wailsjs/go/models';
 import type { ItemStatus, ScriptDone, ScriptEvent } from './events';
 
@@ -19,12 +22,12 @@ const statusText: Record<ItemStatus, string> = {
   'rolled-back': 'откачен',
 };
 
-const statusIcon: Record<ItemStatus, string> = {
+const statusIcon: Record<ItemStatus, ReactNode> = {
   pending: '·',
-  ok: '✓',
-  error: '✕',
+  ok: <Icon name="commit" size={14} />,
+  error: <Icon name="close" size={14} />,
   skipped: '–',
-  'rolled-back': '↺',
+  'rolled-back': <Icon name="rollback" size={14} />,
 };
 
 function doneText(d: ScriptDone): string {

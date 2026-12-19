@@ -1,5 +1,6 @@
 import { ExplorerTree, type ExplorerActions } from './ExplorerTree';
 import { useExplorer } from './useExplorer';
+import { Icon } from '../../shared/Icon';
 
 interface ExplorerPanelProps {
   connId: string;
@@ -22,11 +23,12 @@ export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
         />
         <button
           type="button"
+          className="icon"
           title="Обновить метаданные"
           onClick={() => void ex.refresh()}
           disabled={ex.loading}
         >
-          ⟳
+          <Icon name="refresh" />
         </button>
       </div>
       <label className="explorer-system">

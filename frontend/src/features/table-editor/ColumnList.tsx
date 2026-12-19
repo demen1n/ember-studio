@@ -1,3 +1,4 @@
+import { Icon } from '../../shared/Icon';
 interface ColumnListProps {
   value: string[] | null;
   options: string[]; // columns to choose from
@@ -21,7 +22,7 @@ export function ColumnList({ value, options, onChange }: ColumnListProps) {
               onChange(cols.filter((x) => x !== c));
             }}
           >
-            ✕
+            <Icon name="close" size={14} />
           </button>
         </span>
       ))}

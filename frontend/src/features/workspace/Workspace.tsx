@@ -4,6 +4,7 @@ import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { ErrorBoundary } from '../../shared/ErrorBoundary';
+import { Icon } from '../../shared/Icon';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import { asEnv } from '../connections/env';
@@ -120,7 +121,7 @@ export function Workspace(props: WorkspaceProps) {
         </div>
       )}
       <div className="conn-info">
-        <span>
+        <span className="conn-server">
           Firebird {server.version} · ODS {server.ods} · кодировка базы {server.charset}
           {connection.readOnly && ' · только чтение'}
           <span className="muted" title="Транзакции SQL-вкладок, правки и загрузки данных">
@@ -130,41 +131,47 @@ export function Workspace(props: WorkspaceProps) {
         </span>
         <span className="grow" />
         <button type="button" title="Поиск в метаданных (Ctrl+Shift+F)" onClick={openSearch}>
-          🔍 Поиск
+          <Icon name="search" />
+          Поиск
         </button>
         <button
           type="button"
           title="Сравнить структуру этой базы с другой открытой"
           onClick={docs.openCompare}
         >
-          ⇄ Сравнить
+          <Icon name="compare" />
+          Сравнить
         </button>
         <button
           type="button"
           title="Подключения, транзакции и запросы на сервере"
           onClick={docs.openMonitor}
         >
-          ◔ Мониторинг
+          <Icon name="activity" />
+          Мониторинг
         </button>
         <button
           type="button"
           disabled={busy}
-          title="Закрыть соединение и открыть заново; вкладки остаются"
+          title="Переподключиться: закрыть соединение и открыть заново; вкладки остаются"
+          aria-label="Переподключиться"
           onClick={() => {
             onReconnect(connection.id);
           }}
         >
-          {busy ? 'переподключение…' : '↻ Переподключиться'}
+          <Icon name="refresh" />
+          {busy && 'переподключение…'}
         </button>
         <button
           type="button"
           disabled={busy}
-          title="Закрыть соединение с базой"
+          title="Отключиться: закрыть соединение с базой"
+          aria-label="Отключиться"
           onClick={() => {
             onDisconnect(connection.id);
           }}
         >
-          ⏏ Отключиться
+          <Icon name="eject" />
         </button>
       </div>
       {(error || fileError) && (

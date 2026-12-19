@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Icon } from '../../shared/Icon';
 
 export interface GridColumn {
   title: string;
@@ -63,7 +64,7 @@ export function RemoveCell({ title, onRemove }: { title: string; onRemove: () =>
   return (
     <td>
       <button type="button" className="icon" title={title} onClick={onRemove}>
-        ✕
+        <Icon name="close" size={14} />
       </button>
     </td>
   );
