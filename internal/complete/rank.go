@@ -30,7 +30,7 @@ func tier(name, prefix string) int {
 }
 
 // ranked filters candidates by the typed prefix and orders them: match
-// tier, then group, then name. Duplicates (same label and detail) go.
+// tier, then group, then the given order, then name. Duplicates (same label and detail) go.
 func (b *builder) ranked() []Item {
 	prefix := strings.ToUpper(b.c.prefix)
 	type scored struct {
@@ -44,7 +44,7 @@ func (b *builder) ranked() []Item {
 		}
 	}
 	slices.SortStableFunc(list, func(a, b scored) int {
-		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.group, b.group), strings.Compare(a.name, b.name))
+		return cmp.Or(cmp.Compare(a.tier, b.tier), cmp.Compare(a.group, b.group), cmp.Compare(a.order, b.order), strings.Compare(a.name, b.name))
 	})
 
 	out := make([]Item, 0, min(len(list), maxItems))

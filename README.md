@@ -25,7 +25,8 @@ binary, so it is meant to work offline.
   before losing changes), parameters, query plan, history, and a fast grid
   over large results with export.
 - **Autocomplete** that knows the schema: tables after `FROM`, columns after
-  an alias, package members. Also hover and Ctrl+click to the object.
+  an alias, package members, joins by foreign keys. Also hover and Ctrl+click
+  to the object.
 - **Procedure, function, trigger and package editor.** It shows a diff before
   compiling, puts errors on the right line, and warns when someone else
   changed the object on the server.

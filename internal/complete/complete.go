@@ -30,12 +30,16 @@ func (x *Index) Complete(text string, offset int, trigger string) Result {
 	stmt, base := statementAround(text, offset)
 	c := analyze(stmt, offset-base)
 	res := Result{From: base + c.from, Items: []Item{}}
-	if c.kind == ctxNone || trigger == " " && !spaceContext(c.kind) {
+	if c.kind == ctxNone {
 		return res
 	}
 
 	b := &builder{x: x, c: c}
 	b.build()
+	b.joins()
+	if trigger == " " && !spaceContext(c.kind) && (!b.linked || c.aliasExpected()) {
+		return res
+	}
 	res.Items = b.ranked()
 	return res
 }
@@ -75,7 +79,7 @@ func terminated(gap string) bool {
 // spaceContext lists contexts worth opening the list after a space.
 func spaceContext(k ctxKind) bool {
 	switch k {
-	case ctxRelations, ctxTables, ctxViews, ctxProcedures, ctxFunctions, ctxPackages, ctxGenerators, ctxExceptions:
+	case ctxRelations, ctxTables, ctxViews, ctxProcedures, ctxFunctions, ctxPackages, ctxGenerators, ctxExceptions, ctxPhrase:
 		return true
 	default:
 		return false

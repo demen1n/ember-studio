@@ -29,6 +29,7 @@ const kinds: Record<string, monaco.languages.CompletionItemKind> = {
   exception: monaco.languages.CompletionItemKind.Event,
   field: monaco.languages.CompletionItemKind.Field,
   alias: monaco.languages.CompletionItemKind.Variable,
+  join: monaco.languages.CompletionItemKind.Reference,
   keyword: monaco.languages.CompletionItemKind.Keyword,
 };
 
@@ -68,8 +69,9 @@ export function registerSqlProviders() {
         position.column,
       );
       return {
-        // While the metadata load, the next letter asks again.
-        incomplete: res.loading || res.items.length >= maxItems,
+        // While the metadata load, the next letter asks again. So it does after
+        // a space: more fits there than what is worth opening the list for.
+        incomplete: res.loading || trigger === ' ' || res.items.length >= maxItems,
         suggestions: res.items.map((it, i) => ({
           label: { label: it.label, description: it.detail },
           kind: kinds[it.kind] ?? monaco.languages.CompletionItemKind.Text,

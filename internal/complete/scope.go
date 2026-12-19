@@ -10,6 +10,7 @@ import (
 type ref struct {
 	relation string
 	alias    string
+	start    int // offset of the relation name
 }
 
 // scope is what a statement declares, wherever the cursor is.
@@ -121,11 +122,11 @@ func (sc *scope) readRef(toks []sqlparse.Token, j int, args bool) int {
 		}
 		rel, _ = name(toks[j])
 	}
+	r := ref{relation: rel, start: toks[j].Start}
 	j++
 	if args && j < len(toks) && isPunct(toks[j], "(") {
 		j = skipParens(toks, j)
 	}
-	r := ref{relation: rel}
 	if j < len(toks) && toks[j].Is("AS") {
 		j++
 	}

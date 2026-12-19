@@ -174,6 +174,10 @@ export function ObjectHistory(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectHistory'](arg1, arg2, arg3);
 }
 
+export function ObjectNames(arg1, arg2) {
+  return window['go']['api']['App']['ObjectNames'](arg1, arg2);
+}
+
 export function OpenLogs() {
   return window['go']['api']['App']['OpenLogs']();
 }

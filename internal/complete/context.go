@@ -26,6 +26,7 @@ const (
 	ctxExpression                   // expressions without fields (VALUES)
 	ctxInsertColumns                // INSERT INTO t (|
 	ctxQualified                    // name.|
+	ctxPhrase                       // the words after GROUP, LEFT, IS
 )
 
 // cursorCtx describes the cursor position in a statement.
@@ -39,6 +40,11 @@ type cursorCtx struct {
 	execute   bool   // EXECUTE PROCEDURE: insert input parameters
 	lower     bool   // insert in lower case
 	sc        scope
+
+	follow []string  // keywords likely here, the best first
+	join   joinPlace // where in a join the cursor is
+	left   column    // for joinValue: the column before "="
+	refs   []ref     // relations of the query before the cursor, for join
 }
 
 // analyze finds the context at cursor (an offset in stmt).
@@ -52,13 +58,13 @@ func analyze(stmt string, cursor int) cursorCtx {
 	toks := meaningful(raw)
 
 	c := cursorCtx{from: cursor, sc: scanScope(toks)}
-	before := toks
+	before, next := toks, ""
 	for i, t := range toks {
 		if t.End < cursor {
 			continue
 		}
 		if t.Start >= cursor {
-			before = toks[:i]
+			before, next = toks[:i], upper(toks, i)
 			break
 		}
 		// The cursor is inside t or right after it.
@@ -72,10 +78,12 @@ func analyze(stmt string, cursor int) cursorCtx {
 		default:
 			before = toks[:i+1]
 		}
+		next = upper(toks, i+1)
 		break
 	}
 	c.lower = lowerStyle(c.prefix, toks)
 	c.kind = c.classify(before)
+	c.findJoin(before, next)
 	return c
 }
 
@@ -123,6 +131,9 @@ func (c *cursorCtx) classify(before []sqlparse.Token) ctxKind {
 			return ctxQualified
 		}
 	}
+	if c.follow = phrase(before); c.follow != nil {
+		return ctxPhrase
+	}
 	p, pp, ppp := upper(before, n-1), upper(before, n-2), upper(before, n-3)
 	if k, ok := byKeyword(p, pp, ppp); ok {
 		c.execute = p == "PROCEDURE" && pp == "EXECUTE"
@@ -145,6 +156,10 @@ func (c *cursorCtx) byClause(before []sqlparse.Token, p string) ctxKind {
 		return ctxInsertColumns
 	}
 	c.afterTerm = n > 0 && isTerm(before[n-1])
+	c.follow = expressionStart
+	if c.afterTerm {
+		c.follow = follow(before, clause)
+	}
 	switch clause {
 	case "":
 		return ctxStart
