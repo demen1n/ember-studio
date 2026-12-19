@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
@@ -17,6 +18,9 @@ interface SqlDocViewProps {
   profileId: string;
   prod: boolean;
   doc: SqlDoc;
+  tabSlot: HTMLElement | null; // place for the query tabs in the tab strip
+  visible: boolean;
+  focusSeq: number; // grows when the user picks the tab of the editor
   initialTx?: TxView; // of a view started again after a crash
   onPatch: (id: string, patch: (d: SqlDoc) => SqlDoc) => void;
   onTx: (id: string, tx: TxView) => void;
@@ -30,6 +34,9 @@ export function SqlDocView({
   profileId,
   prod,
   doc,
+  tabSlot,
+  visible,
+  focusSeq,
   initialTx = noTx,
   onPatch,
   onTx,
@@ -46,6 +53,7 @@ export function SqlDocView({
   const [asking, setAsking] = useState<string>();
   const [stopping, setStopping] = useState<string>(); // asks to stop its script
   const [closeError, setCloseError] = useState('');
+  const [picks, setPicks] = useState(0); // of query tabs: the text takes the focus again
 
   const setTx = useCallback(
     (tabId: string, t: TxView) => {
@@ -153,24 +161,29 @@ export function SqlDocView({
 
   return (
     <div className="sql-editor-doc" onKeyDownCapture={tabKeys}>
-      <QueryTabStrip
-        tabs={doc.tabs}
-        activeTab={doc.activeTab}
-        running={(id) => Boolean(running[id])}
-        onSelect={(id) => {
-          patch((d) => selectTab(d, id));
-        }}
-        onAdd={() => {
-          patch(addTab);
-        }}
-        onClose={close}
-        onRename={(id, title) => {
-          patch((d) => renameTab(d, id, title));
-        }}
-        onMove={(id, to) => {
-          patch((d) => moveTab(d, id, to));
-        }}
-      />
+      {tabSlot &&
+        createPortal(
+          <QueryTabStrip
+            tabs={doc.tabs}
+            activeTab={doc.activeTab}
+            running={(id) => Boolean(running[id])}
+            onSelect={(id) => {
+              patch((d) => selectTab(d, id));
+              setPicks((n) => n + 1);
+            }}
+            onAdd={() => {
+              patch(addTab);
+            }}
+            onClose={close}
+            onRename={(id, title) => {
+              patch((d) => renameTab(d, id, title));
+            }}
+            onMove={(id, to) => {
+              patch((d) => moveTab(d, id, to));
+            }}
+          />,
+          tabSlot,
+        )}
       {doc.tabs.map((t) => (
         <div key={t.id} className="query-tab-body" hidden={t.id !== doc.activeTab}>
           <QueryTabView
@@ -180,6 +193,8 @@ export function SqlDocView({
             editorId={doc.id}
             tab={t}
             active={t.id === doc.activeTab}
+            visible={visible}
+            focusSeq={focusSeq + picks}
             autorun={Boolean(doc.autorun) && t.id === doc.activeTab}
             tx={tx}
             locked={busyTab !== undefined && busyTab !== t.id}

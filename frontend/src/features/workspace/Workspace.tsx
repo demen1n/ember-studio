@@ -21,6 +21,7 @@ import { SqlDocView } from '../sql-editor/SqlDocView';
 import { CloseTxDialog } from './CloseTxDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { DocTabs } from './DocTabs';
+import { EmptyWorkspace } from './EmptyWorkspace';
 import { type Doc, docTitle, type Goto, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
 import { useExplorerActions } from './useExplorerActions';
@@ -76,12 +77,15 @@ export function Workspace(props: WorkspaceProps) {
   const asking = docs.docs.find((d) => d.id === closing.asking);
   const stopping = docs.docs.find((d) => d.id === closing.stopping);
   const [fileError, setFileError] = useState('');
+  const [querySlot, setQuerySlot] = useState<HTMLElement | null>(null);
+  const [focusSeq, setFocusSeq] = useState(0);
 
   // The parent asks before a disconnect loses changes in these tabs.
+  const uncommitted = (id: string) => closing.txOf(id)?.dirty ?? false;
   const tabState: TabState = {
     dirty: docs.docs.filter((d) => closing.dirty(d.id)).map(docTitle),
     uncommitted: docs.docs
-      .filter((d) => closing.txOf(d.id)?.dirty)
+      .filter((d) => uncommitted(d.id))
       .map((d) => ({ docId: d.id, title: docTitle(d) })),
   };
   const tabStateKey = JSON.stringify(tabState);
@@ -124,6 +128,23 @@ export function Workspace(props: WorkspaceProps) {
     };
   }, [hidden, openSearch]);
 
+  const newSql = () => {
+    docs.openSql('SQL', '');
+  };
+  const newScript = () => {
+    docs.openScript();
+  };
+  const openScriptFile = () => {
+    OpenScriptFile().then(
+      (f: api.ScriptFile | null) => {
+        if (f) docs.openScript(f);
+      },
+      (e: unknown) => {
+        setFileError(errorText(e));
+      },
+    );
+  };
+
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
       {(error || fileError) && (
@@ -162,25 +183,18 @@ export function Workspace(props: WorkspaceProps) {
           <DocTabs
             docs={docs.docs}
             activeId={active?.id}
+            prod={env === 'prod'}
             dirty={closing.dirty}
-            onSelect={docs.setActiveId}
+            uncommitted={uncommitted}
+            onQuerySlot={setQuerySlot}
+            onSelect={(id) => {
+              docs.setActiveId(id);
+              setFocusSeq((n) => n + 1);
+            }}
             onClose={closing.request}
-            onNewSql={() => {
-              docs.openSql('SQL', '');
-            }}
-            onNewScript={() => {
-              docs.openScript();
-            }}
-            onOpenScript={() => {
-              OpenScriptFile().then(
-                (f: api.ScriptFile | null) => {
-                  if (f) docs.openScript(f);
-                },
-                (e: unknown) => {
-                  setFileError(errorText(e));
-                },
-              );
-            }}
+            onNewSql={newSql}
+            onNewScript={newScript}
+            onOpenScript={openScriptFile}
           />
           {docs.docs.map((d) => (
             <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
@@ -200,6 +214,9 @@ export function Workspace(props: WorkspaceProps) {
                         profileId={connection.profileId}
                         prod={env === 'prod'}
                         doc={d}
+                        tabSlot={d.id === active?.id ? querySlot : null}
+                        visible={!hidden && d.id === active?.id}
+                        focusSeq={focusSeq}
                         initialTx={restarted ? closing.txOf(d.id) : undefined}
                         onPatch={docs.patchSql}
                         onTx={closing.onTx}
@@ -274,8 +291,13 @@ export function Workspace(props: WorkspaceProps) {
               </ErrorBoundary>
             </div>
           ))}
-          {!active && (
-            <div className="empty muted">Откройте объект из дерева или новый SQL-редактор</div>
+          {docs.loaded && !active && (
+            <EmptyWorkspace
+              onNewSql={newSql}
+              onNewScript={newScript}
+              onOpenScript={openScriptFile}
+              onSearch={openSearch}
+            />
           )}
         </div>
       </div>

@@ -238,6 +238,7 @@ export function useDocs(profileId: string) {
 
   return {
     docs,
+    loaded,
     active,
     setActiveId,
     openObject,
