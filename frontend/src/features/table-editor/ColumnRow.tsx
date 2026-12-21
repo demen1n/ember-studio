@@ -1,5 +1,6 @@
 import { memo } from 'react';
 
+import type { KeyMark } from './columnView';
 import { type Column, typeText } from './model';
 import { Icon } from '../../shared/Icon';
 
@@ -10,6 +11,7 @@ export interface RowHandlers {
   rename: (i: number, name: string) => void;
   patch: (i: number, p: Partial<Column>) => void;
   remove: (i: number) => void;
+  menu: (i: number, x: number, y: number) => void;
   dragStart: (i: number) => void;
   dragEnd: () => void;
   drop: (i: number) => void;
@@ -19,6 +21,7 @@ interface ColumnRowProps {
   c: Column;
   i: number; // index in the table, not in the filtered list
   state: string; // new, changed or ""
+  keys: KeyMark[] | undefined;
   selected: boolean;
   dragged: boolean;
   draggable: boolean;
@@ -29,6 +32,7 @@ export const ColumnRow = memo(function ColumnRow({
   c,
   i,
   state,
+  keys,
   selected,
   dragged,
   draggable,
@@ -47,6 +51,11 @@ export const ColumnRow = memo(function ColumnRow({
       onDrop={() => {
         h.drop(i);
       }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        h.select(i);
+        h.menu(i, e.clientX, e.clientY);
+      }}
     >
       <td
         className={draggable ? 'drag' : 'drag off'}
@@ -62,7 +71,14 @@ export const ColumnRow = memo(function ColumnRow({
         <Icon name="grip" size={14} />
       </td>
       <td className="muted num">{i + 1}</td>
-      <td>
+      <td className="keys">
+        {keys?.map((k) => (
+          <span key={k.name} className={`key-mark ${k.kind.toLowerCase()}`} title={k.hint}>
+            {k.kind}
+          </span>
+        ))}
+      </td>
+      <td className="name">
         <input
           value={c.name}
           onChange={(e) => {
@@ -72,6 +88,9 @@ export const ColumnRow = memo(function ColumnRow({
       </td>
       <td className="type" title={type}>
         {type}
+      </td>
+      <td className="type" title={c.domain}>
+        {c.domain}
       </td>
       <td className="center">
         <input
@@ -101,19 +120,6 @@ export const ColumnRow = memo(function ColumnRow({
             h.patch(i, { description: e.target.value });
           }}
         />
-      </td>
-      <td>
-        <button
-          type="button"
-          className="icon"
-          title="Удалить столбец"
-          onClick={(e) => {
-            e.stopPropagation();
-            h.remove(i);
-          }}
-        >
-          <Icon name="close" size={14} />
-        </button>
       </td>
     </tr>
   );

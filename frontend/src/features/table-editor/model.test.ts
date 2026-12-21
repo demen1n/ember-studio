@@ -42,7 +42,7 @@ test.each<[string, Column]>([
   ['CHAR(5) WIN1251', column({}, { name: 'CHAR', length: 5, charset: 'WIN1251' })],
   ['BLOB BINARY', column({}, { name: 'BLOB' })],
   ['BLOB TEXT UTF8', column({}, { name: 'BLOB', subType: 'TEXT', charset: 'UTF8' })],
-  ['D_NAME', column({ domain: 'D_NAME' }, { name: 'VARCHAR', length: 20 })],
+  ['VARCHAR(20)', column({ domain: 'D_NAME' }, { name: 'VARCHAR', length: 20 })],
   ['COMPUTED BY (A + B)', column({ computed: 'A + B', domain: 'D_NAME' })],
 ])('typeText %s', (want, c) => {
   expect(typeText(c)).toBe(want);

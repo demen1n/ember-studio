@@ -1,5 +1,5 @@
 import type { api } from '../../wailsjs/go/models';
-import { collations, type Column, type Identity } from './model';
+import { collations, type Column, type Identity, type TypeSpec } from './model';
 import { TypeEditor } from './TypeEditor';
 
 interface ColumnDetailsProps {
@@ -23,6 +23,12 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
     }
     set({ identity: { always: false, start: 1, increment: 1, ...c.identity, ...patch } });
   };
+  // A column on a domain takes the domain's type: the grid shows it, and
+  // the same domain chosen again changes nothing.
+  const setDomain = (name: string) => {
+    const d = info.domains.find((x) => x.name === name);
+    set({ computed: '', domain: name, ...(d && { type: structuredClone<TypeSpec>(d.type) }) });
+  };
   const computed = c.computed !== '';
   const textType =
     !c.domain && (['CHAR', 'VARCHAR'].includes(c.type.name) || c.type.subType === 'TEXT');
@@ -37,7 +43,7 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
             const v = e.target.value;
             if (v === 'computed')
               set({ computed: c.computed || '1', domain: '', identity: undefined });
-            else if (v === 'domain') set({ computed: '', domain: info.domains[0] ?? '' });
+            else if (v === 'domain') setDomain(info.domains[0]?.name ?? '');
             else set({ computed: '', domain: '' });
           }}
         >
@@ -54,13 +60,15 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
           <select
             value={c.domain}
             onChange={(e) => {
-              set({ domain: e.target.value });
+              setDomain(e.target.value);
             }}
           >
-            {!info.domains.includes(c.domain) && <option value={c.domain}>{c.domain}</option>}
+            {!info.domains.some((d) => d.name === c.domain) && (
+              <option value={c.domain}>{c.domain}</option>
+            )}
             {info.domains.map((d) => (
-              <option key={d} value={d}>
-                {d}
+              <option key={d.name} value={d.name}>
+                {d.name}
               </option>
             ))}
           </select>

@@ -103,10 +103,10 @@ export const blankColumn = (name: string): Column => ({
   description: '',
 });
 
-// typeText shows a column type in the grid.
+// typeText shows a column type in the grid. A column on a domain has the
+// domain's type: the domain has a column of its own.
 export function typeText(c: Column): string {
   if (c.computed) return `COMPUTED BY (${c.computed})`;
-  if (c.domain) return c.domain;
   const t = c.type;
   switch (t.name) {
     case 'NUMERIC':

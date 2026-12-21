@@ -119,6 +119,13 @@ var fixedTypes = map[int]string{
 	fbtypes.CodeTimestampTZ: "TIMESTAMP WITH TIME ZONE",
 }
 
+// DomainType is the type of domain d as a column on it has it: a column on
+// a domain keeps the domain's type, so choosing the domain changes nothing
+// in the ALTER.
+func DomainType(d *meta.Domain, dbCharset string) TypeSpec {
+	return specOf(d.Type, dbCharset)
+}
+
 // specOf converts a stored type. The character set is kept only when it
 // differs from the database default.
 func specOf(dt meta.DataType, dbCharset string) TypeSpec {

@@ -208,6 +208,8 @@ button:hover:not(:disabled) {
     .data-toolbar,
     .routine-toolbar,
     .te-actions,
+    .te-def,
+    .te-add,
     .monitor-view > .te-line,
     .query-grid-footer,
     .history-actions
@@ -218,7 +220,9 @@ button:hover:not(:disabled) {
   border-color: transparent;
 }
 
-:where(.sql-toolbar, .data-toolbar, .routine-toolbar, .te-line, .te-actions) button > .icon-svg {
+:where(.sql-toolbar, .data-toolbar, .routine-toolbar, .te-line, .te-actions, .te-def, .te-add)
+  button
+  > .icon-svg {
   margin-left: -2px;
 }
 
@@ -2169,7 +2173,7 @@ body.dragging {
 }
 
 .te-grid td {
-  height: 26px;
+  height: 22px;
   padding: 0 4px;
   border-bottom: 1px solid var(--row-border);
   overflow: hidden;
@@ -2179,6 +2183,8 @@ body.dragging {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  height: 20px;
+  padding-block: 0;
 }
 
 /* A cell is text until it is edited: a frame in every cell hid the names. */
@@ -2229,11 +2235,11 @@ body.dragging {
   background: var(--selected);
 }
 
-.te-grid tr.new td:nth-child(3) {
+.te-grid tr.new td.name {
   box-shadow: inset 3px 0 var(--ok);
 }
 
-.te-grid tr.changed td:nth-child(3) {
+.te-grid tr.changed td.name {
   box-shadow: inset 3px 0 var(--changed);
 }
 
@@ -2242,6 +2248,7 @@ body.dragging {
 }
 
 .te-actions,
+.te-def,
 .te-line {
   display: flex;
   flex-wrap: wrap;
@@ -2252,6 +2259,52 @@ body.dragging {
 
 .te-removed {
   color: var(--error);
+}
+
+/* The definition of the selected column, as in CREATE TABLE. */
+.te-def {
+  flex-wrap: nowrap;
+  min-height: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.te-def-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono, monospace);
+  user-select: text;
+}
+
+/* Keys are not a state: one quiet colour, the primary key in bold. */
+.te-grid td.keys {
+  white-space: nowrap;
+}
+
+.key-mark {
+  margin-right: 3px;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.key-mark.pk {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.te-grid tr.te-add td {
+  border-bottom: none;
+}
+
+.te-grid tr.te-add:hover {
+  background: none;
+}
+
+.te-list:focus {
+  outline: none;
 }
 
 .te-details {
@@ -2431,12 +2484,6 @@ button.link:hover {
   width: 100%;
   font-family: var(--mono, monospace);
   resize: vertical;
-}
-
-.key-mark {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--warn);
 }
 
 .te-empty {
