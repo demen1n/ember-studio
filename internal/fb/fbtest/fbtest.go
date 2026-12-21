@@ -81,11 +81,7 @@ func CreateDB(ctx context.Context, t testing.TB, srv Server, charset string) fb.
 		Charset:  charset,
 	}
 	require.NoError(t, fb.CreateDatabase(ctx, p))
-	t.Cleanup(func() {
-		if err := fb.DropDatabase(context.WithoutCancel(ctx), p); err != nil {
-			t.Errorf("drop the test database: %v", err)
-		}
-	})
+	t.Cleanup(func() { dropDB(context.WithoutCancel(ctx), t, p) })
 	return p
 }
 
