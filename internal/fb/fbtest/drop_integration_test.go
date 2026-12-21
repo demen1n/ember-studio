@@ -46,7 +46,7 @@ func TestDropWaitsForRelease(t *testing.T) {
 			err = fb.DropDatabase(ctx, p)
 			require.Error(t, err)
 			assert.True(t, inUse(err), "%v", err)
-			assert.Regexp(t, `^id=\d+ state=\d+ since=\S+ transactions=1 active_statements=0$`, attachments(ctx, p))
+			assert.Regexp(t, `^id=\d+ state=\d+ since=\S+ transactions=1 active_statements=0 tx=\[isolation=\d read_only=1\] last_sql=""$`, attachments(ctx, p))
 
 			// This one before the drop of CreateDB, which finds the
 			// database in use and waits for the close.

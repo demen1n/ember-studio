@@ -19,9 +19,9 @@ const objInUse = 335544453
 
 const (
 	// dropWait bounds the wait for attachments that are closed on our side
-	// but not yet on the server: one dropped without a detach (the driver
-	// does so after an interrupted exchange) is released in the server's
-	// own time, and under load that time is not zero.
+	// but not yet on the server: a background read that gives up on the
+	// server drops its socket (fb.Conn.Background), and the server releases
+	// such an attachment in its own time.
 	dropWait = 10 * time.Second
 	dropPoll = 200 * time.Millisecond
 )
@@ -84,13 +84,16 @@ func attachments(ctx context.Context, p fb.Params) string {
 
 	var out []string
 	for rows.Next() {
-		var id, state, txs, active int64
-		var at time.Time
-		if err := rows.Scan(&id, &state, &at, &txs, &active); err != nil {
+		var (
+			id, state, txs, active int64
+			at                     time.Time
+			txMode, sqlText        string
+		)
+		if err := rows.Scan(&id, &state, &at, &txs, &active, &txMode, &sqlText); err != nil {
 			return fmt.Sprintf("(not read: %v)", err)
 		}
-		out = append(out, fmt.Sprintf("id=%d state=%d since=%s transactions=%d active_statements=%d",
-			id, state, at.Format("15:04:05.000"), txs, active))
+		out = append(out, fmt.Sprintf("id=%d state=%d since=%s transactions=%d active_statements=%d tx=[%s] last_sql=%q",
+			id, state, at.Format("15:04:05.000"), txs, active, txMode, sqlText))
 	}
 	if err := rows.Err(); err != nil {
 		return fmt.Sprintf("(not read: %v)", err)
@@ -101,8 +104,17 @@ func attachments(ctx context.Context, p fb.Params) string {
 	return strings.Join(out, "; ")
 }
 
+// attachmentsQuery: besides the counts, the mode of the oldest transaction
+// (isolation, read-only) and the text of the last statement tell which
+// part of the code holds the attachment. The text is of a test database.
 const attachmentsQuery = `select a.mon$attachment_id, a.mon$state, a.mon$timestamp,
        (select count(*) from mon$transactions t where t.mon$attachment_id = a.mon$attachment_id),
-       (select count(*) from mon$statements s where s.mon$attachment_id = a.mon$attachment_id and s.mon$state = 1)
+       (select count(*) from mon$statements s where s.mon$attachment_id = a.mon$attachment_id and s.mon$state = 1),
+       coalesce((select first 1 'isolation=' || t.mon$isolation_mode || ' read_only=' || t.mon$read_only
+                   from mon$transactions t where t.mon$attachment_id = a.mon$attachment_id
+                  order by t.mon$transaction_id), ''),
+       coalesce((select first 1 cast(substring(s.mon$sql_text from 1 for 200) as varchar(200))
+                   from mon$statements s where s.mon$attachment_id = a.mon$attachment_id
+                  order by s.mon$timestamp desc nulls last, s.mon$statement_id desc), '')
   from mon$attachments a
  where a.mon$attachment_id <> current_connection and a.mon$system_flag = 0`
