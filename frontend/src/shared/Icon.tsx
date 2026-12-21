@@ -105,8 +105,9 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   );
 }
 
-// Mark is the logo for small sizes: a flame cut into the disks of a
-// database. The picture from docs/logo.png is unreadable below 64 px.
+// Mark is the logo: a flame cut into the disks of a database. The app icon
+// and docs/logo.svg are the same drawing, with the gaps cut out instead of
+// drawn in the colour of the bar.
 export function Mark({ size = 18 }: { size?: number }) {
   return (
     <svg className="mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
