@@ -1,11 +1,21 @@
-import { type Dispatch, type SetStateAction, useMemo, useRef, useState } from 'react';
+import {
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
+import { ContextMenu, type MenuItem } from '../../shared/ContextMenu';
 import { startDrag } from '../../shared/drag';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import type { api } from '../../wailsjs/go/models';
 import { ColumnDetails } from './ColumnDetails';
 import { ColumnRow, type RowHandlers } from './ColumnRow';
+import { ColumnsBar } from './ColumnsBar';
+import { columnDefinition, keyMarks } from './columnView';
 import { blankColumn, type Column, columnState, moved, type Table, uniqueName } from './model';
 import { Icon } from '../../shared/Icon';
 
@@ -37,10 +47,12 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
   const [selected, setSelected] = useState(0);
   const [dragged, setDragged] = useState<number>();
   const dragFrom = useRef<number>(undefined);
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = useState<string>(); // undefined: no search
+  const [menu, setMenu] = useState<{ i: number; x: number; y: number }>();
 
   const [nameW, setNameW] = useStoredSize('te.name', 190, 80, 600);
   const [typeW, setTypeW] = useStoredSize('te.type', 150, 80, 600);
+  const [domainW, setDomainW] = useStoredSize('te.domain', 120, 60, 600);
   const [defW, setDefW] = useStoredSize('te.default', 110, 60, 600);
   const [sideW, setSideW] = useStoredSize('te.side', 300, 240, 800);
   const [sideOpen, setSideOpen] = useStoredFlag('te.side', true);
@@ -65,6 +77,9 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
         update((t) => ({ ...t, columns: t.columns.filter((_, j) => j !== i) }));
         setSelected((s) => (s > i ? s - 1 : s));
       },
+      menu: (i, x, y) => {
+        setMenu({ i, x, y });
+      },
       dragStart: (i) => {
         dragFrom.current = i;
         setDragged(i);
@@ -84,35 +99,72 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
     };
   }, [setTable]);
 
-  const add = () => {
-    setTable(
-      (t) =>
-        t && {
-          ...t,
-          columns: [
-            ...t.columns,
-            blankColumn(
-              uniqueName(
-                'FIELD_',
-                t.columns.map((c) => c.name),
-              ),
-            ),
-          ],
-        },
-    );
-    setSelected(cols.length);
-    setFilter('');
+  // add puts a new column after column i, or at the end.
+  const add = (after = cols.length - 1) => {
+    const at = Math.min(after + 1, cols.length);
+    setTable((t) => {
+      if (!t) return t;
+      const name = uniqueName(
+        'FIELD_',
+        t.columns.map((c) => c.name),
+      );
+      const columns = [...t.columns];
+      columns.splice(at, 0, blankColumn(name));
+      return { ...t, columns };
+    });
+    setSelected(at);
+    setFilter(undefined);
   };
   const restore = (o: Column) => {
     setTable((t) => t && { ...t, columns: [...t.columns, o] });
   };
 
-  // Drag handle, number, NOT NULL and delete; the description gets the rest.
-  const fixedW = 18 + 40 + 84 + 28;
+  // Insert adds a column after the selected one, Ctrl+Delete drops it,
+  // Ctrl+F searches. In a field too: Ctrl+Delete there would delete a word.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Insert' && !e.ctrlKey && !e.shiftKey && !e.altKey) add(sel);
+    else if (e.key === 'Delete' && e.ctrlKey && current) h.remove(sel);
+    else if (e.key.toLowerCase() === 'f' && e.ctrlKey) setFilter(filter ?? '');
+    else return;
+    e.preventDefault();
+  };
+
+  const menuItems = (i: number): MenuItem[] => {
+    const c = cols[i];
+    return [
+      {
+        label: 'Добавить столбец после',
+        hint: 'Insert',
+        onClick: () => {
+          add(i);
+        },
+      },
+      {
+        label: 'Копировать определение',
+        disabled: !c,
+        onClick: () => {
+          if (c) void navigator.clipboard.writeText(columnDefinition(c));
+        },
+      },
+      {
+        label: 'Удалить столбец',
+        hint: 'Ctrl+Del',
+        danger: true,
+        divider: true,
+        onClick: () => {
+          h.remove(i);
+        },
+      },
+    ];
+  };
+
+  // Drag handle, number, keys and NOT NULL; the description gets the rest.
+  const fixedW = 18 + 36 + 48 + 76;
   const descMinW = 150;
-  const q = filter.trim().toUpperCase();
+  const q = (filter ?? '').trim().toUpperCase();
   const shown = cols.map((c, i) => ({ c, i })).filter(({ c }) => q === '' || c.name.includes(q));
   const removed = base?.columns.filter((o) => !cols.some((c) => c.origName === o.name)) ?? [];
+  const marks = useMemo(() => keyMarks(table), [table]);
 
   const resizer = (width: number, set: (n: number) => void) => (
     <span
@@ -127,79 +179,47 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
 
   return (
     <div className="te-columns">
-      <div className="te-list">
-        <div className="te-actions">
-          <input
-            className="te-filter"
-            placeholder="Поиск столбца"
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value);
-            }}
-          />
-          <span className="muted">
-            {q === ''
-              ? `${String(cols.length)} столбцов`
-              : `${String(shown.length)} из ${String(cols.length)}`}
-          </span>
-          <button type="button" onClick={add}>
-            <Icon name="plus" />
-            Столбец
-          </button>
-          <button
-            type="button"
-            className="te-side-toggle"
-            title={sideOpen ? 'Скрыть свойства столбца' : 'Показать свойства столбца'}
-            onClick={() => {
-              setSideOpen(!sideOpen);
-            }}
-          >
-            {!sideOpen && <Icon name="left" />}
-            Свойства
-            {sideOpen && <Icon name="right" />}
-          </button>
-          {removed.length > 0 && (
-            <span className="te-removed">
-              удаляются:{' '}
-              {removed.map((o) => (
-                <button
-                  key={o.name}
-                  type="button"
-                  className="link"
-                  title="Вернуть столбец"
-                  onClick={() => {
-                    restore(o);
-                  }}
-                >
-                  {o.name}
-                  <Icon name="rollback" size={14} />
-                </button>
-              ))}
-            </span>
-          )}
-        </div>
+      <div className="te-list" tabIndex={-1} onKeyDown={onKey}>
+        <ColumnsBar
+          current={current}
+          filter={filter}
+          onFilter={setFilter}
+          shown={shown.length}
+          total={cols.length}
+          removed={removed}
+          onRestore={restore}
+          sideOpen={sideOpen}
+          onSide={() => {
+            setSideOpen(!sideOpen);
+          }}
+        />
         <div className="te-scroll">
-          <table className="te-grid" style={{ minWidth: fixedW + nameW + typeW + defW + descMinW }}>
+          <table
+            className="te-grid"
+            style={{ minWidth: fixedW + nameW + typeW + domainW + defW + descMinW }}
+          >
             <colgroup>
               <col style={{ width: 18 }} />
-              <col style={{ width: 40 }} />
+              <col style={{ width: 36 }} />
+              <col style={{ width: 48 }} />
               <col style={{ width: nameW }} />
               <col style={{ width: typeW }} />
-              <col style={{ width: 84 }} />
+              <col style={{ width: domainW }} />
+              <col style={{ width: 76 }} />
               <col style={{ width: defW }} />
               <col />
-              <col style={{ width: 28 }} />
             </colgroup>
             <thead>
               <tr>
                 <th />
-                <th>#</th>
+                <th className="num">#</th>
+                <th title="Ключи: PK — первичный, UQ — уникальный, FK — внешний">Ключ</th>
                 <th>Имя{resizer(nameW, setNameW)}</th>
                 <th>Тип{resizer(typeW, setTypeW)}</th>
+                <th>Домен{resizer(domainW, setDomainW)}</th>
                 <th>NOT NULL</th>
                 <th>По умолчанию{resizer(defW, setDefW)}</th>
                 <th>Описание</th>
-                <th />
               </tr>
             </thead>
             <tbody>
@@ -209,16 +229,41 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
                   c={c}
                   i={i}
                   state={columnState(c, base)}
+                  keys={marks.get(c.name)}
                   selected={i === sel}
                   dragged={i === dragged}
                   draggable={q === ''}
                   h={h}
                 />
               ))}
+              <tr className="te-add">
+                <td colSpan={9}>
+                  <button
+                    type="button"
+                    title="Добавить столбец в конец (Insert — после выбранного)"
+                    onClick={() => {
+                      add();
+                    }}
+                  >
+                    <Icon name="plus" />
+                    Столбец
+                  </button>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems(menu.i)}
+          onClose={() => {
+            setMenu(undefined);
+          }}
+        />
+      )}
       {sideOpen && (
         <>
           <Splitter size={sideW} onResize={setSideW} after />

@@ -18,9 +18,16 @@ type TableEditorInfo struct {
 	Charset  string         `json:"charset"` // default character set of the database
 	ReadOnly bool           `json:"readOnly"`
 	Types    []ddl.TypeInfo `json:"types"` // available on the server
-	Domains  []string       `json:"domains"`
+	Domains  []DomainInfo   `json:"domains"`
 	Charsets []meta.Charset `json:"charsets"`
 	Tables   []string       `json:"tables"` // targets of foreign keys
+}
+
+// DomainInfo is a user domain and its type, shown next to the domain name
+// in the table editor.
+type DomainInfo struct {
+	Name string       `json:"name"`
+	Type ddl.TypeSpec `json:"type"`
 }
 
 // TableEditorInfo returns the lists of the table editor for a connection.
@@ -37,7 +44,7 @@ func (a *App) TableEditorInfo(connID string) (_ TableEditorInfo, err error) {
 	}
 	info := TableEditorInfo{
 		Major: sess.conn.Info().Version.Major, Charset: s.Charset, ReadOnly: sess.conn.ReadOnly(),
-		Charsets: s.Charsets, Domains: []string{}, Tables: []string{}, Types: []ddl.TypeInfo{},
+		Charsets: s.Charsets, Domains: []DomainInfo{}, Tables: []string{}, Types: []ddl.TypeInfo{},
 	}
 	for _, t := range ddl.Types {
 		if t.Since <= info.Major {
@@ -46,7 +53,7 @@ func (a *App) TableEditorInfo(connID string) (_ TableEditorInfo, err error) {
 	}
 	for _, d := range s.Domains {
 		if !d.System {
-			info.Domains = append(info.Domains, d.Name)
+			info.Domains = append(info.Domains, DomainInfo{Name: d.Name, Type: ddl.DomainType(d, s.Charset)})
 		}
 	}
 	for _, t := range s.Tables {

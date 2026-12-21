@@ -104,3 +104,46 @@ func TestDropWaitsForData(t *testing.T) {
 	assert.True(t, finished.After(at), "the drop waits for the transaction")
 	ui.waitMetaChanged(t) // the reload would keep the database in use
 }
+
+func TestTableEditorDomainType(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+	ui := &recordUI{}
+	app.ui = ui
+
+	const ddlText = "CREATE DOMAIN D_MONEY AS NUMERIC(15,2);\n" +
+		"CREATE DOMAIN D_NAME AS VARCHAR(40);\n" +
+		"CREATE TABLE PRICED (AMOUNT D_MONEY, TITLE D_NAME);\n"
+	_, _, done := runScript(t, app, ui, conn.ID, ddlText, script.Options{AutoDDL: true})
+	require.Zero(t, done.Failed, done.Error)
+
+	info, err := app.TableEditorInfo(conn.ID)
+	require.NoError(t, err)
+	types := map[string]ddl.TypeSpec{}
+	for _, d := range info.Domains {
+		types[d.Name] = d.Type
+	}
+	assert.Equal(t, ddl.TypeSpec{Name: "NUMERIC", Precision: 15, Scale: 2}, types["D_MONEY"])
+
+	orig, err := app.OpenTable(conn.ID, "PRICED")
+	require.NoError(t, err)
+	for _, c := range orig.Columns {
+		assert.Equal(t, types[c.Domain], c.Type, "%s has the type of its domain", c.Name)
+	}
+
+	// choosing the domain a column already has, with the type the editor
+	// takes from the list, changes nothing
+	edited := *orig
+	edited.Columns = append([]ddl.Column{}, orig.Columns...)
+	edited.Columns[1].Domain, edited.Columns[1].Type = "D_NAME", types["D_NAME"]
+	plan, err := app.PlanTable(conn.ID, orig, edited)
+	require.NoError(t, err)
+	assert.Empty(t, plan.Plan.Statements)
+
+	// moving a column to another domain is one ALTER ... TYPE domain
+	edited.Columns[0].Domain, edited.Columns[0].Type = "D_NAME", types["D_NAME"]
+	plan, err = app.PlanTable(conn.ID, orig, edited)
+	require.NoError(t, err)
+	require.Len(t, plan.Plan.Statements, 1)
+	assert.Contains(t, plan.Plan.Statements[0].SQL, "TYPE D_NAME")
+}

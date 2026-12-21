@@ -1,0 +1,73 @@
+// What the grid of columns shows besides the editable fields: the marks of
+// keys and the definition of the selected column.
+import { type Column, type Table, type TypeSpec } from './model';
+
+export type KeyKind = 'PK' | 'FK' | 'UQ';
+
+export interface KeyMark {
+  kind: KeyKind;
+  name: string; // of the constraint
+  hint: string;
+}
+
+const list = (cols: string[] | null | undefined) => (cols ?? []).join(', ');
+
+// keyMarks gives, by column name, the keys the column is part of: primary
+// first, then unique, then foreign, in the order of the table.
+export function keyMarks(t: Table): Map<string, KeyMark[]> {
+  const out = new Map<string, KeyMark[]>();
+  const add = (cols: string[] | null | undefined, m: KeyMark) => {
+    for (const c of cols ?? []) out.set(c, [...(out.get(c) ?? []), m]);
+  };
+  const pk = t.primaryKey;
+  if (pk) add(pk.columns, { kind: 'PK', name: pk.name, hint: `Первичный ключ ${pk.name}` });
+  for (const k of t.uniques ?? []) {
+    add(k.columns, { kind: 'UQ', name: k.name, hint: `Уникальный ключ ${k.name}` });
+  }
+  for (const k of t.foreignKeys ?? []) {
+    const hint = `Внешний ключ ${k.name} → ${k.refTable}(${list(k.refColumns)})`;
+    add(k.columns, { kind: 'FK', name: k.name, hint });
+  }
+  return out;
+}
+
+// typeName is a type as Firebird writes it, without the character set.
+export function typeName(t: TypeSpec): string {
+  switch (t.name) {
+    case 'NUMERIC':
+    case 'DECIMAL':
+      return `${t.name}(${String(t.precision)},${String(t.scale)})`;
+    case 'DECFLOAT':
+      return `DECFLOAT(${String(t.precision)})`;
+    case 'CHAR':
+    case 'VARCHAR':
+    case 'BINARY':
+    case 'VARBINARY':
+      return `${t.name}(${String(t.length)})`;
+    case 'BLOB':
+      return `BLOB SUB_TYPE ${t.subType || 'BINARY'}`;
+    default:
+      return t.name;
+  }
+}
+
+const typeSQL = (t: TypeSpec) =>
+  t.charset ? `${typeName(t)} CHARACTER SET ${t.charset}` : typeName(t);
+
+// columnDefinition is the column as in CREATE TABLE. A column on a domain
+// shows the domain's type in a comment: that is what the server stores.
+export function columnDefinition(c: Column): string {
+  const parts = [c.name];
+  if (c.computed) {
+    parts.push(`COMPUTED BY (${c.computed})`);
+  } else {
+    parts.push(c.domain ? `${c.domain} /* ${typeSQL(c.type)} */` : typeSQL(c.type));
+    if (c.identity) {
+      parts.push(`GENERATED ${c.identity.always ? 'ALWAYS' : 'BY DEFAULT'} AS IDENTITY`);
+    }
+    if (c.default) parts.push(`DEFAULT ${c.default}`);
+    if (c.notNull && !c.identity) parts.push('NOT NULL');
+    if (c.collation) parts.push(`COLLATE ${c.collation}`);
+  }
+  return parts.join(' ');
+}
