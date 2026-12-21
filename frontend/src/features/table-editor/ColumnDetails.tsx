@@ -41,11 +41,11 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
             else set({ computed: '', domain: '' });
           }}
         >
-          <option value="type">тип</option>
+          <option value="type">Тип</option>
           <option value="domain" disabled={info.domains.length === 0}>
-            домен
+            Домен
           </option>
-          <option value="computed">вычисляемый</option>
+          <option value="computed">Вычисляемый</option>
         </select>
       </label>
       {c.domain !== '' && (
@@ -95,7 +95,7 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
               set({ collation: e.target.value });
             }}
           >
-            <option value="">по умолчанию</option>
+            <option value="">По умолчанию</option>
             {colls.map((n) => (
               <option key={n} value={n}>
                 {n}

@@ -38,7 +38,7 @@ export function RunView({ run, columns, onCancel, onSaveReport, onClose }: RunVi
             <button type="button" onClick={onSaveReport}>
               Сохранить отчёт CSV…
             </button>
-            {run.report !== '' && <span className="muted">сохранён: {run.report}</span>}
+            {run.report !== '' && <span className="muted">Сохранён: {run.report}</span>}
             {done.kept > done.errors.length && (
               <span className="muted">
                 показаны первые {done.errors.length} из {done.kept}

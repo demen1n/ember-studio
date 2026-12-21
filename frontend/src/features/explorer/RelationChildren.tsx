@@ -25,7 +25,7 @@ export function RelationChildren({ connId, revision, kind, name, onOpen }: Relat
   }, [connId, kind, name, revision]);
 
   if (error) return <div className="tree-error">{error}</div>;
-  if (!details) return <div className="tree-leaf muted">загрузка…</div>;
+  if (!details) return <div className="tree-leaf muted">Загрузка…</div>;
 
   return (
     <div className="tree-children">

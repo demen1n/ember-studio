@@ -8,8 +8,8 @@ const stats = (s: Partial<fb.Stats>) =>
 
 test('statsSummary names only what there was', () => {
   expect(statsSummary(undefined)).toBe('');
-  expect(statsSummary(stats({ fetches: 7, idxReads: 2 }))).toBe('fetches 7 · чтений по индексу 2');
+  expect(statsSummary(stats({ fetches: 7, idxReads: 2 }))).toBe('fetches 7 · indexed 2');
   expect(statsSummary(stats({ fetches: 7, seqReads: 5, reads: 1 }))).toBe(
-    'fetches 7 · чтений по индексу 0 · без индекса 5 · с диска 1',
+    'fetches 7 · indexed 0 · natural 5 · reads 1',
   );
 });

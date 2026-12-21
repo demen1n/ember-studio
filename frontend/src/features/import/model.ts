@@ -23,7 +23,7 @@ export const formats: [string, string][] = [
 export type FieldMap = Omit<importer.FieldMap, never>;
 
 export const encodings: [string, string][] = [
-  ['auto', 'определить'],
+  ['auto', 'Определить'],
   ['UTF-8', 'UTF-8'],
   ['CP1251', 'Windows-1251'],
   ['CP866', 'DOS (866)'],

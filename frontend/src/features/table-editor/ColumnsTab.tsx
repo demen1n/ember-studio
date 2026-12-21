@@ -131,7 +131,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
         <div className="te-actions">
           <input
             className="te-filter"
-            placeholder="поиск столбца"
+            placeholder="Поиск столбца"
             value={filter}
             onChange={(e) => {
               setFilter(e.target.value);
@@ -144,7 +144,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
           </span>
           <button type="button" onClick={add}>
             <Icon name="plus" />
-            столбец
+            Столбец
           </button>
           <button
             type="button"
@@ -155,7 +155,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
             }}
           >
             {!sideOpen && <Icon name="left" />}
-            свойства
+            Свойства
             {sideOpen && <Icon name="right" />}
           </button>
           {removed.length > 0 && (

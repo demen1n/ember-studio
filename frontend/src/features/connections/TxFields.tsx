@@ -57,9 +57,9 @@ export function TxFields({ tx, onChange }: TxFieldsProps) {
               });
             }}
           >
-            <option value="wait">ждать (WAIT)</option>
-            <option value="timeout">ждать не дольше…</option>
-            <option value="nowait">сразу ошибка (NO WAIT)</option>
+            <option value="wait">Ждать (WAIT)</option>
+            <option value="timeout">Ждать не дольше…</option>
+            <option value="nowait">Сразу ошибка (NO WAIT)</option>
           </select>
         </label>
         {wait === 'timeout' && (

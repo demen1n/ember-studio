@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
+import { useDateFormat } from '../../app/settings';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredSize } from '../../shared/useStoredSize';
 import { attachmentColumns, statementColumns, transactionColumns } from './columns';
+import { showDate } from '../results/dates';
 import { DatabaseInfo } from './DatabaseInfo';
 import { stateActive } from './format';
 import { MonitorGrid } from './MonitorGrid';
@@ -34,6 +36,7 @@ const intervals = [0, 5, 15, 60];
 // MonitorView shows what happens in the database: connections, open
 // transactions and statements, and stops them.
 export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProps) {
+  const dateFormat = useDateFormat();
   const [tab, setTab] = useState<Tab>('attachments');
   const [interval, setInterval] = useState(0);
   const [activeOnly, setActiveOnly] = useState(false);
@@ -99,7 +102,7 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
           Обновить
         </button>
         <label className="check">
-          обновлять
+          Обновлять
           <select
             value={interval}
             title="Снимок на нагруженном сервере стоит заметной работы; скрытая вкладка не обновляется"
@@ -109,7 +112,7 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
           >
             {intervals.map((n) => (
               <option key={n} value={n}>
-                {n === 0 ? 'вручную' : `каждые ${String(n)} с`}
+                {n === 0 ? 'Вручную' : `Каждые ${String(n)} с`}
               </option>
             ))}
           </select>
@@ -124,7 +127,7 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
                   setActiveOnly(e.target.checked);
                 }}
               />
-              только активные
+              Только активные
             </label>
             <label className="check" title="Сборщик мусора и запись кэша сервера">
               <input
@@ -134,7 +137,7 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
                   setSystem(e.target.checked);
                 }}
               />
-              служебные
+              Служебные
             </label>
             {only === undefined ? (
               <button
@@ -197,12 +200,12 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
             className="muted"
             title="Время сервера. Без прав администратора сервер показывает только подключения того же пользователя"
           >
-            на {snapshot.taken}
+            на {showDate(snapshot.taken, dateFormat)}
           </span>
         )}
       </div>
       {error && <div className="tree-error">{error}</div>}
-      {!snapshot && !error && <div className="empty muted">загрузка…</div>}
+      {!snapshot && !error && <div className="empty muted">Загрузка…</div>}
       {snapshot && tab === 'database' && <DatabaseInfo db={snapshot.database} />}
       {snapshot && tab !== 'database' && (
         <div className="monitor-grid">

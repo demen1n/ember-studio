@@ -2,7 +2,7 @@ import type { ColDef, GridApi, RowClassRules } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useMemo, useRef, useState } from 'react';
 
-import { useGridTheme } from '../../app/grid';
+import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 
@@ -209,7 +209,7 @@ export function DataGrid(props: DataGridProps) {
               }}
             >
               <Icon name="plus" />
-              строка
+              Строка
             </button>
             <button
               type="button"
@@ -281,7 +281,7 @@ export function DataGrid(props: DataGridProps) {
         </button>
         {txOpen !== undefined && (
           <>
-            <span className="tx-state">{txOpen ? 'транзакция открыта' : 'нет транзакции'}</span>
+            <span className="tx-state">{txOpen ? 'Транзакция открыта' : 'Нет транзакции'}</span>
             <button
               type="button"
               disabled={!txOpen || ed.busy}
@@ -300,6 +300,7 @@ export function DataGrid(props: DataGridProps) {
       </div>
       <div className="query-grid-body">
         <AgGridReact<DataRow>
+          localeText={gridLocale}
           theme={gridTheme}
           columnDefs={columnDefs}
           rowData={ed.rows}

@@ -25,7 +25,7 @@ export function CompareOptionsBar({ options: o, onChange }: CompareOptionsBarPro
               onChange({ ...o, kinds: all ? [] : kindTitles.map(([k]) => k) });
             }}
           />{' '}
-          все
+          Все
         </label>
         {kindTitles.map(([k, title]) => (
           <label key={k} className="chip">
@@ -48,7 +48,7 @@ export function CompareOptionsBar({ options: o, onChange }: CompareOptionsBarPro
             onChange({ ...o, ignorePositions: e.target.checked });
           }}
         />{' '}
-        не учитывать порядок столбцов
+        Не учитывать порядок столбцов
       </label>
       <label>
         <input
@@ -58,7 +58,7 @@ export function CompareOptionsBar({ options: o, onChange }: CompareOptionsBarPro
             onChange({ ...o, descriptions: e.target.checked });
           }}
         />{' '}
-        сравнивать описания
+        Сравнивать описания
       </label>
       <label title="Изменения типов, которые могут потерять данные, скрипт перечислит, но не выполнит">
         <input
@@ -68,7 +68,7 @@ export function CompareOptionsBar({ options: o, onChange }: CompareOptionsBarPro
             onChange({ ...o, safeTypes: e.target.checked });
           }}
         />{' '}
-        в скрипте только безопасные изменения типов
+        В скрипте только безопасные изменения типов
       </label>
     </div>
   );

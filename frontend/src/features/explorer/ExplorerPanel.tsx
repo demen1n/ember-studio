@@ -42,7 +42,7 @@ export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
         </button>
       </div>
       {ex.error && <div className="tree-error">{ex.error}</div>}
-      {ex.loading && <div className="muted explorer-loading">загрузка метаданных…</div>}
+      {ex.loading && <div className="muted explorer-loading">Загрузка метаданных…</div>}
       <ExplorerTree
         connId={connId}
         revision={ex.revision}

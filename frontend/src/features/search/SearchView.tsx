@@ -136,7 +136,7 @@ export function SearchView({ connId, connections, onOpen }: SearchViewProps) {
         </div>
       </form>
       {s.error && <div className="tree-error">{s.error}</div>}
-      {s.busy && <div className="muted search-status">поиск…</div>}
+      {s.busy && <div className="muted search-status">Поиск…</div>}
       {s.results && !s.busy && (
         <div className="muted search-status">
           {s.results.length === 0

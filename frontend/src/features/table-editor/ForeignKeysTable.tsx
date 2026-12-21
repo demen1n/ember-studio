@@ -79,7 +79,7 @@ export function ForeignKeysTable(props: ForeignKeysTableProps) {
                   patch(i, { refTable: e.target.value });
                 }}
               >
-                <option value="">таблица…</option>
+                <option value="">Таблица…</option>
                 {!tables.includes(k.refTable) && k.refTable && (
                   <option value={k.refTable}>{k.refTable}</option>
                 )}
@@ -92,7 +92,7 @@ export function ForeignKeysTable(props: ForeignKeysTableProps) {
             </td>
             <td>
               <input
-                placeholder="первичный ключ"
+                placeholder="Первичный ключ"
                 title="Через запятую; пусто — первичный ключ таблицы"
                 value={(k.refColumns ?? []).join(', ')}
                 onChange={(e) => {

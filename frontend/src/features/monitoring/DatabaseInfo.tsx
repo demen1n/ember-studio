@@ -1,4 +1,7 @@
+import { useDateFormat } from '../../app/settings';
 import type { monitor } from '../../wailsjs/go/models';
+import { statTerms } from '../../shared/statTerms';
+import { showDate } from '../results/dates';
 import { numberText } from './format';
 
 const backupStates = ['обычное', 'файл заморожен (nbackup)', 'слияние после nbackup'];
@@ -7,11 +10,12 @@ const megabytes = (bytes: number) => `${numberText(Math.round(bytes / 1024 / 102
 
 // DatabaseInfo shows the state of the database and its transaction counters.
 export function DatabaseInfo({ db }: { db: monitor.Database }) {
+  const dateFormat = useDateFormat();
   const rows: [string, string, string?][] = [
     ['Размер', megabytes(db.pageSize * db.pages)],
     ['Размер страницы', numberText(db.pageSize)],
     ['Страниц в кэше', numberText(db.pageBuffers)],
-    ['Создана', db.created],
+    ['Создана', showDate(db.created, dateFormat)],
     ['Следующая транзакция', numberText(db.nextTransaction)],
     ['Старейшая (OIT)', numberText(db.oldestTransaction)],
     ['Старейшая активная (OAT)', numberText(db.oldestActive)],
@@ -25,9 +29,11 @@ export function DatabaseInfo({ db }: { db: monitor.Database }) {
     ['Forced writes', db.forcedWrites ? 'включены' : 'выключены'],
     ['Режим', db.readOnly ? 'только чтение' : 'чтение и запись'],
     ['Состояние файла', backupStates[db.backupState] ?? String(db.backupState)],
-    ['Страниц прочитано с диска', numberText(db.stats.reads)],
-    ['Страниц записано на диск', numberText(db.stats.writes)],
-    ['Страниц взято из кэша', numberText(db.stats.fetches)],
+    ...(['fetches', 'reads', 'marks', 'writes'] as const).map((k): [string, string, string] => [
+      statTerms[k].title,
+      numberText(db.stats[k]),
+      statTerms[k].hint,
+    ]),
   ];
   return (
     <dl className="monitor-database">

@@ -150,7 +150,7 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
         )}
         {c.running && (
           <span className="muted">
-            {file ? 'выполняю скрипт во временной базе…' : 'читаю метаданные обеих баз…'}
+            {file ? 'Выполняю скрипт во временной базе…' : 'Читаю метаданные обеих баз…'}
           </span>
         )}
         {!c.running && c.report && (

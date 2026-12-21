@@ -40,7 +40,7 @@ export function IndexRow(props: IndexRowProps) {
       <td />
       <NameCell
         value={ix.name}
-        placeholder="имя"
+        placeholder="Имя"
         onChange={(name) => {
           onChange({ ...ix, name });
         }}

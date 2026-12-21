@@ -1,18 +1,17 @@
 import type { ColDef } from 'ag-grid-community';
 
+import { getSettings } from '../../app/settings';
 import type { monitor } from '../../wailsjs/go/models';
+import { statTerms, type StatKey } from '../../shared/statTerms';
+import { showDate } from '../results/dates';
 import { ageText, numberText, stateText } from './format';
 
 type WithStats = { stats: monitor.Stats };
 
-const stat = <T extends WithStats>(
-  key: keyof monitor.Stats,
-  header: string,
-  tip: string,
-): ColDef<T> => ({
+const stat = <T extends WithStats>(key: keyof monitor.Stats & StatKey): ColDef<T> => ({
   colId: key,
-  headerName: header,
-  headerTooltip: tip,
+  headerName: statTerms[key].title,
+  headerTooltip: statTerms[key].hint,
   type: 'rightAligned',
   width: 110,
   valueFormatter: (p) => (typeof p.value === 'number' ? numberText(p.value) : ''),
@@ -20,15 +19,15 @@ const stat = <T extends WithStats>(
 });
 
 const stats = <T extends WithStats>(): ColDef<T>[] => [
-  stat('reads', 'Reads', 'Страниц прочитано с диска'),
-  stat('writes', 'Writes', 'Страниц записано на диск'),
-  stat('fetches', 'Fetches', 'Страниц взято из кэша'),
-  stat('marks', 'Marks', 'Страниц изменено'),
-  stat('seqReads', 'Без индекса', 'Записей прочитано без индекса (natural)'),
-  stat('idxReads', 'По индексу', 'Записей прочитано по индексу'),
-  stat('inserts', 'Insert', 'Вставлено записей'),
-  stat('updates', 'Update', 'Изменено записей'),
-  stat('deletes', 'Delete', 'Удалено записей'),
+  stat('reads'),
+  stat('writes'),
+  stat('fetches'),
+  stat('marks'),
+  stat('idxReads'),
+  stat('seqReads'),
+  stat('inserts'),
+  stat('updates'),
+  stat('deletes'),
 ];
 
 // The columns below are in every list.
@@ -48,7 +47,13 @@ const common = {
     width: 120,
     valueFormatter: (p: { value: unknown }) => stateText(Number(p.value)),
   },
-  since: { field: 'since' as const, headerName: 'Начало', width: 155 },
+  since: {
+    field: 'since' as const,
+    headerName: 'Начало',
+    width: 155,
+    valueFormatter: (p: { value: unknown }) =>
+      typeof p.value === 'string' ? showDate(p.value, getSettings().dateFormat) : '',
+  },
   // An empty start means that nothing runs: there is no age to show.
   age: <T extends { since: string; age: number }>(): ColDef<T> => ({
     colId: 'age',

@@ -2,10 +2,11 @@ import type { ColDef, RowClassRules } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import { useGridTheme } from '../../app/grid';
+import { gridLocale, useGridTheme } from '../../app/grid';
 import { History } from '../../wailsjs/go/api/App';
 import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { statTerms } from '../../shared/statTerms';
 
 interface HistoryViewProps {
   profileId: string;
@@ -73,15 +74,15 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
       },
       num((e) => e.elapsedMs, 'мс', 'Время выполнения с первой страницей результата'),
       num((e) => (e.rows >= 0 ? e.rows : undefined), 'Строк', 'Затронуто или прочитано строк'),
-      num((e) => e.stats?.idxReads, 'По индексу', 'Записей прочитано по индексу'),
-      num((e) => e.stats?.seqReads, 'Без индекса', 'Записей прочитано без индекса (natural)'),
-      num((e) => e.stats?.inserts, 'Insert', 'Вставлено записей'),
-      num((e) => e.stats?.updates, 'Update', 'Изменено записей'),
-      num((e) => e.stats?.deletes, 'Delete', 'Удалено записей'),
-      num((e) => e.stats?.reads, 'Reads', 'Страниц прочитано с диска'),
-      num((e) => e.stats?.writes, 'Writes', 'Страниц записано на диск'),
-      num((e) => e.stats?.fetches, 'Fetches', 'Страниц взято из кэша'),
-      num((e) => e.stats?.marks, 'Marks', 'Страниц изменено'),
+      num((e) => e.stats?.idxReads, statTerms.idxReads.title, statTerms.idxReads.hint),
+      num((e) => e.stats?.seqReads, statTerms.seqReads.title, statTerms.seqReads.hint),
+      num((e) => e.stats?.inserts, statTerms.inserts.title, statTerms.inserts.hint),
+      num((e) => e.stats?.updates, statTerms.updates.title, statTerms.updates.hint),
+      num((e) => e.stats?.deletes, statTerms.deletes.title, statTerms.deletes.hint),
+      num((e) => e.stats?.reads, statTerms.reads.title, statTerms.reads.hint),
+      num((e) => e.stats?.writes, statTerms.writes.title, statTerms.writes.hint),
+      num((e) => e.stats?.fetches, statTerms.fetches.title, statTerms.fetches.hint),
+      num((e) => e.stats?.marks, statTerms.marks.title, statTerms.marks.hint),
     ],
     [],
   );
@@ -108,6 +109,7 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
       </div>
       <div className="history-grid">
         <AgGridReact<Entry>
+          localeText={gridLocale}
           theme={gridTheme}
           columnDefs={columns}
           rowData={items}

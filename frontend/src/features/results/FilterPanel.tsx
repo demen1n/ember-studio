@@ -145,7 +145,7 @@ export function FilterPanel({ columns, conds, used, onChange, onApply }: FilterP
           }}
         >
           <Icon name="plus" />
-          условие
+          Условие
         </button>
         {onApply && (
           <button type="button" className="primary" onClick={onApply}>
@@ -174,7 +174,7 @@ function WhereText({ columns, used }: { columns: query.Column[]; used: Ready[] }
     };
   }, [columns, used]);
 
-  if (used.length === 0) return <div className="filter-where muted">нет условий</div>;
+  if (used.length === 0) return <div className="filter-where muted">Нет условий</div>;
   return (
     <div className="filter-where">
       <code>WHERE {sql}</code>

@@ -56,7 +56,7 @@ export function IndicesTab({ info, table, details, onChange }: IndicesTabProps) 
       <div className="te-actions">
         <button type="button" onClick={add}>
           <Icon name="plus" />
-          индекс
+          Индекс
         </button>
       </div>
       <div className="te-scroll">

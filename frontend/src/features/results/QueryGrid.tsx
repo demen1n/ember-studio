@@ -2,7 +2,7 @@ import type { ColDef, GridApi, IDatasource } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useGridTheme } from '../../app/grid';
+import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
@@ -138,6 +138,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError, status }: Qu
       <div className="query-grid-main">
         <div className="query-grid-body">
           <AgGridReact<Row>
+            localeText={gridLocale}
             theme={gridTheme}
             columnDefs={columnDefs}
             defaultColDef={{ resizable: true, sortable: false, minWidth: 60 }}

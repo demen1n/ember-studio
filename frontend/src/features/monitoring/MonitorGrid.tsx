@@ -2,7 +2,7 @@ import type { ColDef, GridApi } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useRef } from 'react';
 
-import { useGridTheme } from '../../app/grid';
+import { gridLocale, useGridTheme } from '../../app/grid';
 import { copyCell } from '../results/copy';
 
 interface MonitorGridProps<T> {
@@ -19,6 +19,7 @@ export function MonitorGrid<T extends { id: number }>(props: MonitorGridProps<T>
   const api = useRef<GridApi<T>>(undefined);
   return (
     <AgGridReact<T>
+      localeText={gridLocale}
       theme={theme}
       columnDefs={columns}
       rowData={rows}
