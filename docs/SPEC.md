@@ -228,7 +228,7 @@ ember-studio/
 
 | Код | Тип | Примечание |
 | --- | --- | --- |
-| 7, 8, 16 | SMALLINT, INTEGER, BIGINT | `RDB$FIELD_SUB_TYPE` 1 = NUMERIC, 2 = DECIMAL; точность в `RDB$FIELD_PRECISION`, масштаб в `RDB$FIELD_SCALE` (отрицательный) |
+| 7, 8, 16 | SMALLINT, INTEGER, BIGINT | `RDB$FIELD_SUB_TYPE` 1 = NUMERIC, 2 = DECIMAL; точность в `RDB$FIELD_PRECISION`, масштаб в `RDB$FIELD_SCALE` (отрицательный). FB 3.0 у выведенного типа (вычисляемый столбец без типа) оставляет подтип 0 при ненулевом масштабе: это NUMERIC, загрузчик приводит подтип к 1, как в 4.0+ |
 | 26 | INT128 | FB4+, подтипы как выше |
 | 10, 27 | FLOAT, DOUBLE PRECISION |  |
 | 24, 25 | DECFLOAT(16), DECFLOAT(34) | FB4+ |

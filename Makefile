@@ -24,13 +24,13 @@ test-int:
 	mkdir -p $(TEST_DBDIR)
 	FB_HOME=$(FB_HOME) scripts/fb-local.sh start
 	EMBER_TEST_SERVERS=fb5=localhost:3050 EMBER_TEST_DBDIR=$(TEST_DBDIR) \
-		go test -race -tags integration -count=1 $(PKGS) ; status=$$?; \
+		go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; \
 		FB_HOME=$(FB_HOME) scripts/fb-local.sh stop; rm -rf $(TEST_DBDIR); exit $$status
 
 ## test-int-docker: the full stand (FB 5.0, 4.0, 3.0) from docker-compose.test.yml
 test-int-docker:
 	$(COMPOSE) up -d --wait
-	go test -race -tags integration -count=1 $(PKGS) ; status=$$?; $(COMPOSE) down -v; exit $$status
+	go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; $(COMPOSE) down -v; exit $$status
 
 lint:
 	golangci-lint run $(if $(TAGS),--build-tags $(call tagList,$(TAGS))) $(PKGS)

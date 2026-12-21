@@ -177,6 +177,7 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 		if err != nil {
 			return err
 		}
+		udf.typ = udf.typ.Canonical()
 		key := routineKey{pkg.String, fn}
 		owner, ok := all[key]
 		if !ok {

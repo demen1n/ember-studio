@@ -57,6 +57,21 @@ type Type struct {
 	SegmentSize int
 }
 
+// Canonical returns t as Firebird 4 and later store it. Firebird 3 leaves
+// the subtype of a scaled integer 0 when it derives the type, as for a
+// computed column declared without one; such a type is NUMERIC, and
+// re-created from DDL it gets that subtype.
+func (t Type) Canonical() Type {
+	if t.SubType != 0 || t.Scale >= 0 {
+		return t
+	}
+	switch t.Code {
+	case CodeSmallint, CodeInteger, CodeInt64, CodeInt128:
+		t.SubType = SubTypeNumeric
+	}
+	return t
+}
+
 // IsBinaryString reports whether the type is BINARY or VARBINARY.
 func (t Type) IsBinaryString() bool {
 	return (t.Code == CodeChar || t.Code == CodeVarchar) && t.SubType == SubTypeBinaryString
