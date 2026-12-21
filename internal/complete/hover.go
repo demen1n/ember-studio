@@ -3,6 +3,8 @@ package complete
 import (
 	"strconv"
 	"strings"
+
+	"github.com/demen1n/ember-studio/internal/meta"
 )
 
 const maxHoverFields = 30
@@ -15,6 +17,9 @@ func (x *Index) Hover(text string, offset int) (string, bool) {
 		return "", false
 	}
 	var b strings.Builder
+	if x.writeLocal(&b, t) {
+		return b.String(), true
+	}
 	switch {
 	case t.field != nil:
 		b.WriteString("**" + t.field.name + "** `" + t.field.typ + "`")
@@ -90,4 +95,63 @@ func kindTitle(kind string) string {
 	default:
 		return "таблица"
 	}
+}
+
+func (x *Index) writeVariable(b *strings.Builder, v *variable) {
+	b.WriteString(v.kind + " **" + v.name + "**")
+	if v.typ == "" {
+		return
+	}
+	b.WriteString(" `" + v.typ + "`")
+	if d, ok := x.domByName[v.typ]; ok {
+		b.WriteString("\n\n")
+		writeDomain(b, d)
+	}
+}
+
+func writeDomain(b *strings.Builder, d *meta.Domain) {
+	b.WriteString("домен **" + d.Name + "** `" + d.Type.SQL() + "`")
+	if d.NotNull {
+		b.WriteString(" NOT NULL")
+	}
+	if d.Default != "" {
+		b.WriteString("\n\nDEFAULT " + d.Default)
+	}
+	if d.Check != "" {
+		b.WriteString("\n\n" + d.Check)
+	}
+	writeDesc(b, d.Description)
+}
+
+// localTitle names a routine declared in the text.
+func localTitle(r *routine) string {
+	switch {
+	case r.kind == KindFunction && r.body < 0:
+		return "функция (объявление)"
+	case r.kind == KindFunction:
+		return "локальная функция"
+	case r.body < 0:
+		return "процедура (объявление)"
+	default:
+		return "локальная процедура"
+	}
+}
+
+// writeLocal describes what the text declares itself, and domains.
+func (x *Index) writeLocal(b *strings.Builder, t target) bool {
+	switch {
+	case t.v != nil:
+		x.writeVariable(b, t.v)
+	case t.sub != nil:
+		sig := t.sub.sig
+		if !strings.HasPrefix(sig, "(") {
+			sig = " " + sig
+		}
+		writeTitle(b, localTitle(t.sub), t.name, t.name, strings.TrimRight(sig, " "))
+	case t.dom != nil:
+		writeDomain(b, t.dom)
+	default:
+		return false
+	}
+	return true
 }

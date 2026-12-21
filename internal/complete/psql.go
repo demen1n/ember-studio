@@ -1,179 +1,11 @@
 package complete
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
-
-// Kinds of PSQL variables, shown as the detail of an item.
-const (
-	varInput  = "параметр"
-	varOutput = "выходной параметр"
-	varLocal  = "переменная"
-	varCursor = "курсор"
-)
-
-// variable is a parameter or a local variable of a PSQL block or routine.
-type variable struct {
-	name, typ, kind string
-}
-
-// psqlHeader returns the index of the first token after the routine name
-// of EXECUTE BLOCK, CREATE PROCEDURE, FUNCTION or TRIGGER (and the ALTER,
-// RECREATE and CREATE OR ALTER forms), and the index of the name, -1 for
-// a block. ok is false for other statements, packages included: their
-// routines are inside the body.
-func psqlHeader(toks []sqlparse.Token) (start, nameAt int, ok bool) {
-	if len(toks) >= 2 && toks[0].Is("EXECUTE") && toks[1].Is("BLOCK") {
-		return 2, -1, true
-	}
-	i := 0
-	switch {
-	case len(toks) > 2 && toks[0].Is("CREATE") && toks[1].Is("OR") && toks[2].Is("ALTER"):
-		i = 3
-	case len(toks) > 0 && (toks[0].Is("CREATE") || toks[0].Is("ALTER") || toks[0].Is("RECREATE")):
-		i = 1
-	default:
-		return 0, 0, false
-	}
-	if i+1 >= len(toks) {
-		return 0, 0, false
-	}
-	switch toks[i].Upper() {
-	case "PROCEDURE", "FUNCTION", "TRIGGER":
-		return i + 2, i + 1, true
-	}
-	return 0, 0, false
-}
-
-// scanPSQL collects the variables of a PSQL statement and the offset where
-// its body starts, after the AS of the header; -1 when it has no body.
-func scanPSQL(toks []sqlparse.Token) ([]variable, int) {
-	start, nameAt, ok := psqlHeader(toks)
-	if !ok {
-		return nil, -1
-	}
-	var vars []variable
-	for i := start; i < len(toks); i++ {
-		t := toks[i]
-		switch {
-		case t.Is("AS"):
-			return append(vars, declared(toks[i+1:])...), t.End
-		case isPunct(t, "("):
-			end := skipParens(toks, i)
-			prev := toks[i-1]
-			if prev.Is("BLOCK") || prev.Is("RETURNS") || i-1 == nameAt {
-				kind := varInput
-				if prev.Is("RETURNS") {
-					kind = varOutput
-				}
-				vars = append(vars, params(toks[i+1:max(end-1, i+1)], kind)...)
-			}
-			i = end - 1
-		}
-	}
-	return vars, -1
-}
-
-// params reads "name type [= value | DEFAULT value | NOT NULL ...], ..."
-// between the parentheses of a parameter list.
-func params(toks []sqlparse.Token, kind string) []variable {
-	var out []variable
-	for _, item := range splitTop(toks) {
-		if len(item) == 0 {
-			continue
-		}
-		if n, ok := name(item[0]); ok {
-			out = append(out, variable{name: n, typ: typeText(item[1:]), kind: kind})
-		}
-	}
-	return out
-}
-
-// declared reads DECLARE [VARIABLE] name type ...; and DECLARE name CURSOR
-// of a body. Subroutines (DECLARE PROCEDURE, FUNCTION) are skipped.
-func declared(toks []sqlparse.Token) []variable {
-	var out []variable
-	for i := 0; i+1 < len(toks); i++ {
-		if !toks[i].Is("DECLARE") {
-			continue
-		}
-		j := i + 1
-		if toks[j].Is("VARIABLE") {
-			j++
-		} else if toks[j].Is("PROCEDURE") || toks[j].Is("FUNCTION") {
-			continue
-		}
-		if j >= len(toks) {
-			break
-		}
-		n, ok := name(toks[j])
-		if !ok {
-			continue
-		}
-		end := j + 1
-		for end < len(toks) && !isPunct(toks[end], ";") {
-			if isPunct(toks[end], "(") {
-				end = skipParens(toks, end)
-				continue
-			}
-			end++
-		}
-		v := variable{name: n, typ: typeText(toks[j+1 : end]), kind: varLocal}
-		if j+1 < len(toks) && toks[j+1].Is("CURSOR") {
-			v.typ, v.kind = "", varCursor
-		}
-		out = append(out, v)
-		i = end
-	}
-	return out
-}
-
-// splitTop splits tokens at the commas outside parentheses.
-func splitTop(toks []sqlparse.Token) [][]sqlparse.Token {
-	var out [][]sqlparse.Token
-	depth, from := 0, 0
-	for i, t := range toks {
-		switch {
-		case isPunct(t, "("):
-			depth++
-		case isPunct(t, ")"):
-			depth--
-		case depth == 0 && isPunct(t, ","):
-			out = append(out, toks[from:i])
-			from = i + 1
-		}
-	}
-	return append(out, toks[from:])
-}
-
-// typeText prints the type of a declaration: the tokens up to a default
-// value, NOT NULL or COLLATE.
-func typeText(toks []sqlparse.Token) string {
-	var sb strings.Builder
-	for i, t := range toks {
-		if isPunct(t, "=") || t.Is("DEFAULT") || t.Is("NOT") || t.Is("COLLATE") {
-			break
-		}
-		if i > 0 && !tight(toks[i-1], t) {
-			sb.WriteByte(' ')
-		}
-		sb.WriteString(t.Text)
-	}
-	return strings.ToUpper(sb.String())
-}
-
-// tight reports tokens written without a space between: VARCHAR(10), T.F.
-func tight(a, b sqlparse.Token) bool {
-	return isPunct(b, "(") || isPunct(b, ")") || isPunct(b, ",") || isPunct(b, ".") ||
-		isPunct(a, "(") || isPunct(a, ".")
-}
-
-// inBody reports whether an offset is in the body of a PSQL statement.
-func (sc scope) inBody(offset int) bool {
-	return sc.body >= 0 && offset >= sc.body
-}
 
 // psqlStatement trims before to the PSQL statement the cursor is in: after
 // the last ";", BEGIN, DO, or THEN and ELSE of an IF, outside parentheses.
@@ -261,32 +93,31 @@ func (c *cursorCtx) typeAt(before []sqlparse.Token, header bool) bool {
 }
 
 // paramList reports whether the "(" at open starts a parameter list of a
-// header: of EXECUTE BLOCK, RETURNS or a routine name.
+// header: of EXECUTE BLOCK, RETURNS or a routine name. It is asked only
+// with the cursor in a header, where no EXECUTE PROCEDURE p( can be.
 func paramList(before []sqlparse.Token, open int) bool {
 	prev := before[open-1]
 	if prev.Is("BLOCK") || prev.Is("RETURNS") {
 		return true
 	}
-	start, nameAt, ok := psqlHeader(before)
-	return ok && start == open && nameAt == open-1
+	return open >= 2 && (before[open-2].Is("PROCEDURE") || before[open-2].Is("FUNCTION"))
 }
 
 // psql picks the contexts of PSQL declarations and variables, which go
 // before the SQL ones. ok is false where SQL rules decide.
-func (c *cursorCtx) psql(toks, before []sqlparse.Token, cursor int) (ctxKind, bool) {
+func (c *cursorCtx) psql(before []sqlparse.Token) (ctxKind, bool) {
 	n := len(before)
 	p, pp := upper(before, n-1), upper(before, n-2)
-	body := c.sc.inBody(cursor)
-	if p == ":" && !body {
+	if p == ":" && !c.inPSQL {
 		return ctxNone, true // a parameter of the query
 	}
-	if _, _, ok := psqlHeader(toks); !ok {
+	if c.routine == nil {
 		return 0, false
 	}
-	if k, ok := c.declaration(before, p, pp, !body); ok {
+	if k, ok := c.declaration(before, p, pp, !c.inPSQL); ok {
 		return k, true
 	}
-	if body && (p == ":" || (p == "INTO" || p == ",") && selectInto(psqlStatement(before, c.sc.body))) {
+	if c.inPSQL && (p == ":" || (p == "INTO" || p == ",") && selectInto(psqlStatement(before, c.routine.body))) {
 		return ctxVariables, true
 	}
 	return 0, false
@@ -331,10 +162,13 @@ func (b *builder) domains(group int) {
 	}
 }
 
-// variables offers the parameters and variables of the PSQL statement,
-// with ":" in SQL statements.
+// variables offers the parameters and variables of the routine at the
+// cursor, with ":" in SQL statements.
 func (b *builder) variables(group int) {
-	for _, v := range b.c.sc.vars {
+	if b.c.routine == nil {
+		return
+	}
+	for _, v := range b.c.routine.vars {
 		label := b.ident(v.name)
 		ins := label
 		if b.c.colon {
@@ -355,8 +189,32 @@ func (b *builder) psqlExpression() {
 		kw = gKeyword
 	}
 	b.variables(gFirst)
+	b.locals(gSecond, KindFunction)
 	b.functions(gSecond)
 	b.packages(gThird)
 	b.builtins(gFourth)
 	b.keywords(kw, b.c.follow)
+}
+
+// locals offers the subroutines and package routines of a kind, with
+// their input parameters as snippet placeholders.
+func (b *builder) locals(group int, kind string) {
+	for _, r := range b.c.sc.locals() {
+		if r.kind != kind {
+			continue
+		}
+		in := r.inputs()
+		args := make([]string, len(in))
+		for i, v := range in {
+			args[i] = "${" + strconv.Itoa(i+1) + ":" + escapeSnippet(b.ident(v.name)) + "}"
+		}
+		ins := escapeSnippet(b.ident(r.name))
+		if len(in) > 0 {
+			ins += "(" + strings.Join(args, ", ") + ")"
+		}
+		b.cands = append(b.cands, cand{
+			Item: Item{Label: b.ident(r.name), Kind: r.kind, Detail: r.sig, Insert: ins, Snippet: len(in) > 0},
+			name: r.name, group: group,
+		})
+	}
 }
