@@ -44,14 +44,14 @@ export function DepsView({ connId, kind, name, revision, onOpen }: DepsViewProps
 
   if (!name) return <div className="empty muted">Объект ещё не создан</div>;
   if (error) return <div className="tree-error">{error}</div>;
-  if (!deps) return <div className="empty muted">загрузка…</div>;
+  if (!deps) return <div className="empty muted">Загрузка…</div>;
 
   const list = (title: string, items: meta.Dependency[]) => (
     <div className="deps-list">
       <h3>
         {title} <span className="muted">({items.length})</span>
       </h3>
-      {items.length === 0 && <div className="muted">нет</div>}
+      {items.length === 0 && <div className="muted">Нет</div>}
       {items.map((d) => (
         <div key={`${d.kind}:${d.name}`} className="deps-item">
           <button

@@ -27,7 +27,7 @@ export function HistoryView(props: HistoryViewProps) {
 
   if (!name) return <div className="empty muted">Объект ещё не создан</div>;
   if (error) return <div className="tree-error">{error}</div>;
-  if (!value) return <div className="empty muted">загрузка…</div>;
+  if (!value) return <div className="empty muted">Загрузка…</div>;
   if (!value.available && value.versions.length === 0) {
     return (
       <div className="empty muted">

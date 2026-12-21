@@ -18,6 +18,12 @@ const paths = {
   compare: <path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13" />,
   activity: <path d="M1.8 8.5h2.7L6.5 3.5l3 9 2-4h2.7" />,
   refresh: <path d="M13 3v3.2H9.8M12.8 6.2A5.2 5.2 0 1 0 13.2 8.8" />,
+  lock: (
+    <>
+      <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
+      <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+    </>
+  ),
   eject: <path d="M8 3l4.8 6H3.2zM3.2 12.5h9.6" strokeLinejoin="round" />,
   plus: <path d="M8 3.5v9M3.5 8h9" />,
   close: <path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />,

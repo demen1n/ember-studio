@@ -50,9 +50,9 @@ export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
           }}
         >
           <Icon name="plus" />
-          триггер
+          Триггер
         </button>
-        <span className="muted">двойной щелчок — открыть в редакторе</span>
+        <span className="muted">Двойной щелчок — открыть в редакторе</span>
       </div>
       <div className="te-scroll">
         <EditorGrid columns={gridColumns}>

@@ -136,7 +136,7 @@ export function TypeEditor({ info, value, disabled, onChange }: TypeEditorProps)
               set({ charset: e.target.value });
             }}
           >
-            <option value="">по умолчанию ({info.charset})</option>
+            <option value="">По умолчанию ({info.charset})</option>
             {info.charsets.map((c) => (
               <option key={c.name} value={c.name}>
                 {c.name}

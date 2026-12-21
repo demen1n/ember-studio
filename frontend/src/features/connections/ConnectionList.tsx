@@ -48,7 +48,7 @@ export function ConnectionList(p: ConnectionListProps) {
               )}
               {c.readOnly && (
                 <span className="conn-ro" title="Только чтение">
-                  RO
+                  <Icon name="lock" />
                 </span>
               )}
               {p.busyId === c.id && <span className="tab-running" title="Переподключение…" />}

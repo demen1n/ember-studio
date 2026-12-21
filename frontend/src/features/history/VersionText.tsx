@@ -90,9 +90,9 @@ export function VersionText(props: VersionTextProps) {
               setAgainst(v === 'none' || v === 'server' || v === 'previous' ? v : Number(v));
             }}
           >
-            <option value="none">не сравнивать</option>
-            <option value="server">с текущей на сервере</option>
-            <option value="previous">с предыдущей версией</option>
+            <option value="none">Не сравнивать</option>
+            <option value="server">С текущей на сервере</option>
+            <option value="previous">С предыдущей версией</option>
             {others.map((v) => (
               <option key={v.id} value={v.id}>
                 с версией от {v.time}
@@ -101,10 +101,10 @@ export function VersionText(props: VersionTextProps) {
           </select>
         </label>
         {against === 'previous' && !previous && (
-          <span className="muted">это самая ранняя версия</span>
+          <span className="muted">Это самая ранняя версия</span>
         )}
         {text.value?.charset && <span className="muted">{text.value.charset}</span>}
-        {ready && own === '' && <span className="muted">текст пуст</span>}
+        {ready && own === '' && <span className="muted">Текст пуст</span>}
         {!readOnly && (
           <button
             type="button"
@@ -137,7 +137,7 @@ export function VersionText(props: VersionTextProps) {
       )}
       {takeError?.id === version.id && <div className="tree-error">{takeError.text}</div>}
       {error && <div className="tree-error">{error}</div>}
-      {!error && !ready && <div className="empty muted">загрузка…</div>}
+      {!error && !ready && <div className="empty muted">Загрузка…</div>}
       {!error && ready && mode === 'none' && (
         <div className="text">
           <Editor language="sql" theme={theme} value={own} options={{ ...options, ...font }} />

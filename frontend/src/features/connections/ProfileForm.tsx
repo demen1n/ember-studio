@@ -149,7 +149,7 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
         <input
           type="password"
           value={form.password}
-          placeholder={initial?.hasPassword ? 'сохранён, оставьте пустым' : ''}
+          placeholder={initial?.hasPassword ? 'Сохранён, оставьте пустым' : ''}
           onChange={(e) => {
             set('password', e.target.value);
           }}

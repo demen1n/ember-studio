@@ -51,3 +51,50 @@ function gridTheme(fontSize: number, fontFamily?: string): Theme {
 }
 
 export const useGridTheme = () => gridTheme(useGridFont().size, useGridFontCss());
+
+// The texts AG Grid shows by itself: overlays and the column filter of the
+// monitoring lists. Keys are AG Grid's; a key left out stays in English.
+export const gridLocale: Record<string, string> = {
+  noRowsToShow: 'Нет строк',
+  noMatchingRows: 'Нет строк по фильтру',
+  loadingOoo: 'Загрузка…',
+  exportingOoo: 'Выгрузка…',
+  loadingError: 'Ошибка загрузки',
+
+  applyFilter: 'Применить',
+  clearFilter: 'Очистить',
+  resetFilter: 'Сбросить',
+  cancelFilter: 'Отмена',
+  filterOoo: 'Фильтр…',
+  empty: 'Выберите условие',
+  equals: 'Равно',
+  notEqual: 'Не равно',
+  lessThan: 'Меньше',
+  greaterThan: 'Больше',
+  lessThanOrEqual: 'Меньше или равно',
+  greaterThanOrEqual: 'Больше или равно',
+  inRange: 'Между',
+  inRangeStart: 'От',
+  inRangeEnd: 'До',
+  contains: 'Содержит',
+  notContains: 'Не содержит',
+  startsWith: 'Начинается с',
+  endsWith: 'Заканчивается на',
+  blank: 'Пусто',
+  notBlank: 'Не пусто',
+  before: 'До',
+  after: 'После',
+  andCondition: 'И',
+  orCondition: 'ИЛИ',
+  dateFormatOoo: 'дд.мм.гггг',
+  textFilter: 'Текстовый фильтр',
+  numberFilter: 'Числовой фильтр',
+  dateFilter: 'Фильтр по дате',
+
+  ariaLabelInputClear: 'Очистить',
+  ariaFilterInput: 'Значение фильтра',
+  ariaFilterValue: 'Значение фильтра',
+  ariaFilteringOperator: 'Условие фильтра',
+  ariaRowSelect: 'Выбрать строку',
+  ariaSortableColumn: 'Нажмите Enter для сортировки',
+};

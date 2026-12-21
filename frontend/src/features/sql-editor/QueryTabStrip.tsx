@@ -111,7 +111,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
         onClick={p.onAdd}
       >
         <Icon name="plus" size={14} />
-        <span>запрос</span>
+        <span>Запрос</span>
       </button>
     </div>
   );

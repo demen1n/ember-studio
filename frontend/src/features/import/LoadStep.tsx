@@ -108,7 +108,7 @@ export function LoadStep(props: LoadStepProps) {
             }}
           />{' '}
           <span className={o.clear ? 'status-error' : ''}>
-            очистить таблицу перед загрузкой (удалить все строки)
+            Очистить таблицу перед загрузкой (удалить все строки)
           </span>
         </label>
         <label>
@@ -167,7 +167,7 @@ export function LoadStep(props: LoadStepProps) {
             onClick={() => {
               onStart(true);
             }}
-            title="всё в одной транзакции, в конце ROLLBACK"
+            title="Всё в одной транзакции, в конце ROLLBACK"
           >
             Пробный прогон
           </button>

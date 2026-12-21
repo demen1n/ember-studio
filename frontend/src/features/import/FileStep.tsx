@@ -136,7 +136,7 @@ function CsvOptions({ file, set }: OptionsProps) {
             set({ quote: e.target.checked });
           }}
         />{' '}
-        кавычки
+        Кавычки
       </label>
       <label>
         <input

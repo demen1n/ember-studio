@@ -49,7 +49,7 @@ export function EditableResult(props: EditableResultProps) {
     <div className="editable-result">
       <div className="data-toolbar">
         <strong>Правка {src.table}</strong>
-        <span className="muted">изменения попадут в транзакцию вкладки</span>
+        <span className="muted">Изменения попадут в транзакцию вкладки</span>
         <span className="grow" />
         <button type="button" disabled={ed.pending > 0} onClick={onClose}>
           Закончить правку

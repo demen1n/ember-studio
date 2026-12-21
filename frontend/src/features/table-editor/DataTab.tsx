@@ -150,7 +150,7 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
         <span className="muted">WHERE</span>
         <input
           className="grow mono"
-          placeholder="условие отбора, например id > 100"
+          placeholder="Условие отбора, например id > 100"
           value={where}
           onChange={(e) => {
             setWhere(e.target.value);

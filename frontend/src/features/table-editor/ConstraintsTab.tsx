@@ -133,7 +133,7 @@ export function ConstraintsTab({ info, table, details, onChange }: ConstraintsTa
             }}
           />
         )}
-        {counts[part] === 0 && <div className="te-empty">нет</div>}
+        {counts[part] === 0 && <div className="te-empty">Нет</div>}
       </div>
     </div>
   );

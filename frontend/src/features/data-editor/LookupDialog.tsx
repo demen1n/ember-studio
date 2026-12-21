@@ -2,7 +2,7 @@ import type { ColDef, GridApi } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { useGridTheme } from '../../app/grid';
+import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
 import { errorText } from '../../shared/errors';
 import { Cancel, CloseDoc, LookupRows } from '../../wailsjs/go/api/App';
@@ -146,7 +146,7 @@ export function LookupDialog({ connId, docId, target, onPick, onClose }: LookupD
             className="grow"
             type="search"
             autoFocus
-            placeholder="поиск: часть текста или начало ключа"
+            placeholder="Поиск: часть текста или начало ключа"
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -161,6 +161,7 @@ export function LookupDialog({ connId, docId, target, onPick, onClose }: LookupD
         {error && <div className="tree-error">{error}</div>}
         <div className="lookup-rows">
           <AgGridReact<Row>
+            localeText={gridLocale}
             theme={gridTheme}
             columnDefs={columnDefs}
             rowData={res?.rows ?? []}

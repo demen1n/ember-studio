@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import type { query } from '../../wailsjs/go/models';
 import { groupThousands } from '../results/numbers';
+import { statTerms } from '../../shared/statTerms';
 
 interface AnalysisPanelProps {
   analysis?: query.Analysis;
@@ -9,32 +10,19 @@ interface AnalysisPanelProps {
 }
 
 // The kinds of work in the order of the bar; the colors follow them.
-const kinds = [
-  { key: 'idxReads', title: 'По индексу', hint: 'Записей прочитано по индексу' },
-  { key: 'seqReads', title: 'Без индекса', hint: 'Записей прочитано без индекса (natural)' },
-  { key: 'inserts', title: 'Добавлено', hint: 'Записей добавлено' },
-  { key: 'updates', title: 'Изменено', hint: 'Записей изменено' },
-  { key: 'deletes', title: 'Удалено', hint: 'Записей удалено' },
-] as const;
+const kinds = (['idxReads', 'seqReads', 'inserts', 'updates', 'deletes'] as const).map((key) => ({
+  key,
+  ...statTerms[key],
+}));
 
 // Record versions removed on the way; they are not part of the bar.
-const garbage = [
-  {
-    key: 'backouts',
-    title: 'Backouts',
-    hint: 'Версий записей убрано при отмене изменений: ошибка оператора, откат',
-  },
-  {
-    key: 'purges',
-    title: 'Purges',
-    hint: 'Старых версий записей вычищено самим оператором. В SuperServer это обычно делает фоновый поток сервера, тогда здесь 0',
-  },
-  {
-    key: 'expunges',
-    title: 'Expunges',
-    hint: 'Ранее удалённых записей вычищено окончательно самим оператором. В SuperServer до версии 4 это тоже делает фоновый поток',
-  },
-] as const;
+const garbage = (['backouts', 'purges', 'expunges'] as const).map((key) => ({
+  key,
+  ...statTerms[key],
+}));
+
+// Page counters of the whole statement.
+const pages = ['fetches', 'reads', 'marks', 'writes'] as const;
 
 function total(t: query.TableWork): number {
   return kinds.reduce((n, k) => n + t[k.key], 0);
@@ -74,22 +62,12 @@ export function AnalysisPanel({ analysis, more }: AnalysisPanelProps) {
         </div>
         {stats && (
           <>
-            <div title="Обращения к страницам в кэше (fetches)">
-              <dt>Обращения к страницам</dt>
-              <dd>{groupThousands(stats.fetches)}</dd>
-            </div>
-            <div title="Страниц прочитано с диска (reads)">
-              <dt>Прочитано с диска</dt>
-              <dd>{groupThousands(stats.reads)}</dd>
-            </div>
-            <div title="Страниц изменено в кэше (marks)">
-              <dt>Изменено страниц</dt>
-              <dd>{groupThousands(stats.marks)}</dd>
-            </div>
-            <div title="Страниц записано на диск (writes)">
-              <dt>Записано на диск</dt>
-              <dd>{groupThousands(stats.writes)}</dd>
-            </div>
+            {pages.map((k) => (
+              <div key={k} title={statTerms[k].hint}>
+                <dt>{statTerms[k].title}</dt>
+                <dd>{groupThousands(stats[k])}</dd>
+              </div>
+            ))}
           </>
         )}
       </dl>

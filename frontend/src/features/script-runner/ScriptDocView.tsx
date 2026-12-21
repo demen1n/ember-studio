@@ -125,7 +125,7 @@ export function ScriptDocView(props: ScriptDocViewProps) {
               setCont(e.target.checked);
             }}
           />
-          продолжать при ошибках
+          Продолжать при ошибках
         </label>
         <label
           className="check"

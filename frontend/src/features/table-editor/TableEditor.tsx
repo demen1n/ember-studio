@@ -56,7 +56,7 @@ export function TableEditor(props: TableEditorProps) {
   }, [e.dirty, dataDirty, onDirty]);
 
   if (e.loadError) return <div className="tree-error">{e.loadError}</div>;
-  if (!info || !table) return <div className="empty muted">загрузка…</div>;
+  if (!info || !table) return <div className="empty muted">Загрузка…</div>;
 
   const isNew = base === null;
   const tabs: Tab[] = isNew
@@ -67,7 +67,7 @@ export function TableEditor(props: TableEditorProps) {
     <div className="table-editor">
       <div className="routine-toolbar te-head">
         {info.readOnly ? (
-          <span className="muted">только просмотр</span>
+          <span className="muted">Только просмотр</span>
         ) : (
           <button
             type="button"
@@ -85,7 +85,7 @@ export function TableEditor(props: TableEditorProps) {
           <>
             <input
               className="te-name"
-              placeholder="имя таблицы"
+              placeholder="Имя таблицы"
               value={table.name}
               onChange={(ev) => {
                 e.setTable({ ...table, name: ev.target.value.toUpperCase() });
@@ -97,7 +97,7 @@ export function TableEditor(props: TableEditorProps) {
                 e.setTable({ ...table, temporary: ev.target.value });
               }}
             >
-              <option value="">обычная</option>
+              <option value="">Обычная</option>
               <option value="PRESERVE">GTT, ON COMMIT PRESERVE ROWS</option>
               <option value="DELETE">GTT, ON COMMIT DELETE ROWS</option>
             </select>

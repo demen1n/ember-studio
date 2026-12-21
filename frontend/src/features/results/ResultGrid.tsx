@@ -1,7 +1,7 @@
 import { AgGridReact } from 'ag-grid-react';
 import type { ColDef } from 'ag-grid-community';
 
-import { useGridTheme } from '../../app/grid';
+import { gridLocale, useGridTheme } from '../../app/grid';
 
 export type Row = Record<string, unknown>;
 
@@ -16,6 +16,7 @@ export function ResultGrid({ columns, rows }: ResultGridProps) {
   const gridTheme = useGridTheme();
   return (
     <AgGridReact<Row>
+      localeText={gridLocale}
       theme={gridTheme}
       columnDefs={columns}
       rowData={rows}

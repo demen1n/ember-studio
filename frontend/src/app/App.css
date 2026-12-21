@@ -123,7 +123,8 @@ body,
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-ui);
   font-size: 13px;
   scrollbar-color: var(--faint) transparent;
 }
@@ -425,8 +426,8 @@ button {
 }
 
 .conn-ro {
-  font-size: 11px;
-  opacity: 0.8;
+  display: inline-flex;
+  color: var(--muted);
 }
 
 .conn-row button {
@@ -2526,6 +2527,11 @@ button.link:hover {
 
 input.mono {
   font-family: var(--mono, monospace);
+}
+
+/* What is typed is code, the hint is a sentence: it keeps the interface font. */
+input.mono::placeholder {
+  font-family: var(--font-ui);
 }
 
 .data-grid {

@@ -74,9 +74,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                 setThemeChoice(e.target.value as ThemeChoice);
               }}
             >
-              <option value="system">как в системе</option>
-              <option value="light">светлая</option>
-              <option value="dark">тёмная</option>
+              <option value="system">Как в системе</option>
+              <option value="light">Светлая</option>
+              <option value="dark">Тёмная</option>
             </select>
           </label>
         </fieldset>
@@ -111,7 +111,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   setCodeFont({ ligatures: e.target.checked });
                 }}
               />{' '}
-              лигатуры
+              Лигатуры
             </label>
           </div>
           <pre
@@ -137,9 +137,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
                   setGridFont({ family: v === 'custom' ? '' : v });
                 }}
               >
-                <option value="">как у интерфейса</option>
-                <option value="code">как у кода</option>
-                <option value="custom">другой…</option>
+                <option value="">Как у интерфейса</option>
+                <option value="code">Как у кода</option>
+                <option value="custom">Другой…</option>
               </select>
             </label>
             <label>

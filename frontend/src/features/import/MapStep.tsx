@@ -55,7 +55,7 @@ export function MapStep(props: MapStepProps) {
               onByName(e.target.checked);
             }}
           />{' '}
-          связать по именам
+          Связать по именам
         </label>
         {byName && (
           <button
@@ -67,7 +67,7 @@ export function MapStep(props: MapStepProps) {
             Сопоставить заново
           </button>
         )}
-        <span className="muted">столбцов в файле: {columns.length}</span>
+        <span className="muted">Столбцов в файле: {columns.length}</span>
       </div>
       {warnings.length > 0 && (
         <div className="warn-banner">
@@ -117,9 +117,9 @@ export function MapStep(props: MapStepProps) {
                           столбец {c}
                         </option>
                       ))}
-                      <option value="const">константа</option>
+                      <option value="const">Константа</option>
                       <option value="generator" disabled={generators.length === 0}>
-                        генератор
+                        Генератор
                       </option>
                     </select>
                   </td>
@@ -127,7 +127,7 @@ export function MapStep(props: MapStepProps) {
                     {m?.source === 'const' && (
                       <input
                         value={m.value}
-                        placeholder="значение для всех строк"
+                        placeholder="Значение для всех строк"
                         onChange={(e) => {
                           set(f.name, { value: e.target.value });
                         }}

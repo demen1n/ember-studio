@@ -77,13 +77,13 @@ export function RoutineEditor(props: RoutineEditorProps) {
 
   if (r.loadError) return <div className="tree-error">{r.loadError}</div>;
   const base = r.base;
-  if (!base) return <div className="empty muted">загрузка…</div>;
+  if (!base) return <div className="empty muted">Загрузка…</div>;
 
   return (
     <div className="routine-editor">
       <div className="routine-toolbar">
         {base.readOnly ? (
-          <span className="muted">только просмотр</span>
+          <span className="muted">Только просмотр</span>
         ) : (
           <button
             type="button"
@@ -96,7 +96,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
           </button>
         )}
         <strong>{base.name || `новый объект (${kind})`}</strong>
-        {r.dirty && <span className="muted">изменён</span>}
+        {r.dirty && <span className="muted">Изменён</span>}
         {r.status && (
           <span className={`status-${r.status.kind}`} title={r.status.text}>
             {r.status.text}
