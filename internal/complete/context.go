@@ -36,15 +36,16 @@ const (
 // cursorCtx describes the cursor position in a statement.
 type cursorCtx struct {
 	kind      ctxKind
-	prefix    string // typed part of the word, quote stripped
-	from      int    // start of the word in the statement
-	qualifier string // for ctxQualified
-	relation  string // for ctxInsertColumns
-	afterTerm bool   // the previous token ends a value: keywords first
-	execute   bool   // EXECUTE PROCEDURE: insert input parameters
-	colon     bool   // insert variables with ":", as in SQL statements
-	inPSQL    bool   // in the body of a PSQL statement
-	lower     bool   // insert in lower case
+	prefix    string   // typed part of the word, quote stripped
+	from      int      // start of the word in the statement
+	qualifier string   // for ctxQualified
+	relation  string   // for ctxInsertColumns
+	afterTerm bool     // the previous token ends a value: keywords first
+	execute   bool     // EXECUTE PROCEDURE: insert input parameters
+	colon     bool     // insert variables with ":", as in SQL statements
+	inPSQL    bool     // in the body of a PSQL routine
+	routine   *routine // the PSQL routine at the cursor, nil outside PSQL
+	lower     bool     // insert in lower case
 	sc        scope
 
 	follow []string  // keywords likely here, the best first
@@ -64,14 +65,35 @@ func analyze(stmt string, cursor int) cursorCtx {
 	toks := meaningful(raw)
 
 	c := cursorCtx{from: cursor, sc: scanScope(toks)}
-	before, next := toks, ""
+	c.routine = c.sc.routineAt(cursor)
+	c.inPSQL = c.routine != nil && c.routine.body >= 0 && cursor >= c.routine.body
+	before, next, done := c.atCursor(stmt, toks, cursor)
+	if done {
+		return c
+	}
+	c.lower = lowerStyle(c.prefix, toks)
+	if k, ok := c.psql(before); ok {
+		c.kind = k
+		return c
+	}
+	if c.inPSQL {
+		before = psqlStatement(before, c.routine.body)
+	}
+	c.kind = c.classify(before)
+	c.findJoin(before, next)
+	return c
+}
+
+// atCursor splits toks at the cursor: the tokens before the word being
+// typed and the word after it. done is set when the word decides the
+// context alone: a :variable, a parameter, inside a number.
+func (c *cursorCtx) atCursor(stmt string, toks []sqlparse.Token, cursor int) (before []sqlparse.Token, next string, done bool) {
 	for i, t := range toks {
 		if t.End < cursor {
 			continue
 		}
 		if t.Start >= cursor {
-			before, next = toks[:i], upper(toks, i)
-			break
+			return toks[:i], upper(toks, i), false
 		}
 		// The cursor is inside t or right after it.
 		switch {
@@ -79,32 +101,21 @@ func analyze(stmt string, cursor int) cursorCtx {
 			c.from = t.Start
 			c.prefix = strings.TrimPrefix(stmt[t.Start:cursor], `"`)
 			before = toks[:i]
-		case t.Kind == sqlparse.NamedParam && c.sc.inBody(t.Start):
+		case t.Kind == sqlparse.NamedParam && c.inPSQL:
 			c.from = t.Start + 1
 			c.prefix = stmt[t.Start+1 : cursor]
 			c.kind = ctxVariables
 			c.lower = lowerStyle(c.prefix, toks)
-			return c
+			return nil, "", true
 		case t.Kind == sqlparse.NamedParam || t.End > cursor:
-			return cursorCtx{kind: ctxNone} // a parameter, inside a number
+			*c = cursorCtx{kind: ctxNone} // a parameter, inside a number
+			return nil, "", true
 		default:
 			before = toks[:i+1]
 		}
-		next = upper(toks, i+1)
-		break
+		return before, upper(toks, i+1), false
 	}
-	c.lower = lowerStyle(c.prefix, toks)
-	c.inPSQL = c.sc.inBody(cursor)
-	if k, ok := c.psql(toks, before, cursor); ok {
-		c.kind = k
-		return c
-	}
-	if c.inPSQL {
-		before = psqlStatement(before, c.sc.body)
-	}
-	c.kind = c.classify(before)
-	c.findJoin(before, next)
-	return c
+	return toks, "", false
 }
 
 // insideLiteral reports whether cursor is within a string or comment token.

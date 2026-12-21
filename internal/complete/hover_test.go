@@ -62,12 +62,12 @@ func TestDefinition(t *testing.T) {
 		want Definition
 		ok   bool
 	}{
-		{"select * from custo|mer", Definition{KindTable, "CUSTOMER"}, true},
-		{"select c|.id from v_customer c", Definition{KindView, "V_CUSTOMER"}, true},
-		{"select c.ci|ty from customer c", Definition{KindTable, "CUSTOMER"}, true},
-		{"select * from p_ord|ers(1)", Definition{KindProcedure, "P_ORDERS"}, true},
-		{"execute procedure pk_util.log|_it('x')", Definition{KindPackage, "PK_UTIL"}, true},
-		{"select gen_id(gen_ord|ers, 1) from rdb$database", Definition{KindGenerator, "GEN_ORDERS"}, true},
+		{"select * from custo|mer", Definition{Kind: KindTable, Name: "CUSTOMER"}, true},
+		{"select c|.id from v_customer c", Definition{Kind: KindView, Name: "V_CUSTOMER"}, true},
+		{"select c.ci|ty from customer c", Definition{Kind: KindTable, Name: "CUSTOMER"}, true},
+		{"select * from p_ord|ers(1)", Definition{Kind: KindProcedure, Name: "P_ORDERS"}, true},
+		{"execute procedure pk_util.log|_it('x')", Definition{Kind: KindPackage, Name: "PK_UTIL"}, true},
+		{"select gen_id(gen_ord|ers, 1) from rdb$database", Definition{Kind: KindGenerator, Name: "GEN_ORDERS"}, true},
 		{"select coal|esce(1, 2) from rdb$database", Definition{}, false},
 		{"select 'custo|mer' from rdb$database", Definition{}, false},
 	}

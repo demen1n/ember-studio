@@ -51,7 +51,8 @@ type Index struct {
 	packages   []*meta.Package
 	generators []string
 	exceptions []*meta.Exception
-	domains    []*meta.Domain       // without system ones
+	domains    []*meta.Domain // without system ones
+	domByName  map[string]*meta.Domain
 	byName     map[string]*relation // tables, views and procedures
 	procByName map[string]*meta.Procedure
 	funcByName map[string]*meta.Function
@@ -75,6 +76,7 @@ func NewIndex(s *meta.Schema, major int) *Index {
 		pkgByName:  map[string]*meta.Package{},
 		genByName:  map[string]bool{},
 		excByName:  map[string]*meta.Exception{},
+		domByName:  map[string]*meta.Domain{},
 		links:      map[string][]link{},
 	}
 	for _, t := range s.Tables {
@@ -106,6 +108,7 @@ func NewIndex(s *meta.Schema, major int) *Index {
 	for _, d := range s.Domains {
 		if !d.System {
 			x.domains = append(x.domains, d)
+			x.domByName[d.Name] = d
 		}
 	}
 	return x

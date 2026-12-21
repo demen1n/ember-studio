@@ -122,7 +122,8 @@ export function SqlEditor(props: SqlEditorProps) {
             unbindModel();
           };
         }
-        // Ctrl+click (Cmd+click) opens the object under the mouse.
+        // Ctrl+click (Cmd+click) opens the object under the mouse; for a
+        // PSQL variable or subroutine it goes to its declaration.
         ed.onMouseDown((e) => {
           const pos = e.target.position;
           const m = ed.getModel();
@@ -130,9 +131,15 @@ export function SqlEditor(props: SqlEditorProps) {
             return;
           }
           void definitionAt(m, pos).then((d) => {
-            if (d) {
-              openRef.current?.(d.kind, d.name);
+            if (!d) return;
+            if (d.kind === 'local') {
+              const at = m.getPositionAt(d.offset);
+              ed.setPosition(at);
+              ed.revealPositionInCenterIfOutsideViewport(at);
+              ed.focus();
+              return;
             }
+            openRef.current?.(d.kind, d.name);
           });
         });
         onMount?.(ed);

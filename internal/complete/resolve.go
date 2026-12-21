@@ -1,6 +1,8 @@
 package complete
 
 import (
+	"strings"
+
 	"github.com/demen1n/ember-studio/internal/meta"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
@@ -16,27 +18,41 @@ type target struct {
 	fn      *meta.Function
 	pkg     *meta.Package
 	exc     *meta.Exception
+	dom     *meta.Domain
+	v       *variable // a PSQL parameter or variable
+	sub     *routine  // a subroutine or a routine of the package body
+	at      int       // for v and sub: offset of the declaration in the text
 	builtin word
 }
 
-// wordAt finds the identifier at a byte offset of stmt and the qualifier
+// word is the name under the cursor.
+type wordInfo struct {
+	name, qualifier string
+	colon           bool // :name, a PSQL variable in SQL
+	idx             int  // index of its token
+}
+
+// wordAt finds the identifier at a byte offset of toks and the qualifier
 // before it ("A" for A.B), if any.
-func wordAt(stmt string, offset int) (word, qualifier string, ok bool) {
-	toks := meaningful(sqlparse.Lex(stmt))
+func wordAt(toks []sqlparse.Token, offset int) (wordInfo, bool) {
 	for i, t := range toks {
 		if t.Start > offset || t.End < offset {
 			continue
+		}
+		if t.Kind == sqlparse.NamedParam {
+			return wordInfo{name: strings.ToUpper(t.Text[1:]), colon: true, idx: i}, true
 		}
 		w, isName := name(t)
 		if !isName {
 			continue
 		}
+		wi := wordInfo{name: w, idx: i}
 		if i >= 2 && isPunct(toks[i-1], ".") {
-			qualifier, _ = name(toks[i-2])
+			wi.qualifier, _ = name(toks[i-2])
 		}
-		return w, qualifier, true
+		return wi, true
 	}
-	return "", "", false
+	return wordInfo{}, false
 }
 
 // resolve tells what the name at offset of text refers to.
@@ -46,15 +62,66 @@ func (x *Index) resolve(text string, offset int) (target, bool) {
 	if s, b := statementAt(text, offset); b >= 0 {
 		stmt, base = s, b // hover may point anywhere in a statement
 	}
-	w, q, ok := wordAt(stmt, offset-base)
+	toks := meaningful(sqlparse.Lex(stmt))
+	w, ok := wordAt(toks, offset-base)
 	if !ok {
 		return target{}, false
 	}
-	sc := scanScope(meaningful(sqlparse.Lex(stmt)))
-	if q != "" {
-		return x.resolveQualified(sc, q, w)
+	sc := scanScope(toks)
+	if w.qualifier != "" {
+		return x.resolveQualified(sc, w.qualifier, w.name)
 	}
-	return x.resolveName(sc, w)
+	r := sc.routineAt(offset - base)
+	if t, ok := localTarget(sc, r, toks, w); ok {
+		t.at += base
+		return t, true
+	}
+	t, ok := x.resolveName(sc, w.name)
+	if !ok && r != nil { // a variable in SQL, where no field has the name
+		if v := r.variable(w.name); v != nil {
+			return target{kind: KindVariable, name: v.name, v: v, at: v.at + base}, true
+		}
+	}
+	return t, ok
+}
+
+// localTarget resolves a name declared in the statement: a variable of the
+// routine at the cursor where PSQL is expected, or a subroutine.
+func localTarget(sc scope, r *routine, toks []sqlparse.Token, w wordInfo) (target, bool) {
+	if r != nil {
+		if v := r.variable(w.name); v != nil && (w.colon || psqlAt(toks, w.idx, r)) {
+			return target{kind: KindVariable, name: v.name, v: v, at: v.at}, true
+		}
+	}
+	if w.colon {
+		return target{}, false
+	}
+	for _, l := range sc.locals() {
+		if l.name == w.name {
+			return target{kind: l.kind, name: l.name, sub: l, at: l.at}, true
+		}
+	}
+	return target{}, false
+}
+
+// psqlAt reports whether the token at i stands where PSQL, not SQL, is
+// written: in a header, a declaration or a PSQL statement of r.
+func psqlAt(toks []sqlparse.Token, i int, r *routine) bool {
+	if r.body < 0 || toks[i].Start < r.body {
+		return true
+	}
+	clause, _ := clauseAt(psqlStatement(toks[:i], r.body))
+	return clause == ""
+}
+
+// variable finds a parameter or variable of r by name.
+func (r *routine) variable(n string) *variable {
+	for i := range r.vars {
+		if r.vars[i].name == n {
+			return &r.vars[i]
+		}
+	}
+	return nil
 }
 
 // statementAt returns the whole statement around offset, -1 if none.
@@ -123,6 +190,9 @@ func (x *Index) resolveName(sc scope, w string) (target, bool) {
 	if e, ok := x.excByName[w]; ok {
 		return target{kind: KindException, name: w, exc: e}, true
 	}
+	if d, ok := x.domByName[w]; ok {
+		return target{kind: KindDomain, name: w, dom: d}, true
+	}
 	if b, ok := builtinByName(w, x.major); ok {
 		return target{kind: KindBuiltin, name: w, builtin: b}, true
 	}
@@ -145,10 +215,15 @@ func (x *Index) fieldOfScope(sc scope, w string) (target, bool) {
 	return target{}, false
 }
 
-// Definition is an object to open from the editor.
+// KindLocal is a definition in the text itself: a PSQL variable or
+// subroutine. Definition.Offset tells where.
+const KindLocal = "local"
+
+// Definition is an object to open from the editor, or a place in the text.
 type Definition struct {
-	Kind string `json:"kind"` // table, view, procedure, function, package, generator, exception
-	Name string `json:"name"`
+	Kind   string `json:"kind"` // table, view, procedure, function, package, generator, exception, domain, local
+	Name   string `json:"name"`
+	Offset int    `json:"offset"` // for local: byte offset of the declaration in the text
 }
 
 // Definition finds the object the name at offset refers to: the relation
@@ -158,13 +233,16 @@ func (x *Index) Definition(text string, offset int) (Definition, bool) {
 	if !ok {
 		return Definition{}, false
 	}
+	if t.v != nil || t.sub != nil {
+		return Definition{Kind: KindLocal, Name: t.name, Offset: t.at}, true
+	}
 	switch t.kind {
 	case KindField:
 		if t.rel == nil {
 			return Definition{}, false
 		}
 		return Definition{Kind: t.rel.kind, Name: t.rel.name}, true
-	case KindTable, KindView, KindProcedure, KindFunction, KindPackage, KindGenerator, KindException:
+	case KindTable, KindView, KindProcedure, KindFunction, KindPackage, KindGenerator, KindException, KindDomain:
 		return Definition{Kind: t.kind, Name: t.name}, true
 	default:
 		return Definition{}, false

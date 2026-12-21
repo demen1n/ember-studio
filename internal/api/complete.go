@@ -93,7 +93,8 @@ func (a *App) Hover(connID, text string, offset int) (_ string, err error) {
 }
 
 // Definition returns the object the name at a UTF-16 offset refers to, for
-// Ctrl+click; nil if none.
+// Ctrl+click; nil if none. A local definition (a PSQL variable or
+// subroutine) carries the UTF-16 offset of its declaration.
 func (a *App) Definition(connID, text string, offset int) (_ *complete.Definition, err error) {
 	sp := a.op("complete.definition", connID)
 	defer func() { sp.End(err, errAttrs) }()
@@ -108,6 +109,9 @@ func (a *App) Definition(connID, text string, offset int) (_ *complete.Definitio
 	d, ok := s.completer(schema).Definition(text, sqlparse.ByteOffset(text, offset))
 	if !ok {
 		return nil, nil //nolint:nilnil // "no object" is not an error for the editor
+	}
+	if d.Kind == complete.KindLocal {
+		d.Offset = sqlparse.UTF16Offset(text, d.Offset)
 	}
 	return &d, nil
 }

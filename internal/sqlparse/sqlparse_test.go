@@ -55,6 +55,21 @@ func TestSplit(t *testing.T) {
 			[]string{"execute block returns (n int) as declare x int; begin n = 1; suspend; end", "select 1 from t"},
 		},
 		{
+			"subroutines",
+			"execute block returns (n int) as declare procedure p (a int) as begin end declare function f (a int) returns int as declare t int; begin t = a; return t; end declare procedure fwd (a int); begin n = f(1); end; select 1 from t",
+			[]string{"execute block returns (n int) as declare procedure p (a int) as begin end declare function f (a int) returns int as declare t int; begin t = a; return t; end declare procedure fwd (a int); begin n = f(1); end", "select 1 from t"},
+		},
+		{
+			"subroutine with case",
+			"create procedure p as declare function f returns int as begin return case when 1 = 1 then 1 end; end declare x int; begin x = f(); end; select 2 from t",
+			[]string{"create procedure p as declare function f returns int as begin return case when 1 = 1 then 1 end; end declare x int; begin x = f(); end", "select 2 from t"},
+		},
+		{
+			"package body",
+			"create package body pk as begin procedure p1 as declare v int; begin v = 1; end function f1 returns int as begin return 1; end end; select 3 from t",
+			[]string{"create package body pk as begin procedure p1 as declare v int; begin v = 1; end function f1 returns int as begin return 1; end end", "select 3 from t"},
+		},
+		{
 			"procedure with case and nested blocks",
 			"create or alter procedure p as declare v int = 1; begin v = case when v = 1 then 2 end; if (v = 2) then begin v = 3; end end;\ncommit",
 			[]string{"create or alter procedure p as declare v int = 1; begin v = case when v = 1 then 2 end; if (v = 2) then begin v = 3; end end", "commit"},

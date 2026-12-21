@@ -81,13 +81,22 @@ func (b *builder) handlers() map[ctxKind]func() {
 				b.variables(gSecond)
 			}
 		},
-		ctxKeywords:   func() { b.keywords(gFirst, b.c.follow) },
-		ctxRelations:  func() { b.relations(true) },
-		ctxTables:     func() { b.relations(false) },
-		ctxViews:      b.views,
-		ctxProcedures: func() { b.procedures(gFirst, b.c.execute); b.packages(gSecond) },
-		ctxFunctions:  func() { b.functions(gFirst); b.packages(gSecond) },
-		ctxPackages:   func() { b.packages(gFirst) },
+		ctxKeywords: func() { b.keywords(gFirst, b.c.follow) },
+		ctxRelations: func() {
+			b.relations(true)
+			if b.c.inPSQL {
+				b.locals(gSecond, KindProcedure)
+			}
+		},
+		ctxTables: func() { b.relations(false) },
+		ctxViews:  b.views,
+		ctxProcedures: func() {
+			b.locals(gFirst, KindProcedure)
+			b.procedures(gFirst, b.c.execute)
+			b.packages(gSecond)
+		},
+		ctxFunctions: func() { b.functions(gFirst); b.packages(gSecond) },
+		ctxPackages:  func() { b.packages(gFirst) },
 		ctxGenerators: func() {
 			for _, g := range b.x.generators {
 				b.add(gFirst, g, KindGenerator, "генератор")
@@ -102,6 +111,7 @@ func (b *builder) handlers() map[ctxKind]func() {
 		ctxExpression: func() {
 			if b.c.inPSQL {
 				b.variables(gFirst)
+				b.locals(gFirst, KindFunction)
 			}
 			b.functions(gFirst)
 			b.builtins(gSecond)
@@ -296,6 +306,7 @@ func (b *builder) columns() {
 	}
 	if b.c.inPSQL {
 		b.variables(gThird)
+		b.locals(gFourth, KindFunction)
 	}
 	b.functions(gFourth)
 	b.packages(gFifth)

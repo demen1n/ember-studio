@@ -1417,6 +1417,7 @@ export namespace complete {
 	export class Definition {
 	    kind: string;
 	    name: string;
+	    offset: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Definition(source);
@@ -1426,6 +1427,7 @@ export namespace complete {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.kind = source["kind"];
 	        this.name = source["name"];
+	        this.offset = source["offset"];
 	    }
 	}
 	export class Item {

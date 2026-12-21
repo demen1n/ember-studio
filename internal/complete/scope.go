@@ -16,9 +16,8 @@ type ref struct {
 // scope is what a statement declares, wherever the cursor is.
 type scope struct {
 	refs         []ref
-	triggerTable string // CREATE TRIGGER ... FOR / ON table: for NEW. and OLD.
-	vars         []variable
-	body         int // offset of the PSQL body, -1 if none
+	triggerTable string    // CREATE TRIGGER ... FOR / ON table: for NEW. and OLD.
+	routines     []routine // PSQL: the routine and its subroutines
 }
 
 // meaningful drops spaces and comments.
@@ -108,7 +107,7 @@ func scanScope(toks []sqlparse.Token) scope {
 		}
 	}
 	sc.triggerTable = triggerTable(toks)
-	sc.vars, sc.body = scanPSQL(toks)
+	sc.routines = scanRoutines(toks)
 	return sc
 }
 
