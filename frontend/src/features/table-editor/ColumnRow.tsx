@@ -86,7 +86,6 @@ export const ColumnRow = memo(function ColumnRow({
       <td>
         <input
           value={c.default}
-          placeholder="—"
           disabled={c.computed !== '' || !!c.identity}
           title={c.default}
           onChange={(e) => {

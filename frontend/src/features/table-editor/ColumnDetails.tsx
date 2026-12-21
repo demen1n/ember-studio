@@ -164,7 +164,6 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
                 type="number"
                 className="num"
                 value={c.identity.restart ?? ''}
-                placeholder="—"
                 onChange={(e) => {
                   setIdentity({
                     restart: e.target.value === '' ? undefined : num(e.target.value),

@@ -69,3 +69,9 @@ export function buildEdits(
   });
   return out;
 }
+
+// SortKey is an order by a column of the result.
+export interface SortKey {
+  column: string;
+  desc: boolean;
+}

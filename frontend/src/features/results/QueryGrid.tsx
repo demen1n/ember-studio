@@ -18,6 +18,7 @@ import { type ChosenFns, totalColumn, totalsCells } from './totalsRow';
 import { useFilter } from './useFilter';
 import { useTotals } from './useTotals';
 import { useResultBuffer, type Page } from './useResultBuffer';
+import { fitOnFirstData } from './fitColumns';
 
 interface QueryGridProps {
   columns: query.Column[];
@@ -148,6 +149,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError, status }: Qu
             cacheBlockSize={blockSize}
             infiniteInitialRowCount={first.rows.length}
             onCellKeyDown={copyCell}
+            onFirstDataRendered={fitOnFirstData}
             onGridReady={(e) => {
               gridApi.current = e.api;
             }}
