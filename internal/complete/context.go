@@ -27,6 +27,10 @@ const (
 	ctxInsertColumns                // INSERT INTO t (|
 	ctxQualified                    // name.|
 	ctxPhrase                       // the words after GROUP, LEFT, IS
+	ctxVariables                    // :name, INTO of a SELECT in PSQL
+	ctxPSQL                         // a PSQL expression: variables, functions
+	ctxTypes                        // a parameter or variable type
+	ctxDomains                      // TYPE OF
 )
 
 // cursorCtx describes the cursor position in a statement.
@@ -38,6 +42,8 @@ type cursorCtx struct {
 	relation  string // for ctxInsertColumns
 	afterTerm bool   // the previous token ends a value: keywords first
 	execute   bool   // EXECUTE PROCEDURE: insert input parameters
+	colon     bool   // insert variables with ":", as in SQL statements
+	inPSQL    bool   // in the body of a PSQL statement
 	lower     bool   // insert in lower case
 	sc        scope
 
@@ -73,6 +79,12 @@ func analyze(stmt string, cursor int) cursorCtx {
 			c.from = t.Start
 			c.prefix = strings.TrimPrefix(stmt[t.Start:cursor], `"`)
 			before = toks[:i]
+		case t.Kind == sqlparse.NamedParam && c.sc.inBody(t.Start):
+			c.from = t.Start + 1
+			c.prefix = stmt[t.Start+1 : cursor]
+			c.kind = ctxVariables
+			c.lower = lowerStyle(c.prefix, toks)
+			return c
 		case t.Kind == sqlparse.NamedParam || t.End > cursor:
 			return cursorCtx{kind: ctxNone} // a parameter, inside a number
 		default:
@@ -82,6 +94,14 @@ func analyze(stmt string, cursor int) cursorCtx {
 		break
 	}
 	c.lower = lowerStyle(c.prefix, toks)
+	c.inPSQL = c.sc.inBody(cursor)
+	if k, ok := c.psql(toks, before, cursor); ok {
+		c.kind = k
+		return c
+	}
+	if c.inPSQL {
+		before = psqlStatement(before, c.sc.body)
+	}
 	c.kind = c.classify(before)
 	c.findJoin(before, next)
 	return c
@@ -160,8 +180,12 @@ func (c *cursorCtx) byClause(before []sqlparse.Token, p string) ctxKind {
 	if c.afterTerm {
 		c.follow = follow(before, clause)
 	}
+	c.colon = c.inPSQL && clause != ""
 	switch clause {
 	case "":
+		if c.inPSQL && n > 0 {
+			return ctxPSQL
+		}
 		return ctxStart
 	case "FROM", "JOIN":
 		if p == "," || p == clause {
@@ -214,6 +238,20 @@ func byKeyword(p, pp, ppp string) (ctxKind, bool) {
 // skipping closed parenthesis groups. open is the index of the innermost
 // unclosed "(" passed on the way, -1 if none.
 func clauseAt(before []sqlparse.Token) (clause string, open int) {
+	i, open := clauseScan(before)
+	if i < 0 {
+		return "", open
+	}
+	return before[i].Upper(), open
+}
+
+// clauseIndex is the index of the clause keyword, -1 if none.
+func clauseIndex(before []sqlparse.Token) int {
+	i, _ := clauseScan(before)
+	return i
+}
+
+func clauseScan(before []sqlparse.Token) (at, open int) {
 	depth := 0
 	open = -1
 	for i := len(before) - 1; i >= 0; i-- {
@@ -228,10 +266,10 @@ func clauseAt(before []sqlparse.Token) (clause string, open int) {
 				open = i
 			}
 		case depth == 0 && t.Kind == sqlparse.Ident && clauseWords[t.Upper()]:
-			return t.Upper(), open
+			return i, open
 		}
 	}
-	return "", open
+	return -1, open
 }
 
 // insertList returns the table of "INTO t (" when the "(" at open starts

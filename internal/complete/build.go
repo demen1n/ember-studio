@@ -75,7 +75,12 @@ func (b *builder) build() {
 
 func (b *builder) handlers() map[ctxKind]func() {
 	return map[ctxKind]func(){
-		ctxStart:      func() { b.keywords(gFirst, starters) },
+		ctxStart: func() {
+			b.keywords(gFirst, starters)
+			if b.c.inPSQL {
+				b.variables(gSecond)
+			}
+		},
 		ctxKeywords:   func() { b.keywords(gFirst, b.c.follow) },
 		ctxRelations:  func() { b.relations(true) },
 		ctxTables:     func() { b.relations(false) },
@@ -93,8 +98,15 @@ func (b *builder) handlers() map[ctxKind]func() {
 				b.add(gFirst, e.Name, KindException, e.Message)
 			}
 		},
-		ctxColumns:    b.columns,
-		ctxExpression: func() { b.functions(gFirst); b.builtins(gSecond); b.keywords(gThird, nil) },
+		ctxColumns: b.columns,
+		ctxExpression: func() {
+			if b.c.inPSQL {
+				b.variables(gFirst)
+			}
+			b.functions(gFirst)
+			b.builtins(gSecond)
+			b.keywords(gThird, nil)
+		},
 		ctxInsertColumns: func() {
 			if r, ok := b.x.lookupRelation(b.c.relation); ok {
 				b.fields(gFirst, r, "")
@@ -102,6 +114,10 @@ func (b *builder) handlers() map[ctxKind]func() {
 		},
 		ctxQualified: b.qualified,
 		ctxPhrase:    b.phrase,
+		ctxVariables: func() { b.variables(gFirst) },
+		ctxPSQL:      b.psqlExpression,
+		ctxTypes:     b.types,
+		ctxDomains:   func() { b.domains(gFirst) },
 	}
 }
 
@@ -277,6 +293,9 @@ func (b *builder) columns() {
 		b.cands = append(b.cands,
 			cand{Item: Item{Label: b.keyword("NEW"), Kind: KindAlias, Detail: "новая запись " + b.c.sc.triggerTable, Insert: b.keyword("NEW")}, name: "NEW", group: gFirst},
 			cand{Item: Item{Label: b.keyword("OLD"), Kind: KindAlias, Detail: "старая запись " + b.c.sc.triggerTable, Insert: b.keyword("OLD")}, name: "OLD", group: gFirst})
+	}
+	if b.c.inPSQL {
+		b.variables(gThird)
 	}
 	b.functions(gFourth)
 	b.packages(gFifth)

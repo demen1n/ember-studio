@@ -22,6 +22,8 @@ const (
 	KindKeyword   = "keyword"
 	KindBuiltin   = "builtin"
 	KindJoin      = "join" // a condition or a table to join by a foreign key
+	KindDomain    = "domain"
+	KindVariable  = "variable" // a parameter or variable of PSQL
 )
 
 // field is a column or an output parameter, as completion shows it.
@@ -49,6 +51,7 @@ type Index struct {
 	packages   []*meta.Package
 	generators []string
 	exceptions []*meta.Exception
+	domains    []*meta.Domain       // without system ones
 	byName     map[string]*relation // tables, views and procedures
 	procByName map[string]*meta.Procedure
 	funcByName map[string]*meta.Function
@@ -99,6 +102,11 @@ func NewIndex(s *meta.Schema, major int) *Index {
 	}
 	for _, e := range s.Exceptions {
 		x.excByName[e.Name] = e
+	}
+	for _, d := range s.Domains {
+		if !d.System {
+			x.domains = append(x.domains, d)
+		}
 	}
 	return x
 }

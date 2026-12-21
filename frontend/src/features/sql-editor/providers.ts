@@ -29,6 +29,8 @@ const kinds: Record<string, monaco.languages.CompletionItemKind> = {
   exception: monaco.languages.CompletionItemKind.Event,
   field: monaco.languages.CompletionItemKind.Field,
   alias: monaco.languages.CompletionItemKind.Variable,
+  variable: monaco.languages.CompletionItemKind.Variable,
+  domain: monaco.languages.CompletionItemKind.TypeParameter,
   join: monaco.languages.CompletionItemKind.Reference,
   keyword: monaco.languages.CompletionItemKind.Keyword,
 };
@@ -44,7 +46,8 @@ export function registerSqlProviders() {
   registered = true;
 
   monaco.languages.registerCompletionItemProvider('sql', {
-    triggerCharacters: ['.', ' '],
+    // ':' opens the variables of a PSQL body; elsewhere the answer is empty.
+    triggerCharacters: ['.', ' ', ':'],
     provideCompletionItems: async (model, position, context) => {
       const connId = connOf.get(model.uri.toString());
       if (!connId) {

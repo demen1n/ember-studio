@@ -51,5 +51,11 @@ func testSchema() *meta.Schema {
 		}},
 		Generators: []*meta.Generator{{Name: "GEN_ORDERS"}, {Name: "RDB$1", System: true}},
 		Exceptions: []*meta.Exception{{Name: "E_BAD_ORDER", Message: "bad order"}},
+		Domains: []*meta.Domain{
+			{Name: "DOM$KEY", Type: typ(fbtypes.CodeInteger, 4)},
+			{Name: "DOM$AMOUNT", Type: typ(fbtypes.CodeDouble, 8)},
+			{Name: "DOM$NAME_STANDARD", Type: typ(fbtypes.CodeVarchar, 100)},
+			{Name: "RDB$1", System: true, Type: typ(fbtypes.CodeInteger, 4)},
+		},
 	}
 }

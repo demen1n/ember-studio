@@ -23,7 +23,7 @@ type Result struct {
 const maxItems = 300
 
 // Complete returns completions at a byte offset of the editor text. trigger
-// is the character that opened the list ("." or " "), "" when the user
+// is the character that opened the list (".", " " or ":"), "" when the user
 // typed a letter or asked explicitly.
 func (x *Index) Complete(text string, offset int, trigger string) Result {
 	offset = min(max(offset, 0), len(text))
@@ -37,6 +37,9 @@ func (x *Index) Complete(text string, offset int, trigger string) Result {
 	b := &builder{x: x, c: c}
 	b.build()
 	b.joins()
+	if trigger == ":" && c.kind != ctxVariables {
+		return res
+	}
 	if trigger == " " && !spaceContext(c.kind) && (!b.linked || c.aliasExpected()) {
 		return res
 	}
@@ -79,7 +82,8 @@ func terminated(gap string) bool {
 // spaceContext lists contexts worth opening the list after a space.
 func spaceContext(k ctxKind) bool {
 	switch k {
-	case ctxRelations, ctxTables, ctxViews, ctxProcedures, ctxFunctions, ctxPackages, ctxGenerators, ctxExceptions, ctxPhrase:
+	case ctxRelations, ctxTables, ctxViews, ctxProcedures, ctxFunctions, ctxPackages, ctxGenerators, ctxExceptions, ctxPhrase,
+		ctxVariables, ctxTypes, ctxDomains:
 		return true
 	default:
 		return false
