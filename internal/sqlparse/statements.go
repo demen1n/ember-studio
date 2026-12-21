@@ -15,13 +15,24 @@ type Statement struct {
 // statements whose body is PSQL.
 var psqlObjects = map[string]bool{"PROCEDURE": true, "FUNCTION": true, "TRIGGER": true, "PACKAGE": true}
 
+// States of a subroutine (DECLARE PROCEDURE, FUNCTION) in the
+// declarations of a PSQL body.
+const (
+	subNone   = iota
+	subHeader // before its AS; a ";" here ends a forward declaration
+	subDecls  // its own declarations, before its BEGIN
+	subBody   // inside its BEGIN ... END
+)
+
 // splitter tracks the state of the statement being scanned.
 type splitter struct {
 	words     []string // first meaningful words, upper case
+	prev      string   // the previous meaningful word, upper case
 	parens    int
 	blocks    int // open BEGIN and CASE
 	sawAS     bool
-	sawBegin  bool
+	sawBegin  bool // the BEGIN of the main body
+	sub       int  // sub* state
 	candidate bool // header says PSQL: wait for AS
 }
 
@@ -34,20 +45,63 @@ func (s *splitter) feed(t Token) (ends bool) {
 		s.words = append(s.words, t.Upper())
 		s.candidate = isPSQLHeader(s.words)
 	}
+	prev := s.prev
+	s.prev = t.Upper()
 	if t.Kind == Punct {
 		return s.punct(t.Text)
 	}
 
-	switch {
-	case t.Is("AS") && s.parens == 0 && s.blocks == 0:
-		s.sawAS = true
-	case t.Is("BEGIN") || t.Is("CASE"):
-		s.blocks++
-		s.sawBegin = s.sawBegin || t.Is("BEGIN")
-	case t.Is("END"):
-		s.blocks = max(0, s.blocks-1)
-	}
+	s.word(t, prev)
 	return false
+}
+
+// word follows the words that open and close bodies: AS, BEGIN, CASE,
+// END and DECLARE PROCEDURE, FUNCTION.
+func (s *splitter) word(t Token, prev string) {
+	top := s.parens == 0 && s.blocks == 0
+	switch {
+	case t.Is("AS") && top:
+		s.as()
+	case (t.Is("PROCEDURE") || t.Is("FUNCTION")) && prev == "DECLARE":
+		if top && s.sawAS && !s.sawBegin {
+			s.sub = subHeader
+		}
+	case t.Is("BEGIN"):
+		if top {
+			s.begin()
+		}
+		s.blocks++
+	case t.Is("CASE"):
+		s.blocks++
+	case t.Is("END"):
+		s.end()
+	}
+}
+
+// as takes an AS outside blocks: of a subroutine or of the header.
+func (s *splitter) as() {
+	if s.sub == subHeader {
+		s.sub = subDecls
+	} else {
+		s.sawAS = true
+	}
+}
+
+// end closes a block; the last END of a subroutine ends it.
+func (s *splitter) end() {
+	s.blocks = max(0, s.blocks-1)
+	if s.blocks == 0 && s.sub == subBody {
+		s.sub = subNone
+	}
+}
+
+// begin takes a BEGIN outside blocks: of a subroutine or the main body.
+func (s *splitter) begin() {
+	if s.sub == subDecls {
+		s.sub = subBody
+	} else {
+		s.sawBegin = true
+	}
 }
 
 func (s *splitter) punct(p string) (ends bool) {
@@ -57,7 +111,10 @@ func (s *splitter) punct(p string) (ends bool) {
 	case ")":
 		s.parens = max(0, s.parens-1)
 	case ";":
-		// A PSQL body declares variables with ; before its BEGIN.
+		if s.sub == subHeader && s.parens == 0 {
+			s.sub = subNone // a forward declaration
+		}
+		// A PSQL body declares variables and subroutines with ; before its BEGIN.
 		inDeclarations := s.candidate && s.sawAS && !s.sawBegin
 		return s.blocks == 0 && !inDeclarations
 	}
