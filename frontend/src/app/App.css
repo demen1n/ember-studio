@@ -1298,7 +1298,7 @@ button {
   color: var(--muted);
 }
 
-.query-grid .ag-cell {
+.ag-cell {
   font-variant-numeric: tabular-nums;
 }
 

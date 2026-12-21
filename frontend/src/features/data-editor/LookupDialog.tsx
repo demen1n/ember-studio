@@ -12,6 +12,7 @@ import { CellView } from '../results/CellView';
 import { dateColumn } from '../results/dates';
 import { isNumericType } from '../results/numbers';
 import { lookupDoc, lookupKey, picked } from './lookup';
+import { fitOnFirstData } from '../results/fitColumns';
 
 export interface LookupTarget {
   rowId: string;
@@ -171,6 +172,7 @@ export function LookupDialog({ connId, docId, target, onPick, onClose }: LookupD
             rowSelection={{ mode: 'singleRow', checkboxes: false, enableClickSelection: true }}
             loading={loading && !res}
             overlayNoRowsTemplate="ничего не найдено"
+            onFirstDataRendered={fitOnFirstData}
             onGridReady={(e) => {
               grid.current = e.api;
             }}

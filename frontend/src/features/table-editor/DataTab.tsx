@@ -6,7 +6,8 @@ import { errorText } from '../../shared/errors';
 import { type Condition, newCondition, ready } from '../results/filter';
 import { filterConds } from '../results/filterConds';
 import { FilterPanel } from '../results/FilterPanel';
-import { DataGrid, type SortKey } from '../data-editor/DataGrid';
+import { DataGrid } from '../data-editor/DataGrid';
+import type { SortKey } from '../data-editor/model';
 import { useDataEditor } from '../data-editor/useDataEditor';
 import { type Counted, useTableTotals } from './useTableTotals';
 

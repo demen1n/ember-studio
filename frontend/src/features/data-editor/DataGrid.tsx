@@ -6,11 +6,6 @@ import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 
-// SortKey is an order by a column of the result.
-export interface SortKey {
-  column: string;
-  desc: boolean;
-}
 import { isBlobRef } from '../results/blob';
 import { CellView } from '../results/CellView';
 import { copyCell } from '../results/copy';
@@ -22,12 +17,13 @@ import { type ChosenFns, totalColumn, totalsCells } from '../results/totalsRow';
 import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
-import { cellChanged, type DataRow } from './model';
+import { cellChanged, type DataRow, type SortKey } from './model';
 import { SaveProdDialog } from './SaveProdDialog';
 import { TextDialog, type TextTarget } from './TextDialog';
 import type { useDataEditor } from './useDataEditor';
 import { useTableTxKeys } from './useTableTxKeys';
 import { Icon } from '../../shared/Icon';
+import { fitOnFirstData } from '../results/fitColumns';
 
 export type DataEditor = ReturnType<typeof useDataEditor>;
 
@@ -326,6 +322,7 @@ export function DataGrid(props: DataGridProps) {
             e.api.stopEditing(true);
             openLookup(e.data, col);
           }}
+          onFirstDataRendered={fitOnFirstData}
           onGridReady={(e) => {
             gridApi.current = e.api;
           }}
