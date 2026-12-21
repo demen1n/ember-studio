@@ -32,7 +32,7 @@ type Conn struct {
 	tx       TxMode
 	ddlLock  time.Duration
 	info     ServerInfo
-	params   Params // holds the password: for CreateTemp only
+	params   Params // holds the password: for CreateTemp and Background only
 }
 
 // Open connects to the database and reads the server info.
@@ -66,6 +66,28 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// backgroundCancelDrop is the CancelDrop of background connections: a
+// canceled read waits that long for the server, then loses its socket.
+const backgroundCancelDrop = time.Second
+
+// Background returns a connection to the same database with a pool of its
+// own, for reads in the background such as metadata loads. A canceled read
+// there does not wait for the server longer than backgroundCancelDrop: the
+// server ignores a cancel in a lock wait, and the read would otherwise keep
+// the attachment after its connection is closed. It attaches on the first
+// read. Close it apart from c.
+func (c *Conn) Background() (*Conn, error) {
+	p := c.params
+	p.CancelDrop = backgroundCancelDrop
+	db, err := sql.Open("firebirdsql", p.dsn())
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", c.target, err)
+	}
+	bg := *c
+	bg.db, bg.params = db, p
+	return &bg, nil
 }
 
 // CreateDatabase creates an empty database at p.Database, with p.Charset as
