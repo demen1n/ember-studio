@@ -46,6 +46,7 @@ type Connection struct {
 
 type session struct {
 	conn   *fb.Conn
+	bg     *fb.Conn // of the metadata cache: see fb.Conn.Background
 	meta   *meta.Cache
 	view   Connection
 	seq    uint64 // opening order
@@ -88,7 +89,7 @@ func (s *session) close() error {
 	}
 	s.cancel()
 	s.meta.Close()
-	return s.conn.Close()
+	return errors.Join(s.bg.Close(), s.conn.Close())
 }
 
 // TestConnection connects with the form values, reads the server info and
@@ -196,6 +197,11 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 	if err != nil {
 		return nil, "", err
 	}
+	bg, err := conn.Background()
+	if err != nil {
+		_ = conn.Close()
+		return nil, "", err
+	}
 
 	id := "c" + strconv.FormatUint(seq, 10)
 	view := Connection{
@@ -209,7 +215,7 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 	}
 	sctx, scancel := context.WithCancel(a.ctx)
 	return &session{
-		conn: conn, meta: meta.NewCache(conn, a.log.With("conn", id)), view: view, seq: seq,
+		conn: conn, bg: bg, meta: meta.NewCache(bg, a.log.With("conn", id)), view: view, seq: seq,
 		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{},
 	}, prm.Charset, nil
 }

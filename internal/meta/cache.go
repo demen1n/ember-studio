@@ -47,7 +47,8 @@ func NewCache(conn *fb.Conn, log *slog.Logger) *Cache {
 }
 
 // closeWait bounds the wait of Close: a load on a dead network may not
-// notice that it is stopped.
+// notice that it is stopped. On a background connection (fb.Conn.Background)
+// a stopped load gives up its socket within a second, so this is longer.
 const closeWait = 2 * time.Second
 
 // Close stops the loads in progress and waits a little until they let go of

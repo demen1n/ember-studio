@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -39,6 +40,12 @@ func TestParamsDSN(t *testing.T) {
 			},
 			wantPath:  `/C:\Data Bases\x.fdb`,
 			wantQuery: url.Values{"charset": {"WIN1251"}, "role": {"RDB$ADMIN"}},
+		},
+		{
+			name:      "cancel drop for background reads",
+			params:    Params{Host: "db", Port: 3050, Database: "x", User: "u", Password: "p", CancelDrop: 1500 * time.Millisecond},
+			wantPath:  "/x",
+			wantQuery: url.Values{"cancel_hard_drop": {"true"}, "cancel_hard_drop_grace": {"1500"}},
 		},
 	}
 

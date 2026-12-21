@@ -25,6 +25,12 @@ type Params struct {
 	// DDLLockTimeout bounds how long a compile or a metadata script waits
 	// for a lock, such as "object in use"; 0 waits without a limit.
 	DDLLockTimeout time.Duration
+	// CancelDrop, when set, bounds how long a canceled statement waits for
+	// the server to end it: past it the driver closes the socket. The
+	// server does not end every statement on a cancel, such as one in a
+	// lock wait. The attachment and its transaction are lost then, so it is
+	// for background reads only (see Conn.Background).
+	CancelDrop time.Duration
 }
 
 // Addr returns host:port.
@@ -63,6 +69,10 @@ func (p Params) dsn() string {
 		q.Set("role", p.Role)
 	}
 
+	if p.CancelDrop > 0 {
+		q.Set("cancel_hard_drop", "true")
+		q.Set("cancel_hard_drop_grace", strconv.FormatInt(p.CancelDrop.Milliseconds(), 10))
+	}
 	if p.PageSize != 0 {
 		q.Set("page_size", strconv.Itoa(p.PageSize))
 	}

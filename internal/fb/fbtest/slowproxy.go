@@ -18,6 +18,9 @@ type SlowProxy struct {
 	Addr     string       // host:port to connect to instead of the server
 	Requests atomic.Int64 // chunks sent by clients: about one per round trip
 	Received atomic.Int64 // bytes sent by the server
+	// Mute, while set, drops what the server sends: a server that does not
+	// answer, as one in a lock wait that ignores a cancel.
+	Mute atomic.Bool
 }
 
 // NewSlowProxy starts a proxy to addr; it stops with the test.
@@ -81,6 +84,9 @@ func (p *SlowProxy) pipe(dst, src net.Conn, delay time.Duration, fromClient bool
 	}()
 	for c := range queue {
 		time.Sleep(time.Until(c.due))
+		if !fromClient && p.Mute.Load() {
+			continue
+		}
 		if _, err := dst.Write(c.data); err != nil {
 			_, _ = io.Copy(io.Discard, src)
 			return
