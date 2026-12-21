@@ -227,6 +227,7 @@ func (l *loader) loadFieldSources(ctx context.Context, s *Schema) error {
 			return err
 		}
 		f.typ.Code = int(code.Int64)
+		f.typ = f.typ.Canonical()
 		f.notNull = notNull == 1
 		f.def = stripDefault(def.String())
 		f.check = check.trimmed()

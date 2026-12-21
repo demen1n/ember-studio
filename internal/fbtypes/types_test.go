@@ -64,3 +64,39 @@ func TestTypeIsText(t *testing.T) {
 	assert.False(t, Type{Code: CodeInteger}.IsText())
 	assert.False(t, Type{Code: CodeChar, SubType: SubTypeBinaryString}.IsText())
 }
+
+func TestTypeCanonical(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		typ  Type
+		want Type
+	}{
+		{
+			name: "scaled bigint of a computed column, Firebird 3",
+			typ:  Type{Code: CodeInt64, Precision: 18, Scale: -2},
+			want: Type{Code: CodeInt64, SubType: SubTypeNumeric, Precision: 18, Scale: -2},
+		},
+		{
+			name: "scaled integer",
+			typ:  Type{Code: CodeInteger, Scale: -1},
+			want: Type{Code: CodeInteger, SubType: SubTypeNumeric, Scale: -1},
+		},
+		{
+			name: "decimal stays",
+			typ:  Type{Code: CodeInteger, SubType: SubTypeDecimal, Precision: 9, Scale: -3},
+			want: Type{Code: CodeInteger, SubType: SubTypeDecimal, Precision: 9, Scale: -3},
+		},
+		{name: "bigint stays", typ: Type{Code: CodeInt64}, want: Type{Code: CodeInt64}},
+		{name: "dialect 1 numeric stays", typ: Type{Code: CodeDouble, Scale: -2}, want: Type{Code: CodeDouble, Scale: -2}},
+		{name: "text blob stays", typ: Type{Code: CodeBlob, SubType: SubTypeText}, want: Type{Code: CodeBlob, SubType: SubTypeText}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, tt.typ.Canonical())
+			assert.Equal(t, tt.typ.SQL(), tt.typ.Canonical().SQL(), "the DDL does not change")
+		})
+	}
+}
