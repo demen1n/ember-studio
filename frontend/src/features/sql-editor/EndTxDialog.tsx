@@ -6,7 +6,8 @@ interface EndTxDialogProps {
 }
 
 // EndTxDialog asks before changes are committed or rolled back. The focus
-// is on «Отмена»: a stray Enter or Space must not end the transaction.
+// is on the action: Ctrl+Alt+R and Enter roll back without the mouse (#83);
+// Escape cancels.
 export function EndTxDialog({ commit, prod, onConfirm, onCancel }: EndTxDialogProps) {
   return (
     <div
@@ -32,11 +33,12 @@ export function EndTxDialog({ commit, prod, onConfirm, onCancel }: EndTxDialogPr
           <button
             type="button"
             className={prod || !commit ? 'danger' : 'primary'}
+            autoFocus
             onClick={onConfirm}
           >
             {commit ? 'Commit' : 'Rollback'}
           </button>
-          <button type="button" autoFocus onClick={onCancel}>
+          <button type="button" onClick={onCancel}>
             Отмена
           </button>
         </div>

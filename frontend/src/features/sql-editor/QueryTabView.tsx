@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { ScriptDone, ScriptEvent } from '../script-runner/events';
 import { ScriptProgressView } from '../script-runner/ScriptProgressView';
@@ -6,6 +6,7 @@ import { SummaryDialog } from '../script-runner/SummaryDialog';
 import { useScriptRun } from '../script-runner/useScriptRun';
 import { AnalysisPanel } from './AnalysisPanel';
 import { EndTxDialog } from './EndTxDialog';
+import { useTxKeys } from '../../shared/useTxKeys';
 import { HistoryView } from './HistoryView';
 import { clearMarkers, markError, selectRange } from './markers';
 import { ParamsDialog } from './ParamsDialog';
@@ -205,22 +206,15 @@ export function QueryTabView({
     else void runner.endTx(commit);
   };
 
-  // Ctrl+Alt+C and Ctrl+Alt+R end the transaction, as in IBExpert, from
-  // the editor or the result. e.code: the same key in any keyboard layout.
-  const txKeys = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!e.ctrlKey || !e.altKey || e.shiftKey || e.metaKey) return;
-    const commit = e.code === 'KeyC';
-    if (!commit && e.code !== 'KeyR') return;
-    e.preventDefault();
-    e.stopPropagation();
-    endTx(commit);
-  };
-
   const dialog = ask !== undefined || script.confirm !== undefined || ending !== undefined;
   useRunKeys(root, active && !dialog, run, prepare);
+  // Ctrl+Alt+C and Ctrl+Alt+R end the transaction wherever the focus is.
+  useTxKeys(root, active && !dialog, (k) => {
+    endTx(k === 'commit');
+  });
 
   return (
-    <div ref={root} tabIndex={-1} className="sql-doc" onKeyDown={txKeys}>
+    <div ref={root} tabIndex={-1} className="sql-doc">
       <SqlToolbar
         running={runner.running}
         locked={locked}

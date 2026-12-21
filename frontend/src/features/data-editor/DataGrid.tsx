@@ -23,8 +23,10 @@ import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
 import { cellChanged, type DataRow } from './model';
+import { SaveProdDialog } from './SaveProdDialog';
 import { TextDialog, type TextTarget } from './TextDialog';
 import type { useDataEditor } from './useDataEditor';
+import { useTableTxKeys } from './useTableTxKeys';
 import { Icon } from '../../shared/Icon';
 
 export type DataEditor = ReturnType<typeof useDataEditor>;
@@ -58,6 +60,7 @@ export function DataGrid(props: DataGridProps) {
   const { connId, docId, columns, ed, prod, onSort, onReload, txOpen, totals } = props;
   const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
+  const root = useRef<HTMLDivElement>(null);
   const [text, setText] = useState<TextTarget>();
   const [lookup, setLookup] = useState<LookupTarget>();
   const [confirm, setConfirm] = useState(false);
@@ -181,8 +184,15 @@ export function DataGrid(props: DataGridProps) {
     ed.save(onReload);
   };
 
+  // On PROD the save asks first, as from the button.
+  useTableTxKeys(root, ed, txOpen, () => {
+    if (readOnly) return;
+    if (prod) setConfirm(true);
+    else save();
+  });
+
   return (
-    <div className="query-grid data-grid">
+    <div ref={root} className="query-grid data-grid">
       <div className="data-toolbar">
         {readOnly ? (
           <span className="muted">{src?.readOnly ? `только чтение: ${src.readOnly}` : ''}</span>
@@ -238,6 +248,7 @@ export function DataGrid(props: DataGridProps) {
               type="button"
               className="primary"
               disabled={ed.pending === 0 || ed.busy}
+              title={txOpen !== undefined ? 'Ctrl+Alt+C' : undefined}
               onClick={() => {
                 if (prod) setConfirm(true);
                 else save();
@@ -245,7 +256,16 @@ export function DataGrid(props: DataGridProps) {
             >
               Сохранить{ed.pending > 0 ? ` (${String(ed.pending)})` : ''}
             </button>
-            <button type="button" disabled={ed.pending === 0 || ed.busy} onClick={ed.revert}>
+            <button
+              type="button"
+              disabled={ed.pending === 0 || ed.busy}
+              title={
+                txOpen !== undefined
+                  ? 'Ctrl+Alt+R: отменить правки и завершить транзакцию'
+                  : undefined
+              }
+              onClick={ed.revert}
+            >
               Отменить правки
             </button>
           </>
@@ -386,27 +406,13 @@ export function DataGrid(props: DataGridProps) {
         />
       )}
       {confirm && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <h2>Сохранить изменения в PROD?</h2>
-            <div>Изменённых строк: {ed.pending}. Изменения будут закоммичены сразу.</div>
-            <div className="actions">
-              <span className="grow" />
-              <button type="button" className="danger" onClick={save}>
-                Сохранить
-              </button>
-              <button
-                type="button"
-                autoFocus
-                onClick={() => {
-                  setConfirm(false);
-                }}
-              >
-                Отмена
-              </button>
-            </div>
-          </div>
-        </div>
+        <SaveProdDialog
+          rows={ed.pending}
+          onSave={save}
+          onCancel={() => {
+            setConfirm(false);
+          }}
+        />
       )}
     </div>
   );
