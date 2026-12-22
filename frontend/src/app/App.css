@@ -1703,6 +1703,20 @@ button {
   min-width: 0;
 }
 
+.view-switch {
+  display: inline-flex;
+  flex: none;
+}
+
+.view-switch button {
+  color: var(--muted);
+}
+
+.view-switch button[aria-pressed='true'] {
+  color: var(--text);
+  background-color: var(--selected);
+}
+
 .routine-toolbar .status-ok {
   color: var(--ok);
 }

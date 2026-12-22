@@ -4,12 +4,15 @@ import {
   CheckRoutine,
   CompileRoutine,
   HistoryPlan,
+  JoinTrigger,
   NewRoutine,
   OpenRoutine,
+  SplitTrigger,
 } from '../../wailsjs/go/api/App';
 import { type api, type history, meta } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
-import { summary } from './trigger';
+import { getSettings, type TriggerView, updateSettings } from '../../app/settings';
+import { isDirty, viewOf } from './source';
 
 export interface CompileError {
   part: number;
@@ -40,12 +43,6 @@ function compiledStatus({ saved, reason }: api.HistoryResult): Status {
   return { kind: 'warn', text: `Скомпилировано, но ${where}: ${reason}` };
 }
 
-// routineText renders a routine for the diff view.
-export function routineText(parts: string[], form?: meta.TriggerForm): string {
-  const body = parts.join('\n\n');
-  return form ? `${summary(form)}\n${body}` : body;
-}
-
 // useRoutine keeps the edited source of a procedure, function, package or
 // trigger and compiles it. name is '' for a new object.
 export interface RoutineEvents {
@@ -64,25 +61,35 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
   const [busy, setBusy] = useState(false);
   const [compiles, setCompiles] = useState(0); // each adds a version
 
-  const take = useCallback((r: meta.Routine) => {
+  // How a trigger is shown; other kinds have one view.
+  const [view, setView] = useState<TriggerView>(() => getSettings().triggerView);
+
+  const take = useCallback((r: meta.Routine, as: TriggerView) => {
+    const v = viewOf(r, as);
     setBase(r);
-    setParts(r.parts.map((p) => p.sql));
-    setForm(r.trigger ? meta.TriggerForm.createFrom(r.trigger) : undefined);
+    setParts(v.parts);
+    setForm(v.form);
   }, []);
 
   useEffect(() => {
     const load = name ? OpenRoutine(connId, kind, name) : NewRoutine(kind);
-    load.then(take, (e: unknown) => {
-      setLoadError(errorText(e));
-    });
+    load.then(
+      (r) => {
+        const as = getSettings().triggerView;
+        setView(as);
+        take(r, as);
+      },
+      (e: unknown) => {
+        setLoadError(errorText(e));
+      },
+    );
   }, [connId, kind, name, take]);
 
-  const dirty = useMemo(() => {
-    if (!base) return false;
-    const partsChanged = base.parts.some((p, i) => p.sql !== parts[i]);
-    const formChanged = JSON.stringify(base.trigger ?? null) !== JSON.stringify(form ?? null);
-    return partsChanged || formChanged || !base.name;
-  }, [base, parts, form]);
+  const saved = useMemo(() => base && viewOf(base, view), [base, view]);
+  const dirty = useMemo(
+    () => !!base && !!saved && (!base.name || isDirty(saved, { parts, form })),
+    [base, saved, parts, form],
+  );
 
   const setPart = useCallback((i: number, sql: string) => {
     setParts((list) => list.map((p, j) => (j === i ? sql : p)));
@@ -117,7 +124,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
             return;
           }
           if (res.routine) {
-            take(res.routine);
+            take(res.routine, view);
             setStatus(compiledStatus(res.history));
             setCompiles((n) => n + 1);
             events.onCompiled();
@@ -128,7 +135,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
           setBusy(false);
         });
     },
-    [base, parts, form, connId, name, events, take],
+    [base, parts, form, view, connId, name, events, take],
   );
 
   // startCompile shows the diff with the server version first; a new
@@ -153,12 +160,42 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
       });
   }, [base, busy, compileNow, connId, kind]);
 
-  const formDirty = JSON.stringify(base?.trigger ?? null) !== JSON.stringify(form ?? null);
+  // switchView shows a trigger the other way, with its edits, and keeps the
+  // choice for the next ones. Text that the form cannot hold stays text.
+  const switchView = (to: TriggerView) => {
+    if (!base || to === view || busy) return;
+    const show = (nextParts: string[], nextForm?: meta.TriggerForm) => {
+      setView(to);
+      setParts(nextParts);
+      setForm(nextForm);
+      setStatus(undefined);
+      updateSettings({ triggerView: to });
+    };
+    if (saved && !isDirty(saved, { parts, form })) {
+      const v = viewOf(base, to);
+      show(v.parts, v.form);
+      return;
+    }
+    setBusy(true);
+    const next =
+      to === 'form'
+        ? SplitTrigger(parts[0] ?? '').then((s) => {
+            show([s.sql], s.trigger && meta.TriggerForm.createFrom(s.trigger));
+          })
+        : JoinTrigger(meta.TriggerForm.createFrom(form), parts[0] ?? '').then((text) => {
+            show([text]);
+          });
+    next.catch(fail).finally(() => {
+      setBusy(false);
+    });
+  };
 
   return {
     base,
     parts,
     form,
+    view,
+    switchView,
     setForm,
     setPart,
     dirty,
@@ -172,11 +209,15 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
       compileNow(review?.plan?.create ?? false);
     },
     // partDirty tells whether taking a version of a part would lose edits.
-    partDirty: (i: number) => formDirty || base?.parts[i]?.sql !== parts[i],
+    partDirty: (i: number) =>
+      !!saved &&
+      (saved.parts[i] !== parts[i] ||
+        isDirty({ parts: [], form: saved.form }, { parts: [], form })),
     // takeVersion puts a version of the history into the editor.
     takeVersion: (i: number, v: history.Source) => {
-      setPart(i, v.sql);
-      if (v.trigger) setForm(meta.TriggerForm.createFrom(v.trigger));
+      const asText = !!v.text && view === 'text';
+      setPart(i, asText ? (v.text ?? '') : v.sql);
+      if (v.trigger && !asText) setForm(meta.TriggerForm.createFrom(v.trigger));
       setStatus({ kind: 'ok', text: 'Версия взята в редактор, на сервере ничего не изменилось' });
     },
     cancelReview: () => {
@@ -184,7 +225,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
     },
     // takeServer drops the edits for the server version.
     takeServer: (r: meta.Routine) => {
-      take(r);
+      take(r, view);
       setReview(undefined);
       setStatus(undefined);
     },

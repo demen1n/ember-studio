@@ -19,6 +19,9 @@ type Settings struct {
 	// DateFormat is how grids, the clipboard and export show dates: dmy
 	// (dd.mm.yyyy, the default) or iso (yyyy-mm-dd).
 	DateFormat string `json:"dateFormat"`
+	// TriggerView is how the trigger editor opens: text (the default), the
+	// whole statement, or form, the header apart from the body.
+	TriggerView string `json:"triggerView"`
 	// Panels are sizes in pixels and flags (0, 1) of panels, by name.
 	Panels map[string]int `json:"panels"`
 }

@@ -142,6 +142,10 @@ export function ImportTarget(arg1, arg2) {
   return window['go']['api']['App']['ImportTarget'](arg1, arg2);
 }
 
+export function JoinTrigger(arg1, arg2) {
+  return window['go']['api']['App']['JoinTrigger'](arg1, arg2);
+}
+
 export function LogClient(arg1, arg2, arg3) {
   return window['go']['api']['App']['LogClient'](arg1, arg2, arg3);
 }
@@ -292,6 +296,10 @@ export function SelectQuery(arg1) {
 
 export function Settings() {
   return window['go']['api']['App']['Settings']();
+}
+
+export function SplitTrigger(arg1) {
+  return window['go']['api']['App']['SplitTrigger'](arg1);
 }
 
 export function StartImport(arg1, arg2, arg3, arg4) {

@@ -20,6 +20,7 @@ func Template(kind Kind) (*Routine, error) {
 		}
 	case KindTrigger:
 		r.Parts = []SourcePart{{Title: "Тело", SQL: "AS\nBEGIN\n  /* NEW.ID = ... */\nEND"}}
+		r.Text = "CREATE OR ALTER TRIGGER NEW_TRIGGER FOR NEW_TABLE\nACTIVE BEFORE INSERT POSITION 0\n" + r.Parts[0].SQL
 		r.Trigger = &TriggerForm{
 			Name: "NEW_TRIGGER", Active: true,
 			Type: TriggerType{Kind: TriggerDML, Phase: "BEFORE", Events: []string{"INSERT"}},

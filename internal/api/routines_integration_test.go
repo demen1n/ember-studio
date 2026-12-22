@@ -183,3 +183,28 @@ func kinds(list []meta.Dependency) []string {
 	}
 	return out
 }
+
+// TestRoutineTriggerText: a trigger compiles as one statement, and an error
+// points into it.
+func TestRoutineTriggerText(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+	execCommit(t, app, conn.ID, "create table trg_x (id int, note varchar(20))")
+
+	r, err := app.NewRoutine("trigger")
+	require.NoError(t, err)
+	r.Parts[0].SQL, r.Trigger = strings.Replace(r.Text, "NEW_TABLE", "TRG_X", 1), nil
+	res, err := app.CompileRoutine(conn.ID, *r, true)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	tr := res.Routine
+	assert.Equal(t, "NEW_TRIGGER", tr.Name)
+	assert.Equal(t, "TRG_X", tr.Trigger.Table)
+	assert.Equal(t, r.Parts[0].SQL, tr.Text)
+
+	bad := strings.Replace(tr.Text, "BEGIN", "BEGIN\n  NEW.NOPE = 1;", 1)
+	tr.Parts[0].SQL, tr.Trigger = bad, nil
+	res, err = app.CompileRoutine(conn.ID, *tr, true)
+	require.NoError(t, err)
+	errorAt(t, res, 0, bad, "NEW.NOPE")
+}

@@ -70,7 +70,7 @@ func TestObjectHistory(t *testing.T) {
 	h, err = app.ObjectHistory(conn.ID, "trigger", "CUPS_BI")
 	require.NoError(t, err)
 	require.Len(t, h.Versions, 1)
-	assert.Contains(t, h.Current[0], "FOR CUPS ACTIVE BEFORE INSERT POSITION 7\nAS BEGIN /* now */")
+	assert.Contains(t, h.Current[0], "FOR CUPS\nACTIVE BEFORE INSERT POSITION 7\nAS BEGIN /* now */")
 	text, err = app.VersionText(conn.ID, h.Versions[0].ID)
 	require.NoError(t, err)
 	assert.Equal(t, history.Text{}, text)

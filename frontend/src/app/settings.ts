@@ -20,11 +20,16 @@ export interface GridFont {
   size: number;
 }
 
+// TriggerView is how a trigger is edited: as one statement, or its header in
+// a form apart from the body.
+export type TriggerView = 'text' | 'form';
+
 export interface AppSettings {
   theme: ThemeChoice;
   codeFont: CodeFont;
   gridFont: GridFont;
   dateFormat: DateFormat; // grids, the clipboard and export
+  triggerView: TriggerView;
   panels: Record<string, number>;
 }
 
@@ -36,7 +41,13 @@ export const defaultFonts: Pick<AppSettings, 'codeFont' | 'gridFont'> = {
   gridFont: { family: '', size: gridFontSize.initial },
 };
 
-let current: AppSettings = { theme: 'system', ...defaultFonts, dateFormat: 'dmy', panels: {} };
+let current: AppSettings = {
+  theme: 'system',
+  ...defaultFonts,
+  dateFormat: 'dmy',
+  triggerView: 'text',
+  panels: {},
+};
 const listeners = new Set<() => void>();
 
 export const getSettings = () => current;
@@ -106,6 +117,7 @@ export async function initSettings() {
         size: sizeOr(s.gridFont.size || old.gridSize, gridFontSize),
       },
       dateFormat: asDateFormat(s.dateFormat),
+      triggerView: s.triggerView === 'form' ? 'form' : 'text',
       panels: { ...old.panels, ...s.panels },
     };
     if (old.keys.length === 0) return;

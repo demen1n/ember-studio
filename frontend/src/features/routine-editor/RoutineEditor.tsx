@@ -7,7 +7,9 @@ import { CompileDialog } from './CompileDialog';
 import { DepsView } from './DepsView';
 import { HistoryView } from '../history/HistoryView';
 import { TriggerFormView } from './TriggerFormView';
-import { type RoutineEvents, routineText, useRoutine } from './useRoutine';
+import { routineText } from './source';
+import { TriggerViewSwitch } from './TriggerViewSwitch';
+import { type RoutineEvents, useRoutine } from './useRoutine';
 
 interface RoutineEditorProps {
   connId: string;
@@ -95,6 +97,9 @@ export function RoutineEditor(props: RoutineEditorProps) {
             Компилировать
           </button>
         )}
+        {base.trigger && (
+          <TriggerViewSwitch view={r.view} disabled={r.busy} onChange={r.switchView} />
+        )}
         <strong>{base.name || `новый объект (${kind})`}</strong>
         {r.dirty && <span className="muted">Изменён</span>}
         {r.status && (
@@ -122,7 +127,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
               setTab(i);
             }}
           >
-            {p.title}
+            {base.trigger && !r.form ? 'Триггер' : p.title}
           </button>
         ))}
         <button
@@ -192,7 +197,8 @@ export function RoutineEditor(props: RoutineEditorProps) {
       {r.review && (
         <CompileDialog
           review={r.review}
-          edited={routineText(r.parts, r.form)}
+          edited={routineText({ parts: r.parts, form: r.form })}
+          view={r.view}
           onCompile={r.compile}
           onTakeServer={r.takeServer}
           onCancel={r.cancelReview}

@@ -1644,6 +1644,7 @@ export namespace config {
 	    codeFont: CodeFont;
 	    gridFont: GridFont;
 	    dateFormat: string;
+	    triggerView: string;
 	    panels: Record<string, number>;
 	
 	    static createFrom(source: any = {}) {
@@ -1656,6 +1657,7 @@ export namespace config {
 	        this.codeFont = this.convertValues(source["codeFont"], CodeFont);
 	        this.gridFont = this.convertValues(source["gridFont"], GridFont);
 	        this.dateFormat = source["dateFormat"];
+	        this.triggerView = source["triggerView"];
 	        this.panels = source["panels"];
 	    }
 	
@@ -2066,6 +2068,7 @@ export namespace history {
 	export class Source {
 	    sql: string;
 	    trigger?: meta.TriggerForm;
+	    text?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Source(source);
@@ -2075,6 +2078,7 @@ export namespace history {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.sql = source["sql"];
 	        this.trigger = this.convertValues(source["trigger"], meta.TriggerForm);
+	        this.text = source["text"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2423,6 +2427,7 @@ export namespace meta {
 	    name: string;
 	    parts: SourcePart[];
 	    trigger?: TriggerForm;
+	    text?: string;
 	    stamp: string;
 	    readOnly: boolean;
 	
@@ -2436,6 +2441,7 @@ export namespace meta {
 	        this.name = source["name"];
 	        this.parts = this.convertValues(source["parts"], SourcePart);
 	        this.trigger = this.convertValues(source["trigger"], TriggerForm);
+	        this.text = source["text"];
 	        this.stamp = source["stamp"];
 	        this.readOnly = source["readOnly"];
 	    }
