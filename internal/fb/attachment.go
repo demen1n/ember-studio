@@ -53,6 +53,22 @@ func (a *Attachment) begin(ctx context.Context, m TxMode) (*sql.Tx, error) {
 	return tx, nil
 }
 
+// raw runs f on the driver connection. The error of f does not go through
+// sql.Conn.Raw: on driver.ErrBadConn that closes the sql.Conn, which waits
+// for the open transaction to end, while the owner of the transaction waits
+// for raw. A broken connection leaves the pool anyway: the driver reports it
+// as not valid.
+func (a *Attachment) raw(f func(dc any) error) error {
+	var ferr error
+	if err := a.conn.Raw(func(dc any) error {
+		ferr = f(dc)
+		return nil
+	}); err != nil {
+		return err
+	}
+	return ferr
+}
+
 type planner interface {
 	Plan(ctx context.Context, query string, detailed bool) (string, error)
 }
@@ -63,7 +79,7 @@ type planner interface {
 // give "".
 func (a *Attachment) Plan(ctx context.Context, query string, detailed bool) (string, error) {
 	var plan string
-	err := a.conn.Raw(func(dc any) error {
+	err := a.raw(func(dc any) error {
 		p, ok := dc.(planner)
 		if !ok {
 			return ErrNoPlan

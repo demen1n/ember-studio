@@ -63,7 +63,7 @@ type statser interface {
 // transaction.
 func (a *Attachment) Counters(ctx context.Context) (Counters, error) {
 	var c Counters
-	err := a.conn.Raw(func(dc any) error {
+	err := a.raw(func(dc any) error {
 		s, ok := dc.(statser)
 		if !ok {
 			return ErrNoStats
