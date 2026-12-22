@@ -46,3 +46,20 @@ func (d *Doc) reportLost(state TxState, err error) {
 	d.runMu.Unlock()
 	d.onLost(Lost{Dirty: state.Dirty, Idle: time.Since(used), Err: err})
 }
+
+// EndIdle rolls back a transaction without changes that no call has used
+// for at least the given time, and tells whether it did.
+func (d *Doc) EndIdle(after time.Duration) bool {
+	if !d.mu.TryLock() {
+		return false
+	}
+	defer d.mu.Unlock()
+	d.runMu.Lock()
+	idle := time.Since(d.used)
+	d.runMu.Unlock()
+	if d.tx == nil || d.state.Dirty || d.state.DDL || idle < after {
+		return false
+	}
+	_, err := d.end(false)
+	return err == nil
+}

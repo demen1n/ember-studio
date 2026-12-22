@@ -39,9 +39,11 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
   }, []);
   const ed = useDataEditor(connId, dataDoc, true, onTx);
   const { reset, setStatus, endTx } = ed;
-  useTxLost(connId, dataDoc, () => {
+  useTxLost(connId, dataDoc, (why) => {
     setTxOpen(false);
-    ed.closeCursor();
+    ed.closeCursor(
+      why === 'idle' ? 'транзакция завершена после простоя' : 'связь с сервером прерывалась',
+    );
   });
   const [where, setWhere] = useState('');
   const [columns, setColumns] = useState<query.Column[]>([]);

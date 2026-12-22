@@ -65,11 +65,11 @@ export function useDataEditor(
   }, [connId, docId]);
 
   // closeCursor keeps the rows read and the edits: the transaction is gone.
-  const closeCursor = useCallback(() => {
+  const closeCursor = useCallback((why: string) => {
     setMore(false);
     setStatus({
       ok: false,
-      text: 'связь с сервером прерывалась: остались прочитанные строки, остальные — после обновления',
+      text: `${why}: остались прочитанные строки, остальные — после обновления`,
     });
   }, []);
 

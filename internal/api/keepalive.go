@@ -1,6 +1,7 @@
 package api
 
 import (
+	"maps"
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/fb"
@@ -13,6 +14,8 @@ const (
 	beatEvery = time.Minute
 	// retryEvery is how often a lost connection is tried again.
 	retryEvery = 15 * time.Second
+	// endIdleAfter is when Settings.EndIdleTx ends an unused transaction.
+	endIdleAfter = 10 * time.Minute
 )
 
 // ConnState tells whether the server of a connection answers.
@@ -26,6 +29,13 @@ type TxLost struct {
 	ConnID string `json:"connId"`
 	DocID  string `json:"docId"`
 	Dirty  bool   `json:"dirty"` // it had changes, and they are gone
+}
+
+// TxIdle tells that the transaction of an editor, without changes, was ended
+// because nobody used it.
+type TxIdle struct {
+	ConnID string `json:"connId"`
+	DocID  string `json:"docId"`
 }
 
 // keepAlive keeps the connections of a session in use until it closes, and
@@ -64,10 +74,22 @@ func (a *App) beatOnce(s *session, down time.Time) time.Time {
 	if lost || !down.IsZero() {
 		down = a.probe(s, down)
 	}
-	for _, d := range s.openDocs() {
+	endIdle := a.endIdleTx()
+	for id, d := range s.openDocs() {
+		if endIdle && d.EndIdle(a.endIdle) {
+			a.log.Info("idle transaction ended", "conn", s.view.ID)
+			a.ui.Emit(EventTxIdle, TxIdle{ConnID: s.view.ID, DocID: id})
+			continue
+		}
 		d.KeepAlive(s.beatCtx) // a loss comes back through txLost
 	}
 	return down
+}
+
+// endIdleTx reads the setting anew each time: it may change meanwhile.
+func (a *App) endIdleTx() bool {
+	st, err := a.settings.Load()
+	return err == nil && st.EndIdleTx
 }
 
 // probe checks that the server answers and tells the frontend of a change.
@@ -101,13 +123,9 @@ func (a *App) txLost(s *session, editor string, l query.Lost) {
 	}
 }
 
-// openDocs returns the editors of the session.
-func (s *session) openDocs() []*query.Doc {
+// openDocs returns the editors of the session by ID.
+func (s *session) openDocs() map[string]*query.Doc {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]*query.Doc, 0, len(s.docs))
-	for _, d := range s.docs {
-		out = append(out, d)
-	}
-	return out
+	return maps.Clone(s.docs)
 }

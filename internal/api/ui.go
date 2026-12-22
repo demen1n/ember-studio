@@ -34,6 +34,8 @@ const (
 	EventConnState = "conn:state"
 	// EventTxLost carries a TxLost.
 	EventTxLost = "tx:lost"
+	// EventTxIdle carries a TxIdle.
+	EventTxIdle = "tx:idle"
 )
 
 type wailsUI struct{ ctx context.Context }

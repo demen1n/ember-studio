@@ -15,6 +15,7 @@ import {
   gridFontSize,
   updateSettings,
   useDateFormat,
+  useSettings,
 } from '../../app/settings';
 import { asDateFormat, showDate } from '../results/dates';
 import type { ThemeChoice } from '../../app/settings';
@@ -50,14 +51,15 @@ function SizeSelect({ value, range, onChange }: SizeSelectProps) {
   );
 }
 
-// SettingsDialog changes the theme, the fonts and the date format; a change shows at
-// once everywhere.
+// SettingsDialog changes the settings of the program; a change shows at once
+// everywhere.
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const theme = useThemeChoice();
   const code = useCodeFont();
   const grid = useGridFont();
   const gridCss = useGridFontCss();
   const dateFormat = useDateFormat();
+  const endIdleTx = useSettings((s) => s.endIdleTx);
   const [fonts] = useState(installedFonts);
   const [custom, setCustom] = useState(grid.family !== '' && grid.family !== 'code');
   return (
@@ -181,12 +183,25 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </select>
           </label>
         </fieldset>
+        <fieldset>
+          <legend>Транзакции</legend>
+          <label title="Полученные строки остаются на экране. Транзакции с изменениями не завершаются никогда">
+            <input
+              type="checkbox"
+              checked={endIdleTx}
+              onChange={(e) => {
+                updateSettings({ endIdleTx: e.target.checked });
+              }}
+            />{' '}
+            Rollback через 10 минут простоя, если изменений не было
+          </label>
+        </fieldset>
         <div className="actions">
           <button
             type="button"
             onClick={() => {
               setCustom(false);
-              updateSettings({ ...defaultFonts, dateFormat: 'dmy' });
+              updateSettings({ ...defaultFonts, dateFormat: 'dmy', endIdleTx: false });
             }}
           >
             По умолчанию

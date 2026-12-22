@@ -51,7 +51,7 @@ type App struct {
 	running map[string]context.CancelFunc // running metadata searches and comparisons by ID
 	pastes  string                        // directory of pasted import data, "" until a paste
 
-	beat, retry time.Duration // see keepAlive
+	beat, retry, endIdle time.Duration // see keepAlive
 }
 
 // New returns an App ready to be bound to Wails. Until Startup, events go
@@ -73,6 +73,7 @@ func New(st Stores, log *slog.Logger) *App {
 		running:   make(map[string]context.CancelFunc),
 		beat:      beatEvery,
 		retry:     retryEvery,
+		endIdle:   endIdleAfter,
 	}
 }
 
