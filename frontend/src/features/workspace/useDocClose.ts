@@ -85,11 +85,6 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
       edited: edited[d.id] ?? false,
     });
 
-  const dirty = useCallback(
-    (id: string) => (tx[id]?.dirty ?? false) || (edited[id] ?? false) || runsIn(running, id),
-    [tx, edited, running],
-  );
-
   // reset forgets the state of tabs whose views start afresh.
   const reset = useCallback(() => {
     setTx({});
@@ -118,7 +113,6 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
       if (asking) drop(asking);
     },
     request,
-    dirty,
     losses,
     asking,
     stopping,

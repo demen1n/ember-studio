@@ -593,6 +593,47 @@ button {
   max-height: 84vh;
 }
 
+.modal-backdrop.palette-backdrop {
+  align-items: flex-start;
+}
+
+.modal.palette {
+  width: min(640px, 92vw);
+  max-height: 70vh;
+  margin-top: 10vh;
+  padding: 8px;
+}
+
+.palette ul {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.palette li:hover {
+  background: var(--hover);
+}
+
+.palette li.selected {
+  background: var(--selected);
+}
+
+.palette-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* workspace */
 
 .workspace {
@@ -1103,16 +1144,28 @@ button {
   display: none;
 }
 
-.doc-dirty {
+/* what a tab loses when closed: edits are a ring, uncommitted changes a
+   square, running work a triangle */
+.doc-mark {
   flex: none;
+  box-sizing: border-box;
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: var(--changed);
 }
 
-.doc-dirty.uncommitted {
+.doc-mark.edits {
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.doc-mark.tx {
   background: var(--pending);
+  border-radius: 1px;
+}
+
+.doc-mark.running {
+  background: var(--link);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
 .sql-doc {
@@ -3116,6 +3169,16 @@ input.mono::placeholder {
   border-radius: 50%;
 }
 
+.tx-shared {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tx-control.dirty .tx-shared {
+  color: var(--on-pending);
+}
+
 .tx-control.open .tx-text {
   color: var(--text);
 }
@@ -3184,6 +3247,10 @@ input.mono::placeholder {
 }
 
 @container (max-width: 760px) {
+  .tx-shared {
+    display: none;
+  }
+
   .tx-control .tx-text {
     flex: none;
     padding: 0 4px;

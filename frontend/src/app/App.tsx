@@ -35,6 +35,14 @@ export function App() {
     panel.select(r.connId);
     setOpenRequest(r);
   };
+  const openSettings = () => {
+    setSettings(true);
+  };
+  const openLogs = () => {
+    OpenLogs().catch((e: unknown) => {
+      report('open logs', e);
+    });
+  };
   const commands: ConnectionCommands = {
     select: panel.select,
     openTool: (connId, tool) => {
@@ -96,6 +104,8 @@ export function App() {
                 hidden={c.id !== panel.active?.id}
                 uncommitted={(id) => panel.uncommitted.some((t) => t.connId === id)}
                 commands={commands}
+                onSettings={openSettings}
+                onLogs={openLogs}
                 onTabState={panel.reportTabs}
               />
             )}
@@ -115,14 +125,8 @@ export function App() {
         onShowTx={(t) => {
           openIn({ connId: t.connId, type: 'tab', docId: t.docId, seq: Date.now() });
         }}
-        onSettings={() => {
-          setSettings(true);
-        }}
-        onLogs={() => {
-          OpenLogs().catch((e: unknown) => {
-            report('open logs', e);
-          });
-        }}
+        onSettings={openSettings}
+        onLogs={openLogs}
       />
 
       {panel.picking && panel.active && (

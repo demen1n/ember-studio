@@ -4,14 +4,14 @@ import { ContextMenu } from '../../shared/ContextMenu';
 import { menuAt, type MenuPlace } from '../../shared/menuAt';
 import { Icon, type IconName } from '../../shared/Icon';
 import { kindIcon } from '../../shared/kindIcon';
+import { type Loss, lossText } from './tabState';
 import { docTitle, type Doc } from './useDocs';
 
 interface DocTabsProps {
   docs: Doc[];
   activeId?: string;
   prod: boolean;
-  dirty: (id: string) => boolean;
-  uncommitted: (id: string) => boolean;
+  losses: (d: Doc) => Loss[]; // what closing the tab would lose
   // The active SQL editor draws its query tabs into this element: a group of
   // tabs in the strip is one transaction.
   onQuerySlot: (el: HTMLElement | null) => void;
@@ -36,8 +36,10 @@ function docIcon(d: Doc): IconName {
   return kindIcon(d.kind) ?? 'table';
 }
 
+const named = (text: string) => ({ title: text, 'aria-label': text });
+
 export function DocTabs(props: DocTabsProps) {
-  const { docs, activeId, prod, dirty, uncommitted, onQuerySlot, onSelect, onClose } = props;
+  const { docs, activeId, prod, losses, onQuerySlot, onSelect, onClose } = props;
   const [menu, setMenu] = useState<MenuPlace>();
   const strip = useRef<HTMLDivElement>(null);
 
@@ -83,7 +85,8 @@ export function DocTabs(props: DocTabsProps) {
       <div className="doc-strip" role="tablist" ref={strip}>
         {docs.map((d) => {
           const active = d.id === activeId;
-          const state = `${active ? ' active' : ''}${uncommitted(d.id) ? ' uncommitted' : ''}`;
+          const lost = losses(d);
+          const state = `${active ? ' active' : ''}${lost.includes('tx') ? ' uncommitted' : ''}`;
           return (
             <div key={d.id} className={`doc-group${state}`}>
               <div
@@ -102,16 +105,10 @@ export function DocTabs(props: DocTabsProps) {
               >
                 <Icon name={docIcon(d)} />
                 <span className="doc-title">{docTitle(d)}</span>
-                {dirty(d.id) && (
-                  <span
-                    className={`doc-dirty${uncommitted(d.id) ? ' uncommitted' : ''}`}
-                    title={
-                      uncommitted(d.id)
-                        ? 'Есть незакоммиченные изменения'
-                        : 'Есть несохранённые изменения или идёт работа'
-                    }
-                  />
-                )}
+                {lost.map((l) => (
+                  // Shapes differ, not only colours.
+                  <span key={l} className={`doc-mark ${l}`} role="img" {...named(lossText[l])} />
+                ))}
                 <button
                   type="button"
                   title="Закрыть"
