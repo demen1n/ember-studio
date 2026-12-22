@@ -602,8 +602,9 @@ button {
   min-height: 0;
 }
 
-.conflict-modal {
+.modal.conflict-modal {
   width: min(900px, 90vw);
+  max-width: none;
 }
 
 .conflict-list {
