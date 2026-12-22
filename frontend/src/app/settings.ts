@@ -30,6 +30,7 @@ export interface AppSettings {
   gridFont: GridFont;
   dateFormat: DateFormat; // grids, the clipboard and export
   triggerView: TriggerView;
+  endIdleTx: boolean; // roll back transactions without changes when unused
   panels: Record<string, number>;
 }
 
@@ -46,6 +47,7 @@ let current: AppSettings = {
   ...defaultFonts,
   dateFormat: 'dmy',
   triggerView: 'text',
+  endIdleTx: false,
   panels: {},
 };
 const listeners = new Set<() => void>();
@@ -117,6 +119,7 @@ export async function initSettings() {
         size: sizeOr(s.gridFont.size || old.gridSize, gridFontSize),
       },
       dateFormat: asDateFormat(s.dateFormat),
+      endIdleTx: s.endIdleTx,
       triggerView: s.triggerView === 'form' ? 'form' : 'text',
       panels: { ...old.panels, ...s.panels },
     };

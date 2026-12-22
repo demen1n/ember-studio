@@ -12,7 +12,14 @@ import { QueryTabStrip } from './QueryTabStrip';
 import { QueryTabView } from './QueryTabView';
 import { addTab, closeTab, moveTab, renameTab, selectTab, setTabText, stepTab } from './queryTabs';
 import { noTx, type TxView } from './useSqlRunner';
-import { useTxLost } from '../../shared/useTxLost';
+import { type TxEnd, useTxLost } from '../../shared/useTxLost';
+
+const endText: Record<TxEnd, string> = {
+  changes:
+    'Связь с сервером прервалась. Незакоммиченные изменения этого редактора потеряны: сервер их откатил.',
+  clean: 'Связь с сервером прервалась, транзакция закрыта. Изменений в ней не было.',
+  idle: 'Транзакция без изменений завершена после 10 минут простоя.',
+};
 
 interface SqlDocViewProps {
   connId: string;
@@ -56,7 +63,7 @@ export function SqlDocView({
   const [closeError, setCloseError] = useState('');
   const [picks, setPicks] = useState(0); // of query tabs: the text takes the focus again
 
-  const [lost, setLost] = useState<'clean' | 'changes'>(); // the transaction, with the connection
+  const [lost, setLost] = useState<TxEnd>(); // why the transaction ended by itself
 
   const setTx = useCallback(
     (tabId: string, t: TxView) => {
@@ -68,9 +75,9 @@ export function SqlDocView({
     [doc.id, onTx],
   );
 
-  useTxLost(connId, doc.id, (dirty) => {
-    setLost(dirty ? 'changes' : 'clean');
-    setTxState({ ...noTx, keepRows: !dirty });
+  useTxLost(connId, doc.id, (why) => {
+    setLost(why);
+    setTxState({ ...noTx, keepRows: why !== 'changes' });
     setUsed({});
     onTx(doc.id, noTx);
   });
@@ -197,9 +204,7 @@ export function SqlDocView({
         )}
       {lost && (
         <div className="warn-banner" role="alert">
-          {lost === 'changes'
-            ? 'Связь с сервером прервалась. Незакоммиченные изменения этого редактора потеряны: сервер их откатил. '
-            : 'Связь с сервером прервалась, транзакция закрыта. Изменений в ней не было. '}
+          {endText[lost]}{' '}
           <button
             type="button"
             onClick={() => {

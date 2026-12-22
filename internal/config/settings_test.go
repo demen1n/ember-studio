@@ -22,7 +22,7 @@ func TestSettingsFile(t *testing.T) {
 		Theme:      "dark",
 		CodeFont:   CodeFont{Family: "PragmataPro Mono", Size: 15, Ligatures: true},
 		GridFont:   GridFont{Family: "code", Size: 13},
-		DateFormat: "iso", TriggerView: "form",
+		DateFormat: "iso", TriggerView: "form", EndIdleTx: true,
 		Panels: map[string]int{"size:explorer": 300, "flag:explorer": 0},
 	}
 	require.NoError(t, f.Save(want))

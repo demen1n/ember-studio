@@ -1645,6 +1645,7 @@ export namespace config {
 	    gridFont: GridFont;
 	    dateFormat: string;
 	    triggerView: string;
+	    endIdleTx: boolean;
 	    panels: Record<string, number>;
 	
 	    static createFrom(source: any = {}) {
@@ -1658,6 +1659,7 @@ export namespace config {
 	        this.gridFont = this.convertValues(source["gridFont"], GridFont);
 	        this.dateFormat = source["dateFormat"];
 	        this.triggerView = source["triggerView"];
+	        this.endIdleTx = source["endIdleTx"];
 	        this.panels = source["panels"];
 	    }
 	

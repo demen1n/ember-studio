@@ -22,6 +22,9 @@ type Settings struct {
 	// TriggerView is how the trigger editor opens: text (the default), the
 	// whole statement, or form, the header apart from the body.
 	TriggerView string `json:"triggerView"`
+	// EndIdleTx rolls back editor transactions without changes after some
+	// minutes without use.
+	EndIdleTx bool `json:"endIdleTx"`
 	// Panels are sizes in pixels and flags (0, 1) of panels, by name.
 	Panels map[string]int `json:"panels"`
 }
