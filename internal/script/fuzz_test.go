@@ -16,7 +16,7 @@ func FuzzParse(f *testing.F) {
 	for _, s := range []string{"", "set term ^ ;\ncreate procedure p as begin end^\nset term ; ^", "set term", "set term ;;", "^", "commit work;set autoddl off", "'"} {
 		f.Add(s)
 	}
-	f.Fuzz(func(t *testing.T, src string) {
+	f.Fuzz(func(_ *testing.T, src string) {
 		_, _, _ = Structure(Parse(src))
 	})
 }
