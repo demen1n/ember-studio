@@ -105,6 +105,7 @@ export function App() {
         connections={panel.connections}
         active={panel.active}
         busyId={panel.busy}
+        offline={!!panel.active && !!panel.offline[panel.active.id]}
         connecting={panel.connecting}
         openTx={panel.uncommitted}
         commands={commands}

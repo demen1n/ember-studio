@@ -2,11 +2,14 @@ package fbtest
 
 import (
 	"net"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/demen1n/ember-studio/internal/fb"
 )
 
 // CutProxy forwards TCP connections to a server and breaks them on demand:
@@ -17,6 +20,8 @@ type CutProxy struct {
 	Sent atomic.Int64
 	// Reset makes a cut a TCP reset instead of an orderly close.
 	Reset atomic.Bool
+	// Refuse, while set, drops new connections: the server is out of reach.
+	Refuse atomic.Bool
 
 	mu    sync.Mutex
 	left  int64 // bytes until the cut; -1 for no cut
@@ -43,6 +48,10 @@ func NewCutProxy(t testing.TB, addr string) *CutProxy {
 			if err != nil {
 				return
 			}
+			if p.Refuse.Load() {
+				_ = client.Close()
+				continue
+			}
 			server, err := net.Dial("tcp", addr)
 			if err != nil {
 				_ = client.Close()
@@ -56,6 +65,18 @@ func NewCutProxy(t testing.TB, addr string) *CutProxy {
 		}
 	})
 	return p
+}
+
+// Through returns params that reach the server of p through a new proxy.
+func Through(t testing.TB, p fb.Params) (fb.Params, *CutProxy) {
+	t.Helper()
+	proxy := NewCutProxy(t, p.Addr())
+	host, port, err := net.SplitHostPort(proxy.Addr)
+	require.NoError(t, err)
+	p.Host = host
+	p.Port, err = strconv.Atoi(port)
+	require.NoError(t, err)
+	return p, proxy
 }
 
 // CutAfter breaks the connection that receives the n-th byte from now on,

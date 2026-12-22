@@ -86,12 +86,15 @@ export function QueryTabView({
 
   // The transaction is shared by the tabs of the editor: when it ends, from
   // any tab, every tab drops its rows.
-  const clearData = runner.clearData;
+  const { clearData, closeCursor } = runner;
   const wasActive = useRef(tx.active);
   useEffect(() => {
-    if (wasActive.current && !tx.active) clearData();
+    if (wasActive.current && !tx.active) {
+      if (tx.keepRows) closeCursor();
+      else clearData();
+    }
     wasActive.current = tx.active;
-  }, [tx.active, clearData]);
+  }, [tx.active, tx.keepRows, clearData, closeCursor]);
 
   // The text takes the focus when its tab opens or is clicked: the keys of
   // the tabs work at once. Until the editor is made the tab itself has it.

@@ -112,6 +112,7 @@ export function useConnectionsPanel() {
     connections: conns.connections,
     active: conns.active,
     gens: conns.gens,
+    offline: conns.offline,
     busy,
     select: conns.setActiveId,
     disconnect: (id: string) => {

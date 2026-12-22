@@ -32,6 +32,9 @@ export interface ShownResult {
 export interface TxView {
   active: boolean;
   dirty: boolean;
+  // keepRows: it ended with the connection and had no changes, so the rows
+  // read in it are as good as before.
+  keepRows?: boolean;
 }
 
 export const noTx: TxView = { active: false, dirty: false };
@@ -139,6 +142,11 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     setMore(false);
   }, []);
 
+  // closeCursor keeps the rows read; there is nowhere to read more from.
+  const closeCursor = useCallback(() => {
+    setMore(false);
+  }, []);
+
   const fetch = useCallback(
     async (n: number) => {
       // The read would wait for the statement and take rows of its result.
@@ -194,6 +202,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     run,
     endTx,
     clearData,
+    closeCursor,
     fetch,
     again,
     cancel,

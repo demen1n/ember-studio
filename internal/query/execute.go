@@ -168,6 +168,10 @@ func (d *Doc) failed(err error) error {
 	_ = d.tx.Rollback()
 	_ = d.att.Close()
 	d.release()
+	state := d.state
 	d.tx, d.att, d.state = nil, nil, TxState{}
+	if fb.ConnLost(err) {
+		d.reportLost(state, err)
+	}
 	return fmt.Errorf("%w (transaction rolled back)", err)
 }

@@ -4,8 +4,7 @@ package fb_test
 
 import (
 	"context"
-	"net"
-	"strconv"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -24,13 +23,7 @@ func TestBatchConnectionLost(t *testing.T) {
 		t.Skip("no batches")
 	}
 	ctx := context.Background()
-	p := fbtest.CreateDB(ctx, t, srv, "UTF8")
-	proxy := fbtest.NewCutProxy(t, p.Addr())
-	host, port, err := net.SplitHostPort(proxy.Addr)
-	require.NoError(t, err)
-	p.Host = host
-	p.Port, err = strconv.Atoi(port)
-	require.NoError(t, err)
+	p, proxy := fbtest.Through(t, fbtest.CreateDB(ctx, t, srv, "UTF8"))
 	conn, err := fb.Open(ctx, p)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
@@ -59,5 +52,93 @@ func TestBatchConnectionLost(t *testing.T) {
 		require.True(t, fb.ConnLost(err), "%v", err)
 	case <-time.After(20 * time.Second):
 		require.FailNow(t, "the batch hangs")
+	}
+}
+
+// TestIdleConnectionsReplaced: whatever starts a transaction after an idle
+// time does not see that the connections were lost meanwhile.
+func TestIdleConnectionsReplaced(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	p, proxy := fbtest.Through(t, fbtest.CreateDB(ctx, t, fbtest.Servers(t)[0], "UTF8"))
+	conn, err := fb.Open(ctx, p)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	for _, begin := range []func() (*sql.Tx, func(), error){
+		func() (*sql.Tx, func(), error) { tx, err := conn.BeginTx(ctx); return tx, func() {}, err },
+		func() (*sql.Tx, func(), error) { tx, err := conn.BeginReadOnly(ctx); return tx, func() {}, err },
+		func() (*sql.Tx, func(), error) {
+			att, err := conn.Attach(ctx)
+			require.NoError(t, err)
+			tx, err := att.BeginTx(ctx)
+			return tx, func() { _ = att.Close() }, err
+		},
+	} {
+		// Two connections in the pool, both lost.
+		a, err := conn.BeginReadOnly(ctx)
+		require.NoError(t, err)
+		b, err := conn.BeginReadOnly(ctx)
+		require.NoError(t, err)
+		require.NoError(t, a.Rollback())
+		require.NoError(t, b.Rollback())
+		proxy.Cut()
+
+		tx, release, err := begin()
+		require.NoError(t, err)
+		var n int
+		require.NoError(t, tx.QueryRowContext(ctx, "select 1 from rdb$database").Scan(&n))
+		require.NoError(t, tx.Rollback())
+		release()
+	}
+
+	require.NoError(t, conn.PingIdle(ctx))
+	proxy.Refuse.Store(true)
+	proxy.Cut()
+	require.Error(t, conn.PingIdle(ctx))
+	require.Error(t, conn.Ping(ctx))
+	proxy.Refuse.Store(false)
+	require.NoError(t, conn.Ping(ctx))
+}
+
+// TestPingAgainstIdleTimeout: the server ends a session that is idle for
+// too long, but not one that is pinged, even inside a transaction.
+func TestPingAgainstIdleTimeout(t *testing.T) {
+	t.Parallel()
+	for _, srv := range fbtest.Servers(t) {
+		if srv.Major < 4 {
+			continue // no idle timeouts
+		}
+		t.Run(srv.Name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			conn := fbtest.Open(ctx, t, srv, "UTF8")
+			start := func() (*fb.Attachment, *sql.Tx) {
+				att, err := conn.Attach(ctx)
+				require.NoError(t, err)
+				tx, err := att.BeginTx(ctx)
+				require.NoError(t, err)
+				_, err = tx.ExecContext(ctx, "set session idle timeout 2 second")
+				require.NoError(t, err)
+				return att, tx
+			}
+			pinged, pingedTx := start()
+			silent, silentTx := start()
+			for range 10 {
+				time.Sleep(500 * time.Millisecond)
+				require.NoError(t, pinged.Ping(ctx))
+			}
+			var n int
+			require.NoError(t, pingedTx.QueryRowContext(ctx, "select 1 from rdb$database").Scan(&n))
+			require.NoError(t, pingedTx.Rollback())
+			require.NoError(t, pinged.Close())
+
+			err := silent.Ping(ctx)
+			require.Error(t, err, "the server keeps idle sessions: the test proves nothing")
+			require.True(t, fb.ConnLost(err), "%v", err)
+			t.Log(fb.LostKind(err))
+			_ = silentTx.Rollback()
+			_ = silent.Close()
+		})
 	}
 }

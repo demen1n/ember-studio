@@ -20,6 +20,7 @@ interface StatusBarProps {
   connections: api.Connection[];
   active?: api.Connection;
   busyId?: string;
+  offline: boolean; // the server of the active connection does not answer
   connecting: string[]; // names of the connections being opened
   openTx: OpenTx[]; // of all connections
   commands: ConnectionCommands;
@@ -96,6 +97,15 @@ export function StatusBar(p: StatusBarProps) {
         </button>
       )}
       {p.busyId && <span>переподключение…</span>}
+      {p.offline && !p.busyId && (
+        <span
+          className="app-status-offline"
+          role="status"
+          title="Сервер не отвечает. Подключение восстановится само, как только появится связь"
+        >
+          Нет связи, подключаюсь снова…
+        </span>
+      )}
       {p.connecting.length > 0 && (
         <span className="app-status-busy">подключение к {p.connecting.join(', ')}…</span>
       )}

@@ -30,6 +30,10 @@ type UI interface {
 const (
 	// EventMetaChanged carries the connection ID whose metadata was reloaded.
 	EventMetaChanged = "meta:changed"
+	// EventConnState carries a ConnState when a connection is lost or back.
+	EventConnState = "conn:state"
+	// EventTxLost carries a TxLost.
+	EventTxLost = "tx:lost"
 )
 
 type wailsUI struct{ ctx context.Context }
