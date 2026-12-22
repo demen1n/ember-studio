@@ -27,7 +27,10 @@ func asSeen(t *testing.T, row []any) []any {
 // were read.
 func TestRowConflicts(t *testing.T) {
 	t.Parallel()
-	app, conn := connectStand(t)
+	everywhere(t, testRowConflicts)
+}
+
+func testRowConflicts(t *testing.T, app testApp, conn Connection) {
 	other, err := app.Connect(conn.ProfileID, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = app.Disconnect(other.ID) })
@@ -83,6 +86,10 @@ func TestRowConflicts(t *testing.T) {
 	rows := selectAll(t, app, other.ID, "check", "select name, price from goods order by id")
 	assert.Equal(t, [][]any{{"чай 3", "99.00"}, {"кофе", nil}}, rows, "nothing is saved")
 
+	res = save(RowEdit{Op: "delete", Key: []ColumnValue{{"ID", ptr("77")}}})
+	require.NotNil(t, res.Error)
+	assert.Contains(t, res.Error.Message, ErrRowNotFound.Error())
+
 	res = save(RowEdit{Op: "delete", Key: key, Was: was(row)})
 	require.Len(t, res.Conflicts, 1, "deleting a row that is not as it was seen")
 
@@ -98,7 +105,10 @@ func TestRowConflicts(t *testing.T) {
 // TestSaveKeepsCursor: a refused save leaves the rows of the tab readable.
 func TestSaveKeepsCursor(t *testing.T) {
 	t.Parallel()
-	app, conn := connectStand(t)
+	everywhere(t, testSaveKeepsCursor)
+}
+
+func testSaveKeepsCursor(t *testing.T, app testApp, conn Connection) {
 	execCommit(t, app, conn.ID, "create table many (id integer not null primary key, name varchar(10))")
 	execCommit(t, app, conn.ID, `execute block as declare i int = 0; begin
   while (i < 2000) do begin i = i + 1; insert into many values (:i, 'a'); end end`)

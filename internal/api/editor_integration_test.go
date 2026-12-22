@@ -67,7 +67,23 @@ func connectStand(t *testing.T) (testApp, Connection) {
 // connection in the same character set.
 func connectCharset(t *testing.T, charset string) (testApp, Connection) {
 	t.Helper()
-	srv := fbtest.Servers(t)[0]
+	return connectServer(t, fbtest.Servers(t)[0], charset)
+}
+
+// everywhere runs a test on a new UTF8 database of every server of the stand.
+func everywhere(t *testing.T, test func(t *testing.T, app testApp, conn Connection)) {
+	t.Helper()
+	for _, srv := range fbtest.Servers(t) {
+		t.Run(srv.Name, func(t *testing.T) {
+			t.Parallel()
+			app, conn := connectServer(t, srv, "UTF8")
+			test(t, app, conn)
+		})
+	}
+}
+
+func connectServer(t *testing.T, srv fbtest.Server, charset string) (testApp, Connection) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	p := fbtest.CreateDB(ctx, t, srv, charset)
