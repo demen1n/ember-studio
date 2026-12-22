@@ -6,6 +6,7 @@ interface SqlToolbarProps {
   running: boolean;
   locked: boolean; // another query tab of the editor is running
   tx: TxView;
+  queries: number; // query tabs of the editor
   onRun: () => void;
   onRunScript: () => void;
   scriptRunning: boolean;
@@ -63,6 +64,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       <span className="grow" />
       <TxControl
         tx={p.tx}
+        queries={p.queries}
         disabled={p.running || p.locked}
         onCommit={p.onCommit}
         onRollback={p.onRollback}

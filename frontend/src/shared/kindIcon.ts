@@ -15,4 +15,5 @@ const kinds = [
   'role',
 ] as const satisfies readonly IconName[];
 
-export const kindIcon = (kind: string): IconName | undefined => kinds.find((k) => k === kind);
+export const kindIcon = (kind: string): IconName | undefined =>
+  kind === 'generator' ? 'sequence' : kinds.find((k) => k === kind);

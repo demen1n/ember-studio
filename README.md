@@ -84,6 +84,7 @@ and wire encryption.
 | F9 | Run the statement at the cursor or the selection |
 | Ctrl+F9 | Prepare it: check and show the plan without running |
 | Ctrl+Alt+C, Ctrl+Alt+R | Commit, Rollback |
+| Ctrl+P, Ctrl+Shift+P | Jump to an object, command palette |
 | Ctrl+Shift+F | Search in metadata |
 | Ctrl+T, Ctrl+W | New query tab, close it |
 | F4 | Pick a value from the referenced table |

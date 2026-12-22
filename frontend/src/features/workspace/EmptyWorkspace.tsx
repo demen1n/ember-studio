@@ -21,7 +21,9 @@ export function EmptyWorkspace(p: EmptyWorkspaceProps) {
       <button type="button" onClick={p.onSearch}>
         Поиск в метаданных <kbd>Ctrl+Shift+F</kbd>
       </button>
-      <p className="muted">Двойной щелчок по объекту в дереве открывает его здесь.</p>
+      <p className="muted">
+        Объект открывают двойным щелчком в дереве или по имени: <kbd>Ctrl+P</kbd>.
+      </p>
     </div>
   );
 }

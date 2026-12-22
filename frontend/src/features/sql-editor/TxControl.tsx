@@ -3,6 +3,7 @@ import type { TxView } from './useSqlRunner';
 
 interface TxControlProps {
   tx: TxView;
+  queries: number; // query tabs of the editor, all in this transaction
   disabled: boolean;
   onCommit: () => void;
   onRollback: () => void;
@@ -11,7 +12,7 @@ interface TxControlProps {
 // TxControl is the transaction of an SQL editor: its state and the two ways
 // to end it. The buttons keep their place; with uncommitted changes the whole
 // control is filled.
-export function TxControl({ tx, disabled, onCommit, onRollback }: TxControlProps) {
+export function TxControl({ tx, queries, disabled, onCommit, onRollback }: TxControlProps) {
   const state = tx.dirty ? 'dirty' : tx.active ? 'open' : 'none';
   const text = {
     none: 'Нет транзакции',
@@ -24,6 +25,14 @@ export function TxControl({ tx, disabled, onCommit, onRollback }: TxControlProps
         <span className="tx-dot" aria-hidden="true" />
         <span>{text}</span>
       </span>
+      {tx.active && queries > 1 && (
+        <span
+          className="tx-shared"
+          title="Commit и Rollback действуют на все запросы этого редактора"
+        >
+          общая, запросов: {queries}
+        </span>
+      )}
       <button
         type="button"
         disabled={!tx.active || disabled}

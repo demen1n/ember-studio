@@ -17,7 +17,10 @@ import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
 import { StopScriptDialog } from '../script-runner/StopScriptDialog';
 import { SearchView } from '../search/SearchView';
+import { Palette } from '../palette/Palette';
+import { usePalette } from '../palette/usePalette';
 import { SqlDocView } from '../sql-editor/SqlDocView';
+import { commandEntries } from './commands';
 import { CloseTxDialog } from './CloseTxDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { DocTabs } from './DocTabs';
@@ -46,6 +49,8 @@ interface WorkspaceProps {
   hidden: boolean;
   uncommitted: (connId: string) => boolean;
   commands: ConnectionCommands;
+  onSettings: () => void;
+  onLogs: () => void;
   onTabState: (connId: string, lost: LostTab[]) => void;
 }
 
@@ -75,7 +80,6 @@ export function Workspace(props: WorkspaceProps) {
   const [focusSeq, setFocusSeq] = useState(0);
 
   // The parent asks before a disconnect loses changes in these tabs.
-  const uncommitted = (id: string) => closing.txOf(id)?.dirty ?? false;
   const tabState: LostTab[] = docs.docs
     .map((d) => ({ docId: d.id, title: docTitle(d), losses: closing.losses(d) }))
     .filter((t) => t.losses.length > 0);
@@ -136,6 +140,12 @@ export function Workspace(props: WorkspaceProps) {
     );
   };
 
+  const palette = usePalette(!hidden);
+  const showTab = (id: string) => {
+    docs.setActiveId(id);
+    setFocusSeq((n) => n + 1);
+  };
+
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
       {(error || fileError) && (
@@ -175,13 +185,9 @@ export function Workspace(props: WorkspaceProps) {
             docs={docs.docs}
             activeId={active?.id}
             prod={env === 'prod'}
-            dirty={closing.dirty}
-            uncommitted={uncommitted}
+            losses={closing.losses}
             onQuerySlot={setQuerySlot}
-            onSelect={(id) => {
-              docs.setActiveId(id);
-              setFocusSeq((n) => n + 1);
-            }}
+            onSelect={showTab}
             onClose={closing.request}
             onNewSql={newSql}
             onNewScript={newScript}
@@ -306,6 +312,29 @@ export function Workspace(props: WorkspaceProps) {
           }
           onDiscard={closing.discard}
           onCancel={closing.cancel}
+        />
+      )}
+      {palette.start !== undefined && (
+        <Palette
+          connId={connection.id}
+          start={palette.start}
+          commands={commandEntries(
+            connection,
+            connections,
+            docs.docs,
+            props.busyId === connection.id,
+            {
+              newSql,
+              newScript,
+              openScript: openScriptFile,
+              settings: props.onSettings,
+              logs: props.onLogs,
+              showTab,
+            },
+            props.commands,
+          )}
+          onOpenObject={openObject}
+          onClose={palette.close}
         />
       )}
       {stopping && (

@@ -31,6 +31,7 @@ interface QueryTabViewProps {
   autorun: boolean;
   tx: TxView; // of the editor, shared by its tabs
   locked: boolean; // another tab of the editor is running
+  queries: number; // query tabs of the editor
   onText: (tabId: string, text: string) => void;
   onTx: (tabId: string, tx: TxView) => void;
   onRunning: (tabId: string, running: boolean) => void;
@@ -51,6 +52,7 @@ export function QueryTabView({
   profileId,
   prod,
   editorId,
+  queries,
   tab: qtab,
   active,
   visible,
@@ -222,6 +224,7 @@ export function QueryTabView({
         running={runner.running}
         locked={locked}
         tx={tx}
+        queries={queries}
         onRun={() => {
           run();
         }}

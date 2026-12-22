@@ -228,6 +228,7 @@ export function SqlDocView({
             profileId={profileId}
             prod={prod}
             editorId={doc.id}
+            queries={doc.tabs.length}
             tab={t}
             active={t.id === doc.activeTab}
             visible={visible}
