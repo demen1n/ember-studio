@@ -2,6 +2,8 @@ package query
 
 import (
 	"cmp"
+	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -78,15 +80,24 @@ func (w *work) add(s fb.Stats, tables map[int]fb.TableStats) {
 	}
 }
 
-// measure adds the server work of step to w. Callers hold d.mu.
-func (d *Doc) measure(w *work, step func() error) error {
-	before, statsErr := d.att.Counters(d.ctx)
+// measure adds the server work of step to w. Counters are optional, but a
+// connection found lost while reading them ends the transaction: the caller
+// must know, even when the step itself succeeded. Callers hold d.mu.
+func (d *Doc) measure(ctx context.Context, w *work, step func() error) error {
+	before, statsErr := d.att.Counters(ctx)
+	if fb.ConnLost(statsErr) {
+		return d.failed(statsErr)
+	}
 	err := step()
 	if statsErr != nil || d.att == nil { // nil: the transaction is gone
 		return err
 	}
-	if after, e := d.att.Counters(d.ctx); e == nil {
+	after, statsErr := d.att.Counters(ctx)
+	switch {
+	case statsErr == nil:
 		w.add(after.Since(before), after.TablesSince(before))
+	case fb.ConnLost(statsErr):
+		return d.failed(errors.Join(err, statsErr))
 	}
 	return err
 }
