@@ -149,6 +149,12 @@ export function moved<T>(list: T[], from: number, to: number): T[] {
   return out;
 }
 
+// stepIn is the row one step away, undefined past the ends.
+export function stepIn(row: number, step: number, count: number): number | undefined {
+  const next = row + step;
+  return next < 0 || next >= count ? undefined : next;
+}
+
 // splitNames reads a comma separated list typed by hand.
 export const splitNames = (s: string) =>
   s

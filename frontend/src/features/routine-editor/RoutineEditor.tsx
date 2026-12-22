@@ -4,7 +4,7 @@ import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
 import type { Goto } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
-import { DepsView } from './DepsView';
+import { DepsView } from '../object-editor/DepsView';
 import { HistoryView } from '../history/HistoryView';
 import { TriggerFormView } from './TriggerFormView';
 import { routineText } from './source';

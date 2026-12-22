@@ -76,7 +76,53 @@ func (s *Schema) Dependencies(ctx context.Context, q Querier, kind Kind, name st
 	if err != nil {
 		return Dependencies{}, fmt.Errorf("uses: %w", err)
 	}
+	if kind == KindTable {
+		s.addForeignKeys(&d, name)
+	}
 	return d, nil
+}
+
+// addForeignKeys adds the tables on the other side of the foreign keys of a
+// table: RDB$DEPENDENCIES does not have them. Fields are those of the table
+// that is referenced.
+func (s *Schema) addForeignKeys(d *Dependencies, name string) {
+	for _, t := range s.Tables {
+		for _, c := range t.Constraints {
+			if c.Kind != ForeignKey || t.Name == c.RefTable {
+				continue
+			}
+			if c.RefTable == name {
+				d.UsedBy = addDep(d.UsedBy, t.Name, c.RefFields)
+			}
+			if t.Name == name {
+				d.Uses = addDep(d.Uses, c.RefTable, c.RefFields)
+			}
+		}
+	}
+	sortDeps(d.UsedBy)
+	sortDeps(d.Uses)
+}
+
+func addDep(list []Dependency, table string, fields []string) []Dependency {
+	i := slices.IndexFunc(list, func(d Dependency) bool { return d.Kind == KindTable && d.Name == table })
+	if i < 0 {
+		i = len(list)
+		list = append(list, Dependency{Kind: KindTable, Name: table})
+	}
+	d := &list[i]
+	d.Fields = append(slices.Clone(d.Fields), fields...)
+	slices.Sort(d.Fields)
+	d.Fields = slices.Compact(d.Fields)
+	return list
+}
+
+func sortDeps(list []Dependency) {
+	slices.SortFunc(list, func(a, b Dependency) int {
+		if c := strings.Compare(string(a.Kind), string(b.Kind)); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
 }
 
 func (s *Schema) readDeps(ctx context.Context, q Querier, query string, args []any, self string) ([]Dependency, error) {
@@ -122,12 +168,7 @@ func (s *Schema) readDeps(ctx context.Context, q Querier, query string, args []a
 		slices.Sort(d.Fields)
 		out = append(out, *d)
 	}
-	slices.SortFunc(out, func(a, b Dependency) int {
-		if c := strings.Compare(string(a.Kind), string(b.Kind)); c != 0 {
-			return c
-		}
-		return strings.Compare(a.Name, b.Name)
-	})
+	sortDeps(out)
 	return out, nil
 }
 
