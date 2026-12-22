@@ -57,6 +57,8 @@ type session struct {
 	stopBeat context.CancelFunc
 	check    chan struct{}                 // asks keepAlive to look now
 	onLost   func(id string, l query.Lost) // of an editor transaction
+	// onChanged tells that a query of an editor changed data.
+	onChanged func(id string)
 
 	mu       sync.Mutex
 	docs     map[string]*query.Doc // editor transactions by editor ID
@@ -78,6 +80,7 @@ func (s *session) doc(docID string) (*query.Doc, string) {
 	if !ok {
 		d = query.NewDoc(s.ctx, s.conn)
 		d.OnLost(func(l query.Lost) { s.onLost(editor, l) })
+		d.OnChanged(func() { s.onChanged(editor) })
 		s.docs[editor] = d
 	}
 	return d, tab
@@ -231,6 +234,9 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 		beatCtx: bctx, stopBeat: bcancel, check: make(chan struct{}, 1),
 	}
 	s.onLost = func(editor string, l query.Lost) { a.txLost(s, editor, l) }
+	s.onChanged = func(editor string) {
+		a.ui.Emit(EventTxChanged, TxChanged{ConnID: s.view.ID, DocID: editor})
+	}
 	return s, prm.Charset, nil
 }
 

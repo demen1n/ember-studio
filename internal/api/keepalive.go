@@ -31,6 +31,13 @@ type TxLost struct {
 	Dirty  bool   `json:"dirty"` // it had changes, and they are gone
 }
 
+// TxChanged tells that a query of an editor changed data: until then its
+// transaction was taken for one without changes.
+type TxChanged struct {
+	ConnID string `json:"connId"`
+	DocID  string `json:"docId"`
+}
+
 // TxIdle tells that the transaction of an editor, without changes, was ended
 // because nobody used it.
 type TxIdle struct {

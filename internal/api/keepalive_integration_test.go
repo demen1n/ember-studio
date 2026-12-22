@@ -109,3 +109,27 @@ func TestKeepAliveSession(t *testing.T) {
 	run("read/1", "select 1 from rdb$database")
 	assert.Len(t, ui.seen(), 4, "each once")
 }
+
+// TestTxChanged: the window learns that reading rows changed data.
+func TestTxChanged(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+	ui := &recordUI{}
+	app.ui = ui
+	run := func(sql string) {
+		t.Helper()
+		res, err := app.Execute(conn.ID, "ed/1", sql, nil)
+		require.NoError(t, err)
+		require.Nil(t, res.Error)
+	}
+	run("create table chg (id int)")
+	run("create procedure ins returns (n int) as begin insert into chg values (1); n = 1; suspend; end")
+	_, err := app.Commit(conn.ID, "ed")
+	require.NoError(t, err)
+
+	changed := TxChanged{ConnID: conn.ID, DocID: "ed"}
+	run("select * from chg")
+	assert.False(t, ui.has(EventTxChanged, changed))
+	run("select * from ins")
+	assert.True(t, ui.has(EventTxChanged, changed))
+}

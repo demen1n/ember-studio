@@ -82,22 +82,34 @@ func (w *work) add(s fb.Stats, tables map[int]fb.TableStats) {
 
 // measure adds the server work of step to w. Counters are optional, but a
 // connection found lost while reading them ends the transaction: the caller
-// must know, even when the step itself succeeded. Callers hold d.mu.
+// must know, even when the step itself succeeded. A SELECT may change data
+// too, through a procedure or a function: the counters tell, and without
+// them the transaction is taken for changed. Callers hold d.mu.
 func (d *Doc) measure(ctx context.Context, w *work, step func() error) error {
 	before, statsErr := d.att.Counters(ctx)
 	if fb.ConnLost(statsErr) {
 		return d.failed(statsErr)
 	}
 	err := step()
-	if statsErr != nil || d.att == nil { // nil: the transaction is gone
+	if d.att == nil { // the transaction is gone
+		return err
+	}
+	if statsErr != nil {
+		d.changed()
 		return err
 	}
 	after, statsErr := d.att.Counters(ctx)
 	switch {
 	case statsErr == nil:
-		w.add(after.Since(before), after.TablesSince(before))
+		done := after.Since(before)
+		w.add(done, after.TablesSince(before))
+		if done.Inserts+done.Updates+done.Deletes > 0 {
+			d.changed()
+		}
 	case fb.ConnLost(statsErr):
 		return d.failed(errors.Join(err, statsErr))
+	default:
+		d.changed()
 	}
 	return err
 }
