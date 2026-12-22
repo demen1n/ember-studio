@@ -12,7 +12,7 @@ import { QueryTabStrip } from './QueryTabStrip';
 import { QueryTabView } from './QueryTabView';
 import { addTab, closeTab, moveTab, renameTab, selectTab, setTabText, stepTab } from './queryTabs';
 import { noTx, type TxView } from './useSqlRunner';
-import { type TxEnd, useTxLost } from '../../shared/useTxLost';
+import { type TxEnd, useTxChanged, useTxLost } from '../../shared/useTxLost';
 
 const endText: Record<TxEnd, string> = {
   changes:
@@ -80,6 +80,12 @@ export function SqlDocView({
     setTxState({ ...noTx, keepRows: why !== 'changes' });
     setUsed({});
     onTx(doc.id, noTx);
+  });
+
+  useTxChanged(connId, doc.id, () => {
+    const t = { active: true, dirty: true };
+    setTxState(t);
+    onTx(doc.id, t);
   });
 
   const onRunning = useCallback((tabId: string, r: boolean) => {

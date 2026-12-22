@@ -31,7 +31,7 @@ type Attacher interface {
 // TxState is the state of the editor transaction.
 type TxState struct {
 	Active  bool      `json:"active"`
-	Dirty   bool      `json:"dirty"` // DML or DDL ran
+	Dirty   bool      `json:"dirty"` // something changed, or it is not known
 	DDL     bool      `json:"ddl"`
 	Started time.Time `json:"started"`
 }
@@ -57,17 +57,32 @@ type Doc struct {
 	cancel context.CancelFunc // of the running call
 	used   time.Time          // end of the last call
 
-	onLost func(Lost)
+	onLost    func(Lost)
+	onChanged func()
 }
 
 // NewDoc creates the state of an editor. ctx bounds its lifetime.
 func NewDoc(ctx context.Context, conn Attacher) *Doc {
-	return &Doc{conn: conn, ctx: ctx, curs: map[string]*cursor{}, onLost: func(Lost) {}}
+	return &Doc{conn: conn, ctx: ctx, curs: map[string]*cursor{}, onLost: func(Lost) {}, onChanged: func() {}}
 }
 
 // OnLost sets what to call when the transaction ends with its connection;
 // to be set before the first use. f must not call the Doc.
 func (d *Doc) OnLost(f func(Lost)) { d.onLost = f }
+
+// OnChanged sets what to call when a query turns out to have changed data,
+// such as a procedure that inserts while its rows are read. The rules are
+// those of OnLost.
+func (d *Doc) OnChanged(f func()) { d.onChanged = f }
+
+// changed marks the transaction as changed by a query. Callers hold d.mu.
+func (d *Doc) changed() {
+	if d.tx == nil || d.state.Dirty {
+		return
+	}
+	d.state.Dirty = true
+	d.onChanged()
+}
 
 // State returns the transaction state.
 func (d *Doc) State() TxState {

@@ -42,7 +42,15 @@ func (d *Doc) Export(stmt string, params map[string]*string, w RowWriter) (rows 
 	defer cancel()
 	defer d.running(cancel)()
 
-	r, err := d.tx.QueryContext(ctx, prep.SQL, args...)
+	err = d.measure(ctx, &work{}, func() error {
+		rows, err = d.export(ctx, cancel, prep.SQL, args, w)
+		return err
+	})
+	return rows, err
+}
+
+func (d *Doc) export(ctx context.Context, cancel context.CancelFunc, query string, args []any, w RowWriter) (int64, error) {
+	r, err := d.tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return 0, d.failed(err)
 	}

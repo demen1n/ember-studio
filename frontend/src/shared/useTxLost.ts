@@ -33,3 +33,19 @@ export function useTxLost(connId: string, docId: string, onEnd: (why: TxEnd) => 
     };
   }, [connId, docId]);
 }
+
+// useTxChanged calls onChanged when a query of an editor changed data, as a
+// procedure can while its rows are read or exported.
+export function useTxChanged(connId: string, docId: string, onChanged: () => void) {
+  const handler = useRef(onChanged);
+  useEffect(() => {
+    handler.current = onChanged;
+  });
+  useEffect(
+    () =>
+      EventsOn('tx:changed', (e: TxEvent) => {
+        if (e.connId === connId && e.docId === docId) handler.current();
+      }),
+    [connId, docId],
+  );
+}

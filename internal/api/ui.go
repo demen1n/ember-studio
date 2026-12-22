@@ -36,6 +36,8 @@ const (
 	EventConnState = "conn:state"
 	// EventTxLost carries a TxLost.
 	EventTxLost = "tx:lost"
+	// EventTxChanged carries a TxChanged.
+	EventTxChanged = "tx:changed"
 	// EventTxIdle carries a TxIdle.
 	EventTxIdle = "tx:idle"
 	// EventClosing asks the frontend whether the window may close.
