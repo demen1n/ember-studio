@@ -20,6 +20,8 @@ export interface RowEdit {
   op: 'update' | 'insert' | 'delete';
   key: ColumnValue[];
   values: ColumnValue[];
+  // was: cells as read; the edit is refused when they are different by now.
+  was: { column: string; value: unknown }[];
 }
 
 export const cellChanged = (r: DataRow, i: number) =>
@@ -51,21 +53,30 @@ export function buildEdits(
         ? [{ column: c.field, value: param(v) }]
         : [];
     });
+  // An update watches the columns it changes, a delete the whole row.
+  const was = (orig: unknown[], watched: (i: number) => boolean) =>
+    src.columns.flatMap((c, i) =>
+      c.field && c.editable && watched(i) ? [{ column: c.field, value: orig[i] }] : [],
+    );
   const out: { edits: RowEdit[]; index: number[] } = { edits: [], index: [] };
   const add = (e: RowEdit, i: number) => {
     out.edits.push(e);
     out.index.push(i);
   };
   rows.forEach((r, i) => {
-    if (r.deleted && r.orig) add({ op: 'delete', key: keyOf(r.orig), values: [] }, i);
+    if (r.deleted && r.orig) {
+      add({ op: 'delete', key: keyOf(r.orig), values: [], was: was(r.orig, () => true) }, i);
+    }
   });
   rows.forEach((r, i) => {
     if (r.deleted || !r.orig) return;
     const values = changed(r);
-    if (values.length > 0) add({ op: 'update', key: keyOf(r.orig), values }, i);
+    if (values.length === 0) return;
+    const watched = (k: number) => cellChanged(r, k) && !isBlobRef(r.cur[k]);
+    add({ op: 'update', key: keyOf(r.orig), values, was: was(r.orig, watched) }, i);
   });
   rows.forEach((r, i) => {
-    if (!r.deleted && !r.orig) add({ op: 'insert', key: [], values: changed(r) }, i);
+    if (!r.deleted && !r.orig) add({ op: 'insert', key: [], values: changed(r), was: [] }, i);
   });
   return out;
 }

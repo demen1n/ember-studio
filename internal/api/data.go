@@ -1,16 +1,13 @@
 package api
 
 import (
-	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/fbtypes"
 	"github.com/demen1n/ember-studio/internal/meta"
-	"github.com/demen1n/ember-studio/internal/query"
 )
 
 // DataColumn is a column of an editable result.
@@ -143,155 +140,6 @@ func quoteNames(names []string) string {
 		q[i] = fbtypes.QuoteIdent(n)
 	}
 	return strings.Join(q, ", ")
-}
-
-// ColumnValue is a value of a column; nil is NULL.
-type ColumnValue struct {
-	Column string  `json:"column"`
-	Value  *string `json:"value"`
-}
-
-// RowEdit is a change of one row. Key holds the primary key of the row as
-// it was read; Values the changed columns, or every given column of a new
-// row.
-type RowEdit struct {
-	Op     string        `json:"op"` // update, insert, delete
-	Key    []ColumnValue `json:"key"`
-	Values []ColumnValue `json:"values"`
-}
-
-// SaveResult is the outcome of SaveRows. On a failure nothing of the
-// edits is kept; Failed is the index of the edit that failed.
-type SaveResult struct {
-	Applied int           `json:"applied"`
-	Failed  int           `json:"failed"`
-	Error   *SQLError     `json:"error"`
-	Tx      query.TxState `json:"tx"`
-}
-
-// ErrRowNotFound is reported when an update or delete by key does not
-// touch exactly one row: it was changed or deleted meanwhile.
-var ErrRowNotFound = errors.New("the row is not found by its key")
-
-// ErrBadEdit is returned for an edit that cannot be turned into SQL.
-var ErrBadEdit = errors.New("bad row edit")
-
-const editSavepoint = "EMBER_ROW_EDITS"
-
-// SaveRows applies row edits to a table in the transaction of an editor, all
-// or nothing: they run under a savepoint, so a failure leaves the rest of
-// the transaction as it was. With commit the transaction is committed.
-func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool) (_ SaveResult, err error) {
-	sp := a.op("data.save", connID, "edits", len(edits), "commit", commit)
-	defer func() { sp.End(err, errAttrs) }()
-	sess, err := a.session(connID)
-	if err != nil {
-		return SaveResult{}, err
-	}
-	if sess.conn.ReadOnly() {
-		return SaveResult{}, ErrReadOnlyProfile
-	}
-	stmts := make([]editStmt, len(edits))
-	for i, e := range edits {
-		if stmts[i], err = editSQL(table, e); err != nil {
-			return SaveResult{}, fmt.Errorf("edit %d: %w", i, err)
-		}
-	}
-	d, tab := sess.doc(docID)
-	res := SaveResult{Failed: -1}
-	for i, e := range edits {
-		if err := checkValues(sess.conn.Charset(), e); err != nil {
-			res.Failed, res.Error, res.Tx = i, sqlError(err, "", false), d.State()
-			return res, nil
-		}
-	}
-	if _, err := d.Execute(tab, "SAVEPOINT "+editSavepoint, nil, 0); err != nil {
-		return SaveResult{}, err
-	}
-	utf8Conn := isUTF8(sess.conn.Charset())
-	for i, st := range stmts {
-		r, err := d.Execute(tab, st.sql, st.params, 0)
-		if err == nil && st.one && r.Affected != 1 {
-			err = fmt.Errorf("%w: %d rows affected", ErrRowNotFound, r.Affected)
-		}
-		if err != nil {
-			res.Failed, res.Error = i, sqlError(err, st.sql, utf8Conn)
-			_, _ = d.Execute(tab, "ROLLBACK TO SAVEPOINT "+editSavepoint, nil, 0)
-			res.Tx = d.State()
-			return res, nil
-		}
-		res.Applied++
-	}
-	_, _ = d.Execute(tab, "RELEASE SAVEPOINT "+editSavepoint, nil, 0)
-	if commit {
-		if _, err := d.Commit(); err != nil {
-			res.Failed, res.Error, res.Applied = len(edits), sqlError(err, "COMMIT", utf8Conn), 0
-		}
-	}
-	res.Tx = d.State()
-	return res, nil
-}
-
-type editStmt struct {
-	sql    string
-	params map[string]*string
-	one    bool // must touch exactly one row
-}
-
-// arg adds a parameter and returns its mark.
-func (st *editStmt) arg(v *string) string {
-	st.params[strconv.Itoa(len(st.params)+1)] = v
-	return "?"
-}
-
-// editSQL builds the statement of an edit with ? parameters.
-func editSQL(table string, e RowEdit) (editStmt, error) {
-	st := editStmt{params: map[string]*string{}}
-	where := func() (string, error) {
-		if len(e.Key) == 0 {
-			return "", fmt.Errorf("no key: %w", ErrBadEdit)
-		}
-		conds := make([]string, 0, len(e.Key))
-		for _, k := range e.Key {
-			if k.Value == nil {
-				return "", fmt.Errorf("NULL in key %s: %w", k.Column, ErrBadEdit)
-			}
-			conds = append(conds, fbtypes.QuoteIdent(k.Column)+" = "+st.arg(k.Value))
-		}
-		return " WHERE " + strings.Join(conds, " AND "), nil
-	}
-	t := fbtypes.QuoteIdent(table)
-	switch e.Op {
-	case "update":
-		if len(e.Values) == 0 {
-			return st, fmt.Errorf("nothing to update: %w", ErrBadEdit)
-		}
-		sets := make([]string, 0, len(e.Values))
-		for _, c := range e.Values {
-			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+st.arg(c.Value))
-		}
-		w, err := where()
-		st.sql, st.one = "UPDATE "+t+" SET "+strings.Join(sets, ", ")+w, true
-		return st, err
-	case "delete":
-		w, err := where()
-		st.sql, st.one = "DELETE FROM "+t+w, true
-		return st, err
-	case "insert":
-		if len(e.Values) == 0 {
-			st.sql = "INSERT INTO " + t + " DEFAULT VALUES"
-			return st, nil
-		}
-		cols := make([]string, len(e.Values))
-		marks := make([]string, len(e.Values))
-		for i, c := range e.Values {
-			cols[i], marks[i] = c.Column, st.arg(c.Value)
-		}
-		st.sql = "INSERT INTO " + t + " (" + quoteNames(cols) + ") VALUES (" + strings.Join(marks, ", ") + ")"
-		return st, nil
-	default:
-		return st, fmt.Errorf("op %q: %w", e.Op, ErrBadEdit)
-	}
 }
 
 func sortedKeys(m map[string]*string) []string {

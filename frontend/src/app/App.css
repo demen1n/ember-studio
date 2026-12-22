@@ -602,6 +602,43 @@ button {
   min-height: 0;
 }
 
+.conflict-modal {
+  width: min(900px, 90vw);
+}
+
+.conflict-list {
+  max-height: 50vh;
+  margin: 8px 0;
+  overflow: auto;
+}
+
+.conflict-list section {
+  margin-bottom: 12px;
+}
+
+.conflict-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.conflict-list table {
+  width: 100%;
+  table-layout: fixed;
+  text-align: left;
+}
+
+.conflict-list td {
+  vertical-align: top;
+}
+
+.conflict-value {
+  max-height: 120px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .quit-losses {
   max-height: 300px;
   margin: 8px 0;

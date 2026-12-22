@@ -14,6 +14,7 @@ import { GridFontControl } from '../results/GridFontControl';
 import { isNumericType } from '../results/numbers';
 import type { ColumnTotal } from '../results/totals';
 import { type ChosenFns, totalColumn, totalsCells } from '../results/totalsRow';
+import { ConflictDialog } from './ConflictDialog';
 import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
@@ -403,6 +404,7 @@ export function DataGrid(props: DataGridProps) {
           }}
         />
       )}
+      <ConflictDialog conflicts={ed.conflicts} onResolve={ed.settle} onClose={ed.closeConflicts} />
       {confirm && (
         <SaveProdDialog
           rows={ed.pending}

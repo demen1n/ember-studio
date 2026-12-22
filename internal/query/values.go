@@ -1,6 +1,7 @@
 package query
 
 import (
+	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"math"
@@ -15,6 +16,7 @@ type BlobRef struct {
 	Blob    string `json:"blob"` // "text" or "binary"
 	Size    int    `json:"size"` // bytes
 	Preview string `json:"preview,omitempty"`
+	Hash    string `json:"hash,omitempty"` // of a text, to tell whether it changed
 }
 
 const (
@@ -38,7 +40,7 @@ func encode(v any, typ string) (cell any, keep bool) {
 		return encodeFloat(v, typ), false
 	case string:
 		if typ == "BLOB" && utf8.RuneCountInString(v) > maxInlineText {
-			return BlobRef{Blob: "text", Size: len(v), Preview: prefix(v, previewRunes)}, true
+			return BlobRef{Blob: "text", Size: len(v), Preview: prefix(v, previewRunes), Hash: hash(v)}, true
 		}
 		return v, false
 	case []byte:
@@ -51,6 +53,11 @@ func encode(v any, typ string) (cell any, keep bool) {
 	default:
 		return fmt.Sprint(v), false
 	}
+}
+
+func hash(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:16])
 }
 
 func encodeFloat(v float64, typ string) any {
