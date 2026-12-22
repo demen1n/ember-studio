@@ -1567,10 +1567,35 @@ export namespace config {
 	        this.text = source["text"];
 	    }
 	}
+	export class ScriptDraft {
+	    path: string;
+	    encoding: string;
+	    edited: boolean;
+	    text: string;
+	    saved?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ScriptDraft(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.encoding = source["encoding"];
+	        this.edited = source["edited"];
+	        this.text = source["text"];
+	        this.saved = source["saved"];
+	    }
+	}
 	export class Draft {
 	    id: string;
+	    type?: string;
+	    open?: boolean;
+	    kind?: string;
+	    name?: string;
+	    script?: ScriptDraft;
 	    title: string;
-	    tabs: DraftTab[];
+	    tabs?: DraftTab[];
 	    active: number;
 	    text?: string;
 	
@@ -1581,6 +1606,11 @@ export namespace config {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
+	        this.type = source["type"];
+	        this.open = source["open"];
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.script = this.convertValues(source["script"], ScriptDraft);
 	        this.title = source["title"];
 	        this.tabs = this.convertValues(source["tabs"], DraftTab);
 	        this.active = source["active"];
@@ -1689,6 +1719,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 	export class Settings {
 	    theme: string;
 	    codeFont: CodeFont;

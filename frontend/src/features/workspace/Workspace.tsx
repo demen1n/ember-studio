@@ -4,6 +4,7 @@ import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { ErrorBoundary } from '../../shared/ErrorBoundary';
+import { Lazy } from '../../shared/Lazy';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import { ConnectionList } from '../connections/ConnectionList';
@@ -195,97 +196,107 @@ export function Workspace(props: WorkspaceProps) {
           />
           {docs.docs.map((d) => (
             <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
-              <ErrorBoundary
-                where={d.type === 'object' ? `object ${d.kind}` : d.type}
-                title="Вкладка не может быть показана"
-                hint={crashHint[d.type]}
-                onRestart={() => {
-                  closing.restarted(d.id);
-                }}
-              >
-                {(restarted) => (
-                  <>
-                    {d.type === 'sql' && (
-                      <SqlDocView
-                        connId={connection.id}
-                        profileId={connection.profileId}
-                        prod={env === 'prod'}
-                        doc={d}
-                        tabSlot={d.id === active?.id ? querySlot : null}
-                        visible={!hidden && d.id === active?.id}
-                        focusSeq={focusSeq}
-                        initialTx={restarted ? closing.txOf(d.id) : undefined}
-                        onPatch={docs.patchSql}
-                        onTx={closing.onTx}
-                        onOpenObject={docs.openObject}
-                      />
-                    )}
-                    {d.type === 'script' && (
-                      <ScriptDocView
-                        connId={connection.id}
-                        prod={env === 'prod'}
-                        doc={d}
-                        onChange={docs.patchScript}
-                        onOpenScript={docs.openScript}
-                        onDirty={closing.onEdited}
-                        onOpenObject={docs.openObject}
-                      />
-                    )}
-                    {d.type === 'import' && (
-                      <ImportWizard
-                        connId={connection.id}
-                        table={d.table}
-                        prod={env === 'prod'}
-                        onDirty={(dirty) => {
-                          closing.onEdited(d.id, dirty);
-                        }}
-                      />
-                    )}
-                    {d.type === 'search' && (
-                      <SearchView
-                        connId={connection.id}
-                        connections={connections}
-                        onOpen={(connId, kind, name, goto) => {
-                          if (connId === connection.id) openObject(kind, name, goto);
-                          else
-                            onOpenIn({ connId, type: 'object', kind, name, goto, seq: Date.now() });
-                        }}
-                      />
-                    )}
-                    {d.type === 'compare' && (
-                      <CompareView
-                        connId={connection.id}
-                        connections={connections}
-                        onOpenScript={(connId, name, text) => {
-                          onOpenIn({ connId, type: 'script', name, text, seq: Date.now() });
-                        }}
-                      />
-                    )}
-                    {d.type === 'monitor' && (
-                      <MonitorView
-                        connId={connection.id}
-                        prod={env === 'prod'}
-                        readOnly={connection.readOnly}
-                        visible={!hidden && d.id === active?.id}
-                      />
-                    )}
-                    {d.type === 'object' && (
-                      <ObjectView
-                        connId={connection.id}
-                        docId={d.id}
-                        kind={d.kind}
-                        name={d.name}
-                        goto={d.goto}
-                        prod={env === 'prod'}
-                        onOpenObject={docs.openObject}
-                        onRenamed={docs.renameObject}
-                        onDirty={closing.onEdited}
-                        onClose={docs.close}
-                      />
-                    )}
-                  </>
-                )}
-              </ErrorBoundary>
+              {/* A restored tab reads nothing until it is shown; a script tells of its edits. */}
+              <Lazy needed={d.id === active?.id || d.type === 'script'}>
+                <ErrorBoundary
+                  where={d.type === 'object' ? `object ${d.kind}` : d.type}
+                  title="Вкладка не может быть показана"
+                  hint={crashHint[d.type]}
+                  onRestart={() => {
+                    closing.restarted(d.id);
+                  }}
+                >
+                  {(restarted) => (
+                    <>
+                      {d.type === 'sql' && (
+                        <SqlDocView
+                          connId={connection.id}
+                          profileId={connection.profileId}
+                          prod={env === 'prod'}
+                          doc={d}
+                          tabSlot={d.id === active?.id ? querySlot : null}
+                          visible={!hidden && d.id === active?.id}
+                          focusSeq={focusSeq}
+                          initialTx={restarted ? closing.txOf(d.id) : undefined}
+                          onPatch={docs.patchSql}
+                          onTx={closing.onTx}
+                          onOpenObject={docs.openObject}
+                        />
+                      )}
+                      {d.type === 'script' && (
+                        <ScriptDocView
+                          connId={connection.id}
+                          prod={env === 'prod'}
+                          doc={d}
+                          onChange={docs.patchScript}
+                          onOpenScript={docs.openScript}
+                          onDirty={closing.onEdited}
+                          onOpenObject={docs.openObject}
+                        />
+                      )}
+                      {d.type === 'import' && (
+                        <ImportWizard
+                          connId={connection.id}
+                          table={d.table}
+                          prod={env === 'prod'}
+                          onDirty={(dirty) => {
+                            closing.onEdited(d.id, dirty);
+                          }}
+                        />
+                      )}
+                      {d.type === 'search' && (
+                        <SearchView
+                          connId={connection.id}
+                          connections={connections}
+                          onOpen={(connId, kind, name, goto) => {
+                            if (connId === connection.id) openObject(kind, name, goto);
+                            else
+                              onOpenIn({
+                                connId,
+                                type: 'object',
+                                kind,
+                                name,
+                                goto,
+                                seq: Date.now(),
+                              });
+                          }}
+                        />
+                      )}
+                      {d.type === 'compare' && (
+                        <CompareView
+                          connId={connection.id}
+                          connections={connections}
+                          onOpenScript={(connId, name, text) => {
+                            onOpenIn({ connId, type: 'script', name, text, seq: Date.now() });
+                          }}
+                        />
+                      )}
+                      {d.type === 'monitor' && (
+                        <MonitorView
+                          connId={connection.id}
+                          prod={env === 'prod'}
+                          readOnly={connection.readOnly}
+                          visible={!hidden && d.id === active?.id}
+                        />
+                      )}
+                      {d.type === 'object' && (
+                        <ObjectView
+                          connId={connection.id}
+                          docId={d.id}
+                          kind={d.kind}
+                          name={d.name}
+                          goto={d.goto}
+                          prod={env === 'prod'}
+                          onOpenObject={docs.openObject}
+                          onRenamed={docs.renameObject}
+                          onDirty={closing.onEdited}
+                          onClose={docs.close}
+                        />
+                      )}
+                    </>
+                  )}
+                </ErrorBoundary>
+              </Lazy>
             </div>
           ))}
           {docs.loaded && !active && (

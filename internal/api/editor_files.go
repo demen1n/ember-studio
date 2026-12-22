@@ -150,13 +150,3 @@ func writeExport(d *query.Doc, sql string, params map[string]*string, format str
 func (a *App) History(profileID, q string) ([]config.HistoryEntry, error) {
 	return a.history.Search(profileID, q, 200)
 }
-
-// Drafts returns the saved SQL tabs of a profile.
-func (a *App) Drafts(profileID string) ([]config.Draft, error) {
-	return a.drafts.Load(profileID)
-}
-
-// SaveDrafts keeps the SQL tabs of a profile for the next start.
-func (a *App) SaveDrafts(profileID string, drafts []config.Draft) error {
-	return a.drafts.Save(profileID, drafts)
-}

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
-import { config } from '../../wailsjs/go/models';
+import type { config } from '../../wailsjs/go/models';
 import { scriptRuns } from '../script-runner/scriptRuns';
-import { newTab, newTabId, type QueryTabs } from '../sql-editor/queryTabs';
+import { newTab, type QueryTabs } from '../sql-editor/queryTabs';
+import { nextId, restore, toDrafts } from './drafts';
 import { DraftSaver } from './draftSaver';
 
 // ScriptFile is the part of api.ScriptFile a script tab starts from.
@@ -46,37 +47,9 @@ export type ImportDoc = { id: string; type: 'import'; table: string };
 export type SingleDoc = { id: string; type: 'search' | 'compare' | 'monitor' };
 export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SingleDoc;
 
-// Doc IDs also name the tab transaction on the Go side: unique per session.
-const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
-
 function sqlDoc(title: string, text: string, autorun = false): SqlDoc {
   const tab = newTab([], text);
   return { id: nextId(), type: 'sql', title, tabs: [tab], activeTab: tab.id, autorun };
-}
-
-// fromDraft restores a saved editor; untitled tabs are numbered.
-function fromDraft(d: config.Draft): SqlDoc {
-  const tabs = d.tabs.map((t, i) => ({
-    id: newTabId(),
-    title: t.title || `Запрос ${String(i + 1)}`,
-    text: t.text,
-  }));
-  const first = tabs[0] ?? newTab([]);
-  if (tabs.length === 0) tabs.push(first);
-  const activeTab = (tabs[d.active] ?? first).id;
-  return { id: nextId(), type: 'sql', title: d.title, tabs, activeTab };
-}
-
-function toDraft(d: SqlDoc): config.Draft {
-  return config.Draft.createFrom({
-    id: d.id,
-    title: d.title,
-    tabs: d.tabs.map((t) => ({ title: t.title, text: t.text })),
-    active: Math.max(
-      0,
-      d.tabs.findIndex((t) => t.id === d.activeTab),
-    ),
-  });
 }
 
 const newTitles: Record<string, string> = {
@@ -103,32 +76,42 @@ export function docTitle(d: Doc): string {
 export const draftSaver = new DraftSaver<config.Draft[]>(SaveDrafts, 800);
 
 // useDocs keeps the tabs of one connection: SQL editors and object cards.
-// SQL tabs of the profile survive a restart.
+// The tabs of the profile survive a restart.
 export function useDocs(profileId: string) {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [activeId, setActiveId] = useState<string>();
   const [loaded, setLoaded] = useState(false);
 
+  const opened = useRef(docs); // while the drafts load
   useEffect(() => {
-    const restore = (saved: config.Draft[]) => {
-      const list: Doc[] = saved.map(fromDraft);
-      const first = list[0] ?? sqlDoc('SQL', '');
-      setDocs(list.length > 0 ? list : [first]);
-      setActiveId(first.id);
+    opened.current = docs;
+  }, [docs]);
+  useEffect(() => {
+    let closed = false;
+    const show = (saved: config.Draft[]) => {
+      if (closed) return;
+      const got = restore(saved, opened.current);
+      const list = got.docs.length > 0 ? got.docs : [sqlDoc('SQL', '')];
+      setDocs(list);
+      setActiveId((id) => id ?? got.activeId ?? list[0]?.id);
       setLoaded(true);
     };
-    Drafts(profileId).then(restore, () => {
-      restore([]);
+    Drafts(profileId).then(show, () => {
+      show([]);
     });
+    return () => {
+      closed = true;
+    };
   }, [profileId]);
 
-  // Save SQL tabs a moment after the last change.
+  const active = docs.find((d) => d.id === activeId) ?? docs.at(-1);
+
+  // Save the tabs a moment after the last change.
+  const shownId = active?.id;
   useEffect(() => {
-    if (!loaded) {
-      return;
-    }
-    draftSaver.schedule(profileId, () => docs.filter((d) => d.type === 'sql').map(toDraft));
-  }, [docs, loaded, profileId]);
+    if (!loaded) return;
+    draftSaver.schedule(profileId, () => toDrafts(docs, shownId));
+  }, [docs, shownId, loaded, profileId]);
 
   const openObject = useCallback(
     (kind: string, name: string, goto?: Goto) => {
@@ -229,8 +212,6 @@ export function useDocs(profileId: string) {
     scriptRuns.forget(id);
     setDocs((list) => list.filter((d) => d.id !== id));
   }, []);
-
-  const active = docs.find((d) => d.id === activeId) ?? docs.at(-1);
 
   return {
     docs,

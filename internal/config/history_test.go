@@ -92,3 +92,16 @@ func TestDraftsBeforeTabs(t *testing.T) {
 		{ID: "d2", Title: "SQL 2", Tabs: []DraftTab{{}}},
 	}, got)
 }
+
+// TestDraftsBroken: a file that cannot be decoded is kept under another name.
+func TestDraftsBroken(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "0a.json")
+	require.NoError(t, os.WriteFile(path, []byte(`[{"id":`), 0o600))
+
+	_, err := NewDrafts(dir).Load("0a")
+	require.Error(t, err)
+	assert.NoFileExists(t, path)
+	assert.FileExists(t, path+".broken")
+}
