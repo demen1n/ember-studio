@@ -44,12 +44,14 @@ type Doc struct {
 	conn Attacher
 	ctx  context.Context
 
-	mu    sync.Mutex
-	att   *fb.Attachment // held while the transaction is open
-	tx    *sql.Tx
-	state TxState
-	curs  map[string]*cursor // by tab key
-	names map[int]tableName  // tables by ID, as the transaction sees them
+	mu  sync.Mutex
+	att *fb.Attachment // held while the transaction is open
+	tx  *sql.Tx
+	// release ends the context of tx, after tx itself.
+	release context.CancelFunc
+	state   TxState
+	curs    map[string]*cursor // by tab key
+	names   map[int]tableName  // tables by ID, as the transaction sees them
 
 	runMu  sync.Mutex
 	cancel context.CancelFunc // of the running call
@@ -88,16 +90,39 @@ func (d *Doc) running(cancel context.CancelFunc) func() {
 	}
 }
 
-// begin starts the transaction if there is none. Callers hold d.mu.
+// beginTries covers the idle connections of the pool (database/sql keeps
+// two), all lost while the editor was idle, and a new one.
+const beginTries = 3
+
+// begin starts the transaction if there is none. A connection lost while
+// idle is replaced: nothing ran on it yet. Callers hold d.mu.
 func (d *Doc) begin() error {
 	if d.tx != nil {
 		return nil
 	}
-	att, err := d.conn.Attach(d.ctx)
+	ctx, cancel := context.WithCancel(d.ctx) // lives as long as the transaction
+	defer d.running(cancel)()
+
+	var err error
+	for range beginTries {
+		if err = d.beginOnce(ctx); err == nil {
+			d.release = cancel
+			return nil
+		}
+		if ctx.Err() != nil || !fb.ConnLost(err) {
+			break
+		}
+	}
+	cancel()
+	return err
+}
+
+func (d *Doc) beginOnce(ctx context.Context) error {
+	att, err := d.conn.Attach(ctx)
 	if err != nil {
 		return err
 	}
-	tx, err := att.BeginTx(d.ctx)
+	tx, err := att.BeginTx(ctx)
 	if err != nil {
 		_ = att.Close()
 		return err
@@ -136,12 +161,16 @@ func (d *Doc) end(commit bool) (ddl bool, err error) {
 	}
 	tx, att, state := d.tx, d.att, d.state
 	d.tx, d.att, d.state = nil, nil, TxState{}
+	defer d.release()
 	defer att.Close() //nolint:errcheck // returning a connection to the pool
 
 	if commit {
 		err = tx.Commit()
 	} else {
 		err = tx.Rollback()
+		if fb.ConnLost(err) { // the server has rolled it back
+			return false, nil
+		}
 	}
 	if err != nil && !errors.Is(err, sql.ErrTxDone) {
 		return false, fmt.Errorf("end transaction: %w", err)
@@ -179,8 +208,13 @@ func (d *Doc) Fetch(tab string, n int) (rows [][]any, more bool, err error) {
 	if cur == nil {
 		return nil, false, ErrNoCursor
 	}
-	defer d.running(cur.cancel)()
-	err = d.measure(cur.work, func() error {
+	ctx, cancel := context.WithCancel(d.ctx)
+	defer cancel()
+	defer d.running(func() {
+		cur.cancel()
+		cancel()
+	})()
+	err = d.measure(ctx, cur.work, func() error {
 		started := time.Now()
 		rows, err = cur.fetch(n)
 		cur.work.fetch += time.Since(started)

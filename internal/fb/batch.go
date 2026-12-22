@@ -45,7 +45,7 @@ func (a *Attachment) PrepareBatch(ctx context.Context, query string, continueOnE
 		return nil, ErrNoBatch
 	}
 	var pb *firebirdsql.PreparedBatch
-	err := a.conn.Raw(func(dc any) error {
+	err := a.raw(func(dc any) error {
 		p, ok := dc.(batcher)
 		if !ok {
 			return ErrNoBatch
@@ -66,14 +66,14 @@ func (b *Batch) Add(args []any) error {
 	for i, v := range args {
 		vals[i] = v
 	}
-	return b.a.conn.Raw(func(any) error { return b.b.Add(vals...) })
+	return b.a.raw(func(any) error { return b.b.Add(vals...) })
 }
 
 // Exec runs the queued rows. Failed rows are returned apart from the
 // error that stops the batch as a whole.
 func (b *Batch) Exec(ctx context.Context) ([]BatchError, error) {
 	var res []BatchError
-	err := b.a.conn.Raw(func(any) error {
+	err := b.a.raw(func(any) error {
 		_, err := b.b.Exec(ctx)
 		var be *firebirdsql.BatchExecutionError
 		if !errors.As(err, &be) {
@@ -95,5 +95,5 @@ func (b *Batch) Exec(ctx context.Context) ([]BatchError, error) {
 
 // Close releases the batch and its statement.
 func (b *Batch) Close() error {
-	return b.a.conn.Raw(func(any) error { return b.b.Close() })
+	return b.a.raw(func(any) error { return b.b.Close() })
 }

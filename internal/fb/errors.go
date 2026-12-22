@@ -1,7 +1,11 @@
 package fb
 
 import (
+	"database/sql"
+	"database/sql/driver"
 	"errors"
+	"io"
+	"net"
 	"regexp"
 	"strconv"
 
@@ -18,6 +22,18 @@ type ServerError struct {
 	// reports a position (both 1-based, Column counts bytes in the
 	// connection charset); zero otherwise.
 	Line, Column int
+}
+
+// ConnLost reports errors that mean the attachment is gone, and its
+// transaction with it. The driver passes some socket errors as they are.
+func ConnLost(err error) bool {
+	for _, e := range []error{driver.ErrBadConn, sql.ErrConnDone, io.EOF, io.ErrUnexpectedEOF, net.ErrClosed} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	var ne *net.OpError
+	return errors.As(err, &ne)
 }
 
 var positionRe = regexp.MustCompile(`line (\d+), column (\d+)`)
