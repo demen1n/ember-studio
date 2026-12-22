@@ -27,7 +27,8 @@ func asSeen(t *testing.T, row []any) []any {
 // were read.
 func TestRowConflicts(t *testing.T) {
 	t.Parallel()
-	everywhere(t, testRowConflicts)
+	everywhere(t, "UTF8", testRowConflicts)
+	everywhere(t, "WIN1251", testRowConflicts)
 }
 
 func testRowConflicts(t *testing.T, app testApp, conn Connection) {
@@ -58,6 +59,11 @@ func testRowConflicts(t *testing.T, app testApp, conn Connection) {
 		require.NoError(t, err)
 		return res
 	}
+
+	short := []RowEdit{{Op: "update", Key: []ColumnValue{{"ID", ptr("2")}}, Values: []ColumnValue{{"NOTE", ptr("крепкий")}}, Was: []CellValue{{"NOTE", nil}}}}
+	require.Empty(t, save(short...).Conflicts)
+	short[0].Was[0].Value, short[0].Values[0].Value = "крепкий", nil
+	require.Empty(t, save(short...).Conflicts, "a short text BLOB")
 
 	row := read()
 	require.IsType(t, map[string]any{}, row[7], "a long text is a reference")
@@ -105,7 +111,7 @@ func testRowConflicts(t *testing.T, app testApp, conn Connection) {
 // TestSaveKeepsCursor: a refused save leaves the rows of the tab readable.
 func TestSaveKeepsCursor(t *testing.T) {
 	t.Parallel()
-	everywhere(t, testSaveKeepsCursor)
+	everywhere(t, "UTF8", testSaveKeepsCursor)
 }
 
 func testSaveKeepsCursor(t *testing.T, app testApp, conn Connection) {

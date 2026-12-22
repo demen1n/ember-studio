@@ -25,6 +25,12 @@ const (
 	maxSafeInt    = 1<<53 - 1 // JavaScript numbers are exact up to here
 )
 
+// TextCell returns the cell of a text BLOB: the text or a BlobRef.
+func TextCell(s string) any {
+	c, _ := encode(s, "BLOB")
+	return c
+}
+
 // encode turns a driver value into a JSON-friendly cell. keep reports that
 // the full value must be kept for Doc.Blob.
 func encode(v any, typ string) (cell any, keep bool) {

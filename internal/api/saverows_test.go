@@ -130,7 +130,8 @@ func TestSaverUndo(t *testing.T) {
 
 func TestSameCell(t *testing.T) {
 	t.Parallel()
-	ref := query.BlobRef{Blob: "text", Size: 2000, Preview: "a", Hash: "h1"}
+	long := strings.Repeat("a", 2000)
+	ref := viaJSON(query.TextCell(long))
 	tests := []struct {
 		name     string
 		was, now any
@@ -143,8 +144,9 @@ func TestSameCell(t *testing.T) {
 		{"float", 0.1, 0.1, true},
 		{"numeric text", "10.50", "10.5", false},
 		{"boolean", true, true, true},
-		{"long text", map[string]any{"blob": "text", "size": float64(2000), "preview": "a", "hash": "h1"}, ref, true},
-		{"long text of the same size", map[string]any{"blob": "text", "size": float64(2000), "preview": "a", "hash": "h2"}, ref, false},
+		{"long text", ref, long, true},
+		{"long text typed by the user", long, long, true},
+		{"long text of the same size", ref, long[1:] + "b", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

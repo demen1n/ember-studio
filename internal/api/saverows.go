@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/fbtypes"
 	"github.com/demen1n/ember-studio/internal/query"
 )
@@ -91,7 +92,7 @@ func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool
 		}
 	}
 	// A key of its own: the result of the tab stays open for reading.
-	s := saver{d: d, tab: tab + "/save", commit: commit, utf8: isUTF8(sess.conn.Charset())}
+	s := saver{d: d, tab: tab + "/save", commit: commit, charset: sess.conn.Charset()}
 	res, err := s.save(edits, stmts)
 	if err != nil {
 		return SaveResult{}, err
@@ -116,10 +117,10 @@ type editDoc interface {
 
 // saver runs the statements of row edits.
 type saver struct {
-	d      editDoc
-	tab    string
-	commit bool
-	utf8   bool // the connection character set, for error positions
+	d       editDoc
+	tab     string
+	commit  bool
+	charset string // of the connection
 }
 
 func (s saver) save(edits []RowEdit, stmts []editStmt) (SaveResult, error) {
@@ -131,7 +132,7 @@ func (s saver) save(edits []RowEdit, stmts []editStmt) (SaveResult, error) {
 	for i, st := range stmts {
 		now, err := s.run(st, edits[i])
 		if err != nil {
-			return s.undo(SaveResult{Failed: i, Error: sqlError(err, st.sql, s.utf8)}), nil
+			return s.undo(SaveResult{Failed: i, Error: sqlError(err, st.sql, isUTF8(s.charset))}), nil
 		}
 		if len(now) > 0 {
 			conflicts = append(conflicts, RowConflict{Edit: i, Now: now})
@@ -146,12 +147,12 @@ func (s saver) save(edits []RowEdit, stmts []editStmt) (SaveResult, error) {
 	// Without its savepoint this is not the transaction the edits began in.
 	release := "RELEASE SAVEPOINT " + editSavepoint
 	if _, err := s.d.Execute(s.tab, release, nil, 0); err != nil {
-		return s.undo(SaveResult{Failed: len(edits), Error: sqlError(err, release, s.utf8)}), nil
+		return s.undo(SaveResult{Failed: len(edits), Error: sqlError(err, release, isUTF8(s.charset))}), nil
 	}
 	res := SaveResult{Failed: -1, Applied: len(edits)}
 	if s.commit {
 		if _, err := s.d.Commit(); err != nil {
-			res = SaveResult{Failed: len(edits), Error: sqlError(err, "COMMIT", s.utf8)}
+			res = SaveResult{Failed: len(edits), Error: sqlError(err, "COMMIT", isUTF8(s.charset))}
 		}
 	}
 	res.Tx = s.d.State()
@@ -176,24 +177,43 @@ func (s saver) run(st editStmt, e RowEdit) (now []CellValue, err error) {
 	}
 	for i, w := range e.Was {
 		col := st.keys + i
-		cell := r.Rows[0][col]
-		full := cell
-		if ref, ok := cell.(query.BlobRef); ok && ref.Blob == "text" {
-			if full, err = s.d.Blob(s.tab, 0, col); err != nil {
-				return nil, fmt.Errorf("read %s: %w", w.Column, err)
-			}
+		full, err := s.full(r.Rows[0][col], col)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", w.Column, err)
 		}
-		if !sameCell(w.Value, cell) && !sameCell(w.Value, full) {
+		if !sameCell(w.Value, full) {
 			now = append(now, CellValue{Column: w.Column, Value: full})
 		}
 	}
 	return now, nil
 }
 
+// full returns the whole value of a cell. Only text BLOBs are edited, but
+// before Firebird 5 the driver takes those of RETURNING for binary ones.
+func (s saver) full(cell any, col int) (any, error) {
+	if _, ok := cell.(query.BlobRef); !ok {
+		return cell, nil
+	}
+	v, err := s.d.Blob(s.tab, 0, col)
+	if err != nil {
+		return nil, err
+	}
+	if b, ok := v.([]byte); ok {
+		text, _ := fb.DecodeText(b, s.charset)
+		return text, nil
+	}
+	return v, nil
+}
+
 // sameCell compares a cell that went to the frontend and back with one read
-// now, in the form both have there.
+// now, in the form both have there: a long text may be a reference.
 func sameCell(was, now any) bool {
-	return reflect.DeepEqual(viaJSON(was), viaJSON(now))
+	was = viaJSON(was)
+	if reflect.DeepEqual(was, viaJSON(now)) {
+		return true
+	}
+	text, ok := now.(string)
+	return ok && reflect.DeepEqual(was, viaJSON(query.TextCell(text)))
 }
 
 func viaJSON(v any) any {

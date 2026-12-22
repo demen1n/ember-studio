@@ -70,13 +70,13 @@ func connectCharset(t *testing.T, charset string) (testApp, Connection) {
 	return connectServer(t, fbtest.Servers(t)[0], charset)
 }
 
-// everywhere runs a test on a new UTF8 database of every server of the stand.
-func everywhere(t *testing.T, test func(t *testing.T, app testApp, conn Connection)) {
+// everywhere runs a test on a new database of every server of the stand.
+func everywhere(t *testing.T, charset string, test func(t *testing.T, app testApp, conn Connection)) {
 	t.Helper()
 	for _, srv := range fbtest.Servers(t) {
-		t.Run(srv.Name, func(t *testing.T) {
+		t.Run(srv.Name+"/"+charset, func(t *testing.T) {
 			t.Parallel()
-			app, conn := connectServer(t, srv, "UTF8")
+			app, conn := connectServer(t, srv, charset)
 			test(t, app, conn)
 		})
 	}
