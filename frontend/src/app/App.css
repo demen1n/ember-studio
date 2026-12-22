@@ -602,6 +602,16 @@ button {
   min-height: 0;
 }
 
+.quit-losses {
+  max-height: 300px;
+  margin: 8px 0;
+  overflow: auto;
+}
+
+.quit-losses ul {
+  margin: 4px 0 8px;
+}
+
 .drop-tabs {
   max-height: 200px;
   margin: 8px 0;

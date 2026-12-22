@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
-import type { TabState } from '../workspace/Workspace';
+import { lossesByConn, type LostTab } from '../workspace/tabState';
 import { useConnections } from './useConnections';
 import { useProfiles } from './useProfiles';
 
@@ -34,7 +34,7 @@ export function useConnectionsPanel() {
   const [picking, setPicking] = useState(false); // the dialog of one more connection
   const [connecting, setConnecting] = useState<api.Profile[]>([]);
   // tabStates has, by connection, the tabs with changes a disconnect loses.
-  const [tabStates, setTabStates] = useState<Record<string, TabState>>({});
+  const [tabStates, setTabStates] = useState<Record<string, LostTab[]>>({});
 
   async function run(action: () => Promise<unknown>) {
     setError('');
@@ -86,7 +86,7 @@ export function useConnectionsPanel() {
   function request(connId: string, reconnect: boolean) {
     const conn = conns.connections.find((c) => c.id === connId);
     if (!conn) return;
-    const tabs = tabStates[connId]?.dirty ?? [];
+    const tabs = (tabStates[connId] ?? []).map((t) => t.title);
     if (tabs.length > 0) setDropping({ reconnect, conn, tabs });
     else drop(conn, reconnect);
   }
@@ -102,7 +102,7 @@ export function useConnectionsPanel() {
     setEditing({ mode: 'closed' });
   }
 
-  const reportTabs = useCallback((connId: string, state: TabState) => {
+  const reportTabs = useCallback((connId: string, state: LostTab[]) => {
     setTabStates((m) => ({ ...m, [connId]: state }));
   }, []);
 
@@ -124,8 +124,12 @@ export function useConnectionsPanel() {
     reportTabs,
     // uncommitted lists the tabs of all open connections with uncommitted changes.
     uncommitted: conns.connections.flatMap((c) =>
-      (tabStates[c.id]?.uncommitted ?? []).map((t) => ({ connId: c.id, ...t })),
+      (tabStates[c.id] ?? [])
+        .filter((t) => t.losses.includes('tx'))
+        .map((t) => ({ connId: c.id, docId: t.docId, title: t.title })),
     ),
+    // losses lists what closing the program would lose.
+    losses: lossesByConn(conns.connections, tabStates),
     picking,
     setPicking,
     connecting: connecting.map((p) => p.name),

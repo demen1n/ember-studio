@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
 import { config } from '../../wailsjs/go/models';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import { newTab, newTabId, type QueryTabs } from '../sql-editor/queryTabs';
+import { DraftSaver } from './draftSaver';
 
 // ScriptFile is the part of api.ScriptFile a script tab starts from.
 interface ScriptFile {
@@ -99,7 +100,7 @@ export function docTitle(d: Doc): string {
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
 
-const saveDelay = 800;
+export const draftSaver = new DraftSaver<config.Draft[]>(SaveDrafts, 800);
 
 // useDocs keeps the tabs of one connection: SQL editors and object cards.
 // SQL tabs of the profile survive a restart.
@@ -122,16 +123,11 @@ export function useDocs(profileId: string) {
   }, [profileId]);
 
   // Save SQL tabs a moment after the last change.
-  const timer = useRef<number>(undefined);
   useEffect(() => {
     if (!loaded) {
       return;
     }
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      const drafts = docs.filter((d) => d.type === 'sql').map(toDraft);
-      SaveDrafts(profileId, drafts).catch(() => undefined);
-    }, saveDelay);
+    draftSaver.schedule(profileId, () => docs.filter((d) => d.type === 'sql').map(toDraft));
   }, [docs, loaded, profileId]);
 
   const openObject = useCallback(

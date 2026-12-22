@@ -74,6 +74,7 @@ func run() error {
 		},
 		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 30, A: 1},
 		OnStartup:        app.Startup,
+		OnBeforeClose:    app.BeforeClose,
 		OnShutdown:       app.Shutdown,
 		Bind:             []any{app},
 		Logger:           api.NewWailsLogger(app),

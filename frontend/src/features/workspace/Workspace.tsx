@@ -22,6 +22,7 @@ import { CloseTxDialog } from './CloseTxDialog';
 import { DiscardDialog } from './DiscardDialog';
 import { DocTabs } from './DocTabs';
 import { EmptyWorkspace } from './EmptyWorkspace';
+import type { LostTab } from './tabState';
 import { type Doc, docTitle, type Goto, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
 import { useExplorerActions } from './useExplorerActions';
@@ -35,13 +36,6 @@ export type OpenRequest = { connId: string; seq: number } & (
   | { type: 'tab'; docId: string }
 );
 
-// TabState lists the tabs a disconnect loses: all with changes, and those of
-// them with uncommitted ones.
-export interface TabState {
-  dirty: string[];
-  uncommitted: { docId: string; title: string }[];
-}
-
 interface WorkspaceProps {
   connection: api.Connection;
   connections: api.Connection[]; // all open ones
@@ -52,7 +46,7 @@ interface WorkspaceProps {
   hidden: boolean;
   uncommitted: (connId: string) => boolean;
   commands: ConnectionCommands;
-  onTabState: (connId: string, state: TabState) => void;
+  onTabState: (connId: string, lost: LostTab[]) => void;
 }
 
 // crashHint says what a tab keeps when its view starts again.
@@ -82,15 +76,12 @@ export function Workspace(props: WorkspaceProps) {
 
   // The parent asks before a disconnect loses changes in these tabs.
   const uncommitted = (id: string) => closing.txOf(id)?.dirty ?? false;
-  const tabState: TabState = {
-    dirty: docs.docs.filter((d) => closing.dirty(d.id)).map(docTitle),
-    uncommitted: docs.docs
-      .filter((d) => uncommitted(d.id))
-      .map((d) => ({ docId: d.id, title: docTitle(d) })),
-  };
+  const tabState: LostTab[] = docs.docs
+    .map((d) => ({ docId: d.id, title: docTitle(d), losses: closing.losses(d) }))
+    .filter((t) => t.losses.length > 0);
   const tabStateKey = JSON.stringify(tabState);
   useEffect(() => {
-    onTabState(connection.id, JSON.parse(tabStateKey) as TabState);
+    onTabState(connection.id, JSON.parse(tabStateKey) as LostTab[]);
   }, [connection.id, tabStateKey, onTabState]);
 
   // A reconnect drops the transactions and cursors of the old connection:
