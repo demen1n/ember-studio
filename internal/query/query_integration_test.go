@@ -20,7 +20,11 @@ func ptr(s string) *string { return &s }
 
 func open(t *testing.T) *query.Doc {
 	t.Helper()
-	srv := fbtest.Servers(t)[0]
+	return openOn(t, fbtest.Servers(t)[0])
+}
+
+func openOn(t *testing.T, srv fbtest.Server) *query.Doc {
+	t.Helper()
 	ctx := t.Context()
 	conn := fbtest.Open(ctx, t, srv, "UTF8")
 	fbtest.Exec(ctx, t, conn,

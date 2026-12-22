@@ -60,13 +60,23 @@ describe('buildEdits', () => {
       src,
     );
     expect(edits).toEqual([
-      { op: 'delete', key: [{ column: 'ID', value: '3' }], values: [] },
+      {
+        op: 'delete',
+        key: [{ column: 'ID', value: '3' }],
+        values: [],
+        was: [
+          { column: 'ID', value: 3 },
+          { column: 'NAME', value: 'a' },
+          { column: 'NOTE', value: 'x' },
+        ],
+      },
       {
         op: 'update',
         key: [{ column: 'ID', value: '1' }],
         values: [{ column: 'NAME', value: 'b' }],
+        was: [{ column: 'NAME', value: 'a' }],
       },
-      { op: 'insert', key: [], values: [{ column: 'NAME', value: 'new' }] },
+      { op: 'insert', key: [], values: [{ column: 'NAME', value: 'new' }], was: [] },
     ]);
     expect(index).toEqual([3, 1, 0]);
   });
@@ -78,6 +88,7 @@ describe('buildEdits', () => {
         op: 'update',
         key: [{ column: 'ID', value: '1' }],
         values: [{ column: 'ID', value: '5' }],
+        was: [{ column: 'ID', value: 1 }],
       },
     ]);
   });

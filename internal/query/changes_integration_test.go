@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/demen1n/ember-studio/internal/fb/fbtest"
 	"github.com/demen1n/ember-studio/internal/query"
 )
 
@@ -20,9 +21,9 @@ func (discard) Row([]any) error { return nil }
 
 // openWith returns an editor on a database with committed objects, and the
 // count of its OnChanged calls.
-func openWith(t *testing.T, ddl ...string) (*query.Doc, *int) {
+func openWith(t *testing.T, srv fbtest.Server, ddl ...string) (*query.Doc, *int) {
 	t.Helper()
-	d := open(t)
+	d := openOn(t, srv)
 	for _, s := range ddl {
 		_, err := d.Execute("", s, nil, 10)
 		require.NoError(t, err, s)
@@ -32,6 +33,21 @@ func openWith(t *testing.T, ddl ...string) (*query.Doc, *int) {
 	calls := 0
 	d.OnChanged(func() { calls++ })
 	return d, &calls
+}
+
+// TestQueryChanges: the counters tell on every server.
+func TestQueryChanges(t *testing.T) {
+	t.Parallel()
+	for _, srv := range fbtest.Servers(t) {
+		for name, test := range map[string]func(*testing.T, fbtest.Server){
+			"select": testSelectChanges, "fetch": testFetchChanges, "export": testExportChanges,
+		} {
+			t.Run(srv.Name+"/"+name, func(t *testing.T) {
+				t.Parallel()
+				test(t, srv)
+			})
+		}
+	}
 }
 
 const (
@@ -58,8 +74,7 @@ begin
 end`
 )
 
-func TestSelectChanges(t *testing.T) {
-	t.Parallel()
+func testSelectChanges(t *testing.T, srv fbtest.Server) {
 	tests := []struct {
 		name, ddl, sql string
 		dirty          bool
@@ -85,7 +100,7 @@ func TestSelectChanges(t *testing.T) {
 			if tt.ddl != "" {
 				ddl = append(ddl, tt.ddl)
 			}
-			d, calls := openWith(t, ddl...)
+			d, calls := openWith(t, srv, ddl...)
 			res, err := d.Execute("", tt.sql, nil, 10)
 			require.NoError(t, err)
 			assert.Equal(t, tt.dirty, res.Tx.Dirty)
@@ -95,10 +110,9 @@ func TestSelectChanges(t *testing.T) {
 	}
 }
 
-// TestFetchChanges: a procedure goes on while its rows are read.
-func TestFetchChanges(t *testing.T) {
-	t.Parallel()
-	d, calls := openWith(t, lateProc)
+// testFetchChanges: a procedure goes on while its rows are read.
+func testFetchChanges(t *testing.T, srv fbtest.Server) {
+	d, calls := openWith(t, srv, lateProc)
 	res, err := d.Execute("", "select * from late", nil, 10)
 	require.NoError(t, err)
 	require.False(t, res.Tx.Dirty, "nothing changed yet")
@@ -116,10 +130,9 @@ func TestFetchChanges(t *testing.T) {
 	assert.True(t, res.Tx.Dirty)
 }
 
-// TestExportChanges: an export runs the query again.
-func TestExportChanges(t *testing.T) {
-	t.Parallel()
-	d, calls := openWith(t, insertProc)
+// testExportChanges: an export runs the query again.
+func testExportChanges(t *testing.T, srv fbtest.Server) {
+	d, calls := openWith(t, srv, insertProc)
 	n, err := d.Export("select * from ins", nil, discard{})
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)

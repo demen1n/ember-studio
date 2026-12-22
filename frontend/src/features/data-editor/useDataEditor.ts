@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Fetch, Rollback, SaveRows } from '../../wailsjs/go/api/App';
 import { api, query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { type Conflict, conflictsOf, resolve } from './conflicts';
 import { buildEdits, type DataRow, rowChanged } from './model';
 
 const fetchSize = 200;
@@ -30,6 +31,7 @@ export function useDataEditor(
   const [status, setStatus] = useState<Status>();
   const [failed, setFailed] = useState<string>(); // id of the row that failed
   const [busy, setBusy] = useState(false);
+  const [conflicts, setConflicts] = useState<Conflict[]>([]);
 
   // reset takes a fresh result: its first page and the source.
   const reset = useCallback((source: api.DataSource, first: unknown[][], hasMore: boolean) => {
@@ -37,6 +39,7 @@ export function useDataEditor(
     setRows(first.map((r, i) => ({ id: `r${String(i)}`, orig: r, cur: [...r], deleted: false })));
     setMore(hasMore);
     setFailed(undefined);
+    setConflicts([]);
   }, []);
 
   const fetchMore = useCallback(() => {
@@ -149,9 +152,24 @@ export function useDataEditor(
         .then(
           (res) => {
             onTx?.(res.tx);
+            if (res.tx.broken) {
+              setStatus({
+                ok: false,
+                text: `не сохранено, но часть правок осталась в транзакции: сделайте Rollback. ${res.error?.message ?? ''}`,
+              });
+              return;
+            }
+            const found = conflictsOf(res.conflicts, index, rows, src);
+            if (res.error || found.length > 0) setFailed(rows[index[res.failed] ?? -1]?.id);
+            if (found.length > 0) {
+              setConflicts(found);
+              setStatus({
+                ok: false,
+                text: `не сохранено: строк, изменённых другими, — ${String(found.length)}`,
+              });
+              return;
+            }
             if (res.error) {
-              const row = rows[index[res.failed] ?? -1];
-              setFailed(row?.id);
               setStatus({ ok: false, text: `не сохранено: ${res.error.message}` });
               return;
             }
@@ -174,7 +192,19 @@ export function useDataEditor(
     [commit, connId, docId, onTx, rows, src],
   );
 
+  // settle resolves a conflict in the rows; the user saves again.
+  const settle = useCallback((c: Conflict, mine: boolean) => {
+    setRows((list) => list.map((r) => (r.id === c.rowId ? resolve(r, c, mine) : r)));
+    setConflicts((list) => list.filter((x) => x.rowId !== c.rowId));
+  }, []);
+  const closeConflicts = useCallback(() => {
+    setConflicts([]);
+  }, []);
+
   return {
+    conflicts,
+    settle,
+    closeConflicts,
     src,
     rows,
     more,

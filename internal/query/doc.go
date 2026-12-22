@@ -21,6 +21,7 @@ var (
 	ErrMissingParam = errors.New("missing parameter value")
 	ErrNoCursor     = errors.New("no open result")
 	ErrNoBlob       = errors.New("no such blob")
+	ErrBroken       = errors.New("a failed save could not be undone: the transaction can only be rolled back")
 )
 
 // Attacher gives an editor its own server connection.
@@ -34,6 +35,8 @@ type TxState struct {
 	Dirty   bool      `json:"dirty"` // something changed, or it is not known
 	DDL     bool      `json:"ddl"`
 	Started time.Time `json:"started"`
+	// Broken: it holds a part of work that failed and must not be committed.
+	Broken bool `json:"broken"`
 }
 
 // Doc is the execution state of one SQL editor: its transaction and the
@@ -151,6 +154,14 @@ func (d *Doc) Rollback() error {
 	return err
 }
 
+// Break forbids to commit the transaction: a part of a change that failed
+// could not be undone.
+func (d *Doc) Break() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.state.Broken = d.tx != nil
+}
+
 // Close rolls back and releases the editor state.
 func (d *Doc) Close() error {
 	return d.Rollback()
@@ -159,6 +170,9 @@ func (d *Doc) Close() error {
 // end finishes the transaction; the results of all tabs are closed.
 // Callers hold d.mu.
 func (d *Doc) end(commit bool) (ddl bool, err error) {
+	if commit && d.state.Broken {
+		return false, ErrBroken
+	}
 	d.closeCursors()
 	if d.tx == nil {
 		return false, nil

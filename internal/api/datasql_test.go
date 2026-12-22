@@ -51,10 +51,10 @@ func TestEditSQL(t *testing.T) {
 	t.Parallel()
 	st, err := editSQL("Orders", RowEdit{
 		Op: "update", Key: []ColumnValue{{"A", ptr("x")}, {"ID", ptr("5")}},
-		Values: []ColumnValue{{"NAME", ptr("new")}, {"NOTE", nil}},
+		Values: []ColumnValue{{"NAME", ptr("new")}, {"NOTE", nil}}, Was: []CellValue{{"NAME", "old"}, {"Note", nil}},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, `UPDATE "Orders" SET NAME = ?, NOTE = ? WHERE A = ? AND ID = ?`, st.sql)
+	assert.Equal(t, `UPDATE "Orders" SET NAME = ?, NOTE = ? WHERE A = ? AND ID = ? RETURNING OLD.A, OLD.ID, OLD.NAME, OLD."Note"`, st.sql)
 	assert.Equal(t, map[string]*string{"1": ptr("new"), "2": nil, "3": ptr("x"), "4": ptr("5")}, st.params)
 	assert.True(t, st.one)
 
@@ -69,7 +69,7 @@ func TestEditSQL(t *testing.T) {
 
 	st, err = editSQL("T", RowEdit{Op: "delete", Key: []ColumnValue{{"ID", ptr("1")}}})
 	require.NoError(t, err)
-	assert.Equal(t, "DELETE FROM T WHERE ID = ?", st.sql)
+	assert.Equal(t, "DELETE FROM T WHERE ID = ? RETURNING ID", st.sql)
 
 	for _, e := range []RowEdit{
 		{Op: "delete"},
