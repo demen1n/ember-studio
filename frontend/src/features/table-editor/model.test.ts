@@ -14,6 +14,7 @@ import {
   type Table,
   toGo,
   type TypeSpec,
+  stepIn,
   typeText,
   uniqueName,
 } from './model';
@@ -98,4 +99,13 @@ test('a table comes back from Go the same', () => {
   expect(sameTable(fromGo(toGo(t)), fromGo(toGo(t)))).toBe(true);
   expect(fromGo(toGo(t))).toMatchObject({ name: 'T', columns: [{ name: 'C' }, { name: 'D' }] });
   expect(sameTable(t, { ...t, description: 'x' })).toBe(false);
+});
+
+test.each([
+  [0, 1, 3, 1],
+  [2, 1, 3, undefined],
+  [0, -1, 3, undefined],
+  [2, -1, 3, 1],
+])('stepIn %d by %d of %d', (row, step, count, want) => {
+  expect(stepIn(row, step, count)).toBe(want);
 });

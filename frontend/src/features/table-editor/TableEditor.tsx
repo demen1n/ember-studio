@@ -4,6 +4,7 @@ import { ContextMenu } from '../../shared/ContextMenu';
 import { menuAt, type MenuPlace } from '../../shared/menuAt';
 import { Icon } from '../../shared/Icon';
 import { DdlView } from '../object-editor/DdlView';
+import { DepsView } from '../object-editor/DepsView';
 import { useRelationDetails } from '../object-editor/useRelationDetails';
 import { ApplyDialog } from './ApplyDialog';
 import { ColumnsTab } from './ColumnsTab';
@@ -13,7 +14,7 @@ import { IndicesTab } from './IndicesTab';
 import { TriggersTab } from './TriggersTab';
 import { type TableEvents, useTableEditor } from './useTableEditor';
 
-type Tab = 'columns' | 'constraints' | 'indices' | 'triggers' | 'data' | 'ddl';
+type Tab = 'columns' | 'constraints' | 'indices' | 'triggers' | 'data' | 'deps' | 'ddl';
 
 const tabTitles: Record<Tab, string> = {
   columns: 'Поля',
@@ -21,6 +22,7 @@ const tabTitles: Record<Tab, string> = {
   indices: 'Индексы',
   triggers: 'Триггеры',
   data: 'Данные',
+  deps: 'Зависимости',
   ddl: 'DDL',
 };
 
@@ -61,7 +63,7 @@ export function TableEditor(props: TableEditorProps) {
   const isNew = base === null;
   const tabs: Tab[] = isNew
     ? ['columns', 'constraints', 'indices']
-    : ['columns', 'constraints', 'indices', 'triggers', 'data', 'ddl'];
+    : ['columns', 'constraints', 'indices', 'triggers', 'data', 'deps', 'ddl'];
 
   return (
     <div className="table-editor">
@@ -189,6 +191,15 @@ export function TableEditor(props: TableEditorProps) {
               onDirty={setDataDirty}
             />
           </div>
+        )}
+        {tab === 'deps' && base && (
+          <DepsView
+            connId={connId}
+            kind="table"
+            name={base.name}
+            revision={JSON.stringify(base)}
+            onOpen={onOpenObject}
+          />
         )}
         {tab === 'ddl' && base && (
           <DdlView key={JSON.stringify(base)} connId={connId} kind="table" name={base.name} />

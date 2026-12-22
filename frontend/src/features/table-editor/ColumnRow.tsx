@@ -15,6 +15,7 @@ export interface RowHandlers {
   dragStart: (i: number) => void;
   dragEnd: () => void;
   drop: (i: number) => void;
+  move: (from: number, to: number) => void;
 }
 
 interface ColumnRowProps {
@@ -41,6 +42,7 @@ export const ColumnRow = memo(function ColumnRow({
   const type = typeText(c);
   return (
     <tr
+      data-column={i}
       className={`${state} ${selected ? 'selected' : ''} ${dragged ? 'dragged' : ''}`}
       onClick={() => {
         h.select(i);

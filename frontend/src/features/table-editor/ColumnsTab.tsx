@@ -1,11 +1,4 @@
-import {
-  type Dispatch,
-  type KeyboardEvent,
-  type SetStateAction,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { type Dispatch, type SetStateAction, useMemo, useRef, useState } from 'react';
 
 import { ContextMenu, type MenuItem } from '../../shared/ContextMenu';
 import { startDrag } from '../../shared/drag';
@@ -17,6 +10,7 @@ import { ColumnRow, type RowHandlers } from './ColumnRow';
 import { ColumnsBar } from './ColumnsBar';
 import { columnDefinition, keyMarks } from './columnView';
 import { blankColumn, type Column, columnState, moved, type Table, uniqueName } from './model';
+import { useColumnKeys } from './useColumnKeys';
 import { Icon } from '../../shared/Icon';
 
 interface ColumnsTabProps {
@@ -65,8 +59,13 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
     const update = (f: (t: Table) => Table) => {
       setTable((t) => t && f(t));
     };
+    const move = (from: number, to: number) => {
+      update((t) => ({ ...t, columns: moved(t.columns, from, to) }));
+      setSelected(to);
+    };
     return {
       select: setSelected,
+      move,
       rename: (i, name) => {
         update((t) => renamed(t, i, name));
       },
@@ -93,8 +92,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
         dragFrom.current = undefined;
         setDragged(undefined);
         if (from === undefined || from === to) return;
-        update((t) => ({ ...t, columns: moved(t.columns, from, to) }));
-        setSelected(to);
+        move(from, to);
       },
     };
   }, [setTable]);
@@ -117,16 +115,6 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
   };
   const restore = (o: Column) => {
     setTable((t) => t && { ...t, columns: [...t.columns, o] });
-  };
-
-  // Insert adds a column after the selected one, Ctrl+Delete drops it,
-  // Ctrl+F searches. In a field too: Ctrl+Delete there would delete a word.
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Insert' && !e.ctrlKey && !e.shiftKey && !e.altKey) add(sel);
-    else if (e.key === 'Delete' && e.ctrlKey && current) h.remove(sel);
-    else if (e.key.toLowerCase() === 'f' && e.ctrlKey) setFilter(filter ?? '');
-    else return;
-    e.preventDefault();
   };
 
   const menuItems = (i: number): MenuItem[] => {
@@ -163,6 +151,19 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
   const descMinW = 150;
   const q = (filter ?? '').trim().toUpperCase();
   const shown = cols.map((c, i) => ({ c, i })).filter(({ c }) => q === '' || c.name.includes(q));
+  const keys = useColumnKeys({
+    cols,
+    shown: shown.map((r) => r.i),
+    sel,
+    sortable: q === '',
+    h,
+    add: () => {
+      add(sel);
+    },
+    search: () => {
+      setFilter(filter ?? '');
+    },
+  });
   const removed = base?.columns.filter((o) => !cols.some((c) => c.origName === o.name)) ?? [];
   const marks = useMemo(() => keyMarks(table), [table]);
 
@@ -179,7 +180,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
 
   return (
     <div className="te-columns">
-      <div className="te-list" tabIndex={-1} onKeyDown={onKey}>
+      <div className="te-list" tabIndex={-1} {...keys}>
         <ColumnsBar
           current={current}
           filter={filter}
