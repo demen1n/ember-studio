@@ -5,6 +5,7 @@ import { errorText } from '../../shared/errors';
 import { runsIn } from '../script-runner/runs';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import type { TxView } from '../sql-editor/useSqlRunner';
+import { lossesOf } from './tabState';
 import type { Doc } from './useDocs';
 
 // useDocClose ends the transaction of a closed tab, asking first when it
@@ -77,6 +78,13 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     [proceed],
   );
 
+  const losses = (d: Doc) =>
+    lossesOf(d.type, {
+      running: runsIn(running, d.id),
+      tx: tx[d.id]?.dirty ?? false,
+      edited: edited[d.id] ?? false,
+    });
+
   const dirty = useCallback(
     (id: string) => (tx[id]?.dirty ?? false) || (edited[id] ?? false) || runsIn(running, id),
     [tx, edited, running],
@@ -111,6 +119,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     },
     request,
     dirty,
+    losses,
     asking,
     stopping,
     // The script stops when the tab closes: another question may follow.

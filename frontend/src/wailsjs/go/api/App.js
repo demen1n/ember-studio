@@ -130,6 +130,10 @@ export function HistoryPlan(arg1) {
   return window['go']['api']['App']['HistoryPlan'](arg1);
 }
 
+export function HoldClose() {
+  return window['go']['api']['App']['HoldClose']();
+}
+
 export function Hover(arg1, arg2, arg3) {
   return window['go']['api']['App']['Hover'](arg1, arg2, arg3);
 }
@@ -232,6 +236,10 @@ export function PreviewImport(arg1) {
 
 export function Profiles() {
   return window['go']['api']['App']['Profiles']();
+}
+
+export function Quit() {
+  return window['go']['api']['App']['Quit']();
 }
 
 export function Reconnect(arg1, arg2) {

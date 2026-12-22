@@ -11,7 +11,9 @@ import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { report } from '../shared/report';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { QuitDialog } from './QuitDialog';
 import { StatusBar } from './StatusBar';
+import { useQuit } from './useQuit';
 import './App.css';
 
 export function App() {
@@ -19,6 +21,7 @@ export function App() {
   const [version, setVersion] = useState('');
   const [openRequest, setOpenRequest] = useState<OpenRequest>();
   const [settings, setSettings] = useState(false);
+  const quit = useQuit(panel.losses.length > 0);
 
   useEffect(() => {
     Version()
@@ -167,6 +170,17 @@ export function App() {
           onCancel={() => {
             panel.setAskPassword(undefined);
           }}
+        />
+      )}
+      {quit.asking && (
+        <QuitDialog
+          losses={panel.losses}
+          onShow={(connId, docId) => {
+            quit.cancel();
+            openIn({ connId, type: 'tab', docId, seq: Date.now() });
+          }}
+          onAccept={quit.accept}
+          onCancel={quit.cancel}
         />
       )}
     </div>

@@ -76,6 +76,8 @@ export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEnt
 
 export function HistoryPlan(arg1:string):Promise<api.HistoryPlan>;
 
+export function HoldClose():Promise<void>;
+
 export function Hover(arg1:string,arg2:string,arg3:number):Promise<string>;
 
 export function ImportSQL(arg1:string,arg2:importer.Job,arg3:number):Promise<string>;
@@ -127,6 +129,8 @@ export function PrepareScript(arg1:string):Promise<api.ScriptPlan>;
 export function PreviewImport(arg1:importer.FileOptions):Promise<importer.Preview>;
 
 export function Profiles():Promise<Array<api.Profile>>;
+
+export function Quit():Promise<void>;
 
 export function Reconnect(arg1:string,arg2:string):Promise<api.Connection>;
 

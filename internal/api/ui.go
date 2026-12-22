@@ -24,6 +24,8 @@ type UI interface {
 	ClipboardText() (string, error)
 	// RejectCall fails a call of the frontend that Wails left unanswered.
 	RejectCall(callbackID, message string)
+	// Quit closes the program.
+	Quit()
 }
 
 // Events sent to the frontend.
@@ -36,6 +38,8 @@ const (
 	EventTxLost = "tx:lost"
 	// EventTxIdle carries a TxIdle.
 	EventTxIdle = "tx:idle"
+	// EventClosing asks the frontend whether the window may close.
+	EventClosing = "app:closing"
 )
 
 type wailsUI struct{ ctx context.Context }
@@ -43,6 +47,8 @@ type wailsUI struct{ ctx context.Context }
 func (u wailsUI) Emit(event string, data ...any) {
 	runtime.EventsEmit(u.ctx, event, data...)
 }
+
+func (u wailsUI) Quit() { runtime.Quit(u.ctx) }
 
 func (u wailsUI) SaveFile(title, name, pattern string) (string, error) {
 	path, err := runtime.SaveFileDialog(u.ctx, runtime.SaveDialogOptions{
@@ -111,6 +117,8 @@ func (wailsUI) OpenDir(path string) error {
 type noUI struct{}
 
 func (noUI) Emit(string, ...any) {}
+
+func (noUI) Quit() {}
 
 func (noUI) RejectCall(string, string) {}
 

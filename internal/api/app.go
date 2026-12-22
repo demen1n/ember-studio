@@ -51,6 +51,9 @@ type App struct {
 	running map[string]context.CancelFunc // running metadata searches and comparisons by ID
 	pastes  string                        // directory of pasted import data, "" until a paste
 
+	closeAsked time.Time // when BeforeClose asked the frontend; zero once it answered
+	quitting   bool      // the user agreed to close
+
 	beat, retry, endIdle time.Duration // see keepAlive
 }
 
