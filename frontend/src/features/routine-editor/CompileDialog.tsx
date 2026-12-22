@@ -1,10 +1,13 @@
 import { DiffView } from '../../shared/DiffView';
 import type { meta } from '../../wailsjs/go/models';
-import { type Review, routineText } from './useRoutine';
+import type { TriggerView } from '../../app/settings';
+import { routineText, viewOf } from './source';
+import type { Review } from './useRoutine';
 
 interface CompileDialogProps {
   review: Review;
   edited: string;
+  view: TriggerView; // of the edited text: the server version is shown the same way
   onCompile: () => void;
   onTakeServer: (r: meta.Routine) => void;
   onCancel: () => void;
@@ -15,17 +18,13 @@ interface CompileDialogProps {
 export function CompileDialog({
   review,
   edited,
+  view,
   onCompile,
   onTakeServer,
   onCancel,
 }: CompileDialogProps) {
   const { server, changed, plan } = review;
-  const original = server
-    ? routineText(
-        server.parts.map((p) => p.sql),
-        server.trigger,
-      )
-    : '';
+  const original = server ? routineText(viewOf(server, view)) : '';
   return (
     <div className="modal-backdrop">
       <div className="modal modal-wide">

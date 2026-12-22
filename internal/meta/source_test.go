@@ -19,22 +19,22 @@ func TestTriggerHeader(t *testing.T) {
 		{
 			"table",
 			TriggerForm{Name: "T_BI", Table: "Orders", Active: true, Type: dml, Position: 3},
-			"CREATE OR ALTER TRIGGER T_BI FOR \"Orders\" ACTIVE BEFORE INSERT OR UPDATE POSITION 3\n", false,
+			"CREATE OR ALTER TRIGGER T_BI FOR \"Orders\"\nACTIVE BEFORE INSERT OR UPDATE POSITION 3\n", false,
 		},
 		{
 			"inactive",
 			TriggerForm{Name: "T_BI", Table: "T", Type: dml},
-			"CREATE OR ALTER TRIGGER T_BI FOR T INACTIVE BEFORE INSERT OR UPDATE POSITION 0\n", false,
+			"CREATE OR ALTER TRIGGER T_BI FOR T\nINACTIVE BEFORE INSERT OR UPDATE POSITION 0\n", false,
 		},
 		{
 			"database",
 			TriggerForm{Name: "ON_C", Active: true, Type: TriggerType{Kind: TriggerDB, Events: []string{"CONNECT"}}},
-			"CREATE OR ALTER TRIGGER ON_C ACTIVE ON CONNECT POSITION 0\n", false,
+			"CREATE OR ALTER TRIGGER ON_C\nACTIVE ON CONNECT POSITION 0\n", false,
 		},
 		{
 			"ddl any",
 			TriggerForm{Name: "D", Active: true, Type: TriggerType{Kind: TriggerDDL, Phase: "AFTER", Any: true}},
-			"CREATE OR ALTER TRIGGER D ACTIVE AFTER ANY DDL STATEMENT POSITION 0\n", false,
+			"CREATE OR ALTER TRIGGER D\nACTIVE AFTER ANY DDL STATEMENT POSITION 0\n", false,
 		},
 		{"no name", TriggerForm{Table: "T", Type: dml}, "", true},
 		{"no table", TriggerForm{Name: "X", Type: dml}, "", true},

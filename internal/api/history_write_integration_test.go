@@ -119,14 +119,14 @@ func TestHistoryWriteParts(t *testing.T) {
 	tr.Trigger.Position = 4
 	tr.Parts[0].SQL = "AS\nBEGIN\n  /* old */\nEND"
 	tr = compileOK(t, app, conn.ID, *tr)
-	old := *tr.Trigger
+	old, oldText := *tr.Trigger, tr.Text
 	tr.Trigger.Position, tr.Parts[0].SQL = 0, "AS\nBEGIN\nEND"
 	tr = compileOK(t, app, conn.ID, *tr)
 	list = versions(t, app, conn.ID, "trigger", tr.Name)
 	require.Len(t, list, 2)
 	src, err := app.TakeVersion(conn.ID, "trigger", tr.Name, 0, list[1].ID)
 	require.NoError(t, err)
-	assert.Equal(t, history.Source{SQL: "AS\nBEGIN\n  /* old */\nEND", Trigger: &old}, src)
+	assert.Equal(t, history.Source{SQL: "AS\nBEGIN\n  /* old */\nEND", Trigger: &old, Text: oldText}, src)
 }
 
 func TestHistoryLocal(t *testing.T) {

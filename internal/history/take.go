@@ -15,10 +15,12 @@ import (
 var ErrNotSource = errors.New("the version is not a CREATE or ALTER statement of this object")
 
 // Source is a version for the editor, see meta.Routine: SQL is the text of
-// a source part and Trigger, for a trigger, its header.
+// a source part and Trigger, for a trigger, its header; Text is then both
+// as one statement.
 type Source struct {
 	SQL     string            `json:"sql"`
 	Trigger *meta.TriggerForm `json:"trigger,omitempty"`
+	Text    string            `json:"text,omitempty"`
 }
 
 // Take converts the text of a version of r to what its editor holds. The
@@ -68,7 +70,8 @@ func takeTrigger(r *meta.Routine, h *head, verb string) (Source, error) {
 	if !h.trigger(&form) {
 		return Source{}, ErrNotSource
 	}
-	if _, err := meta.TriggerHeader(form); err != nil {
+	header, err := meta.TriggerHeader(form)
+	if err != nil {
 		return Source{}, errors.Join(ErrNotSource, err)
 	}
 	body := strings.TrimSpace(h.rest())
@@ -78,7 +81,7 @@ func takeTrigger(r *meta.Routine, h *head, verb string) (Source, error) {
 		}
 		body = r.Parts[0].SQL
 	}
-	return Source{SQL: body, Trigger: &form}, nil
+	return Source{SQL: body, Trigger: &form, Text: header + body}, nil
 }
 
 // head reads the beginning of a statement, without spaces and comments.

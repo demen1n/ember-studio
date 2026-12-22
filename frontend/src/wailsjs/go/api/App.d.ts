@@ -82,6 +82,8 @@ export function ImportSQL(arg1:string,arg2:importer.Job,arg3:number):Promise<str
 
 export function ImportTarget(arg1:string,arg2:string):Promise<api.ImportTarget>;
 
+export function JoinTrigger(arg1:meta.TriggerForm,arg2:string):Promise<string>;
+
 export function LogClient(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function LookupRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.ColumnValue>,arg5:string):Promise<api.LookupResult>;
@@ -157,6 +159,8 @@ export function SearchMetadata(arg1:string,arg2:Array<string>,arg3:search.Option
 export function SelectQuery(arg1:string):Promise<string>;
 
 export function Settings():Promise<config.Settings>;
+
+export function SplitTrigger(arg1:string):Promise<history.Source>;
 
 export function StartImport(arg1:string,arg2:string,arg3:importer.FileOptions,arg4:importer.Job):Promise<void>;
 

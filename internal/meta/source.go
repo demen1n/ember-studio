@@ -36,6 +36,9 @@ type Routine struct {
 	Name    string       `json:"name"`
 	Parts   []SourcePart `json:"parts"`
 	Trigger *TriggerForm `json:"trigger,omitempty"`
+	// Text is a trigger as one statement, header and body: the other way to
+	// edit it. It compiles as the only part, with Trigger nil.
+	Text string `json:"text,omitempty"`
 	// Stamp identifies the server version the source was built from; see
 	// Stamp.
 	Stamp string `json:"stamp"`
@@ -68,6 +71,13 @@ func (s *Schema) Routine(kind Kind, name string) (*Routine, error) {
 		r.Parts = packageParts(p)
 	case KindTrigger:
 		r.Parts, r.Trigger, r.ReadOnly = s.triggerSource(s.trigger(name))
+		if r.Trigger != nil {
+			head, err := TriggerHeader(*r.Trigger)
+			if err != nil {
+				return nil, err
+			}
+			r.Text = head + r.Parts[0].SQL
+		}
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrNotEditable, kind)
 	}
@@ -114,9 +124,9 @@ func TriggerHeader(f TriggerForm) (string, error) {
 		b.WriteString(" FOR " + q(f.Table))
 	}
 	if f.Active {
-		b.WriteString(" ACTIVE ")
+		b.WriteString("\nACTIVE ")
 	} else {
-		b.WriteString(" INACTIVE ")
+		b.WriteString("\nINACTIVE ")
 	}
 	b.WriteString(t.SQL() + " POSITION " + strconv.Itoa(f.Position) + "\n")
 	return b.String(), nil

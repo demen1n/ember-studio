@@ -105,7 +105,9 @@ func TestTakeTrigger(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, Source{SQL: tt.body, Trigger: &tt.want}, got)
+			head, err := meta.TriggerHeader(tt.want)
+			require.NoError(t, err)
+			assert.Equal(t, Source{SQL: tt.body, Trigger: &tt.want, Text: head + tt.body}, got)
 			assert.Equal(t, now, form, "the present header is not touched")
 		})
 	}

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/history"
 	"github.com/demen1n/ember-studio/internal/meta"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
@@ -140,6 +141,18 @@ func (a *App) CompileRoutine(connID string, r meta.Routine, createHistory bool) 
 	return CompileResult{Routine: fresh, History: saved}, nil
 }
 
+// JoinTrigger makes one statement of a trigger edited in the form.
+func (a *App) JoinTrigger(form meta.TriggerForm, body string) (string, error) {
+	head, err := meta.TriggerHeader(form)
+	return head + body, err
+}
+
+// SplitTrigger is the reverse: it reads the form from the statement. A
+// header that the form cannot hold is an error.
+func (a *App) SplitTrigger(text string) (history.Source, error) {
+	return history.Split(text)
+}
+
 // runCompile executes the statements in one transaction and calls record
 // in it before the commit; part is the index of the failed statement.
 func runCompile(ctx context.Context, att *fb.Attachment, stmts []string, record func(context.Context, *sql.Tx)) (part int, err error) {
@@ -161,15 +174,13 @@ func runCompile(ctx context.Context, att *fb.Attachment, stmts []string, record 
 }
 
 // compileStatements builds the statements of a routine. heads are what
-// precedes the editor text in each statement: the header of a trigger.
+// precedes the editor text in each statement: the header of a trigger
+// edited in the form.
 func compileStatements(r *meta.Routine) (stmts []string, heads []string, name string, err error) {
 	if len(r.Parts) == 0 {
 		return nil, nil, "", errors.New("nothing to compile")
 	}
-	if r.Kind == meta.KindTrigger {
-		if r.Trigger == nil {
-			return nil, nil, "", errors.New("trigger header is missing")
-		}
+	if r.Trigger != nil {
 		head, err := meta.TriggerHeader(*r.Trigger)
 		if err != nil {
 			return nil, nil, "", err
@@ -197,7 +208,7 @@ func createdName(sql string) (string, bool) {
 		}
 	}
 	for i, t := range toks {
-		if !t.Is("PROCEDURE") && !t.Is("FUNCTION") && !t.Is("PACKAGE") {
+		if !t.Is("PROCEDURE") && !t.Is("FUNCTION") && !t.Is("PACKAGE") && !t.Is("TRIGGER") {
 			continue
 		}
 		if i+1 < len(toks) && toks[i+1].Is("BODY") {
