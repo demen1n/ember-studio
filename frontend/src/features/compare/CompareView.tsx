@@ -212,8 +212,7 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
               >
                 {{ source: '+', target: '−', differs: '≠', same: '=' }[it.status as Status]}
               </span>
-              <span className="doc-icon">{it.kind}</span>
-              {it.name}
+              <span className="muted">{it.kind}</span> {it.name}
               {it.details.length > 0 && (
                 <div className="compare-details muted">{it.details.join(', ')}</div>
               )}

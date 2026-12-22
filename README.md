@@ -9,34 +9,84 @@ binary, so it is meant to work offline.
 
 [Русская версия](README.ru.md)
 
-> **Status: very early (v0.1).** The first version is being tried on real
-> work. Expect rough edges and breaking changes. The interface is in Russian
-> for now.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/sql-dark.png">
+  <img src="docs/screenshots/sql.png" alt="SQL editor: a query, its rows and the object tree">
+</picture>
+
+> **Status: alpha.** Expect rough edges and breaking changes, and try it on
+> test databases first.
+> The interface is in Russian for now.
 
 ## Features
 
-- **Connections.** Profiles with dev/test/prod labels and read-only mode.
-  Passwords stay in the OS keyring (Windows Credential Manager, macOS Keychain,
-  Secret Service). It speaks the wire protocol directly (SRP, wire encryption),
-  so no `fbclient` is needed.
-- **Object explorer.** Tables, views, procedures, functions, packages,
-  triggers, generators, domains and exceptions, with fuzzy filter and DDL.
-- **SQL editor** (Monaco). Explicit transactions (Commit/Rollback, a prompt
-  before losing changes), parameters, query plan, history, and a fast grid
-  over large results with export.
-- **Autocomplete** that knows the schema: tables after `FROM`, columns after
-  an alias, package members, joins by foreign keys. Also hover and Ctrl+click
-  to the object.
-- **Procedure, function, trigger and package editor.** It shows a diff before
-  compiling, puts errors on the right line, and warns when someone else
-  changed the object on the server.
-- **Script runner.** Runs scripts statement by statement with progress,
-  cancel and continue-on-error. Reads UTF-8 and WIN1251 files.
-- **Visual table editor.** Columns, keys, indexes, CHECK constraints and
-  IDENTITY. It produces an ALTER script and blocks changes Firebird cannot make.
-- **Data editing** in a grid, saved in one transaction.
-- **Import** from CSV, XLSX and DBF, with encoding detection, column mapping,
-  UPDATE OR INSERT and a dry run.
+### SQL editor
+
+- Several query tabs share one explicit transaction: Commit, Rollback, and a
+  question before changes are lost.
+- Completion that knows the schema: tables, columns after an alias, joins by
+  foreign keys, PSQL variables and domains. Hover, and Ctrl+click to the object.
+- Query plan, and an analysis of the last statement: time, pages and records
+  by table.
+- Results with a filter by column, exact totals, editing in place, values
+  picked from the referenced table (F4), and export to CSV and XLSX.
+- Parameters, also those of `EXECUTE BLOCK`, and a history of statements.
+
+### Tables
+
+![Table editor: columns with types, domains and keys](docs/screenshots/table.png)
+
+- Columns, keys, indexes, CHECK constraints and IDENTITY. The editor builds an
+  ALTER script and blocks, with a reason, the changes Firebird cannot make.
+- Data in a grid with a filter and totals; edits are saved in one transaction.
+- Import from CSV, XLSX, DBF, fixed-width text and the clipboard: encoding
+  detection, column mapping, UPDATE OR INSERT and a dry run.
+
+### Procedures, functions, triggers and packages
+
+![Trigger editor: the whole trigger as text](docs/screenshots/trigger.png)
+
+- A diff before compiling, errors on the right line, and a warning when
+  someone else has changed the object on the server.
+- Version history: local, and shared through the history table of IBExpert.
+  Any version can be compared and taken back.
+- A trigger is edited as text or in a form.
+
+### Comparing databases
+
+![Comparison: the list of differences and the DDL of both databases](docs/screenshots/compare.png)
+
+- The structure of two databases, or of a database and a script: a report by
+  object with the DDL side by side.
+- A synchronization script in a working order, with dangerous statements
+  marked and impossible ones explained. It only opens in the editor: you run it.
+
+### And also
+
+- **Connections.** Profiles with dev/test/prod labels and a read-only mode.
+  Passwords stay in the OS keyring. Idle connections are kept in use, and lost
+  ones are restored.
+- **Search** in the texts of procedures, triggers and views, in columns,
+  defaults, constraints and descriptions, with regular expressions.
+- **Monitoring** of attachments, transactions and statements; an
+  attachment can be closed and a statement cancelled.
+- **Script runner** with progress, cancel and continue-on-error; UTF-8 and
+  WIN1251 files.
+- Light and dark themes, a choice of fonts and of the date format.
+
+No `fbclient` is needed: the program speaks the wire protocol itself, with SRP
+and wire encryption.
+
+### Keys
+
+| Key | Action |
+| --- | --- |
+| F9 | Run the statement at the cursor or the selection |
+| Ctrl+F9 | Prepare it: check and show the plan without running |
+| Ctrl+Alt+C, Ctrl+Alt+R | Commit, Rollback |
+| Ctrl+Shift+F | Search in metadata |
+| Ctrl+T, Ctrl+W | New query tab, close it |
+| F4 | Pick a value from the referenced table |
 
 ### Safety first
 
@@ -47,9 +97,11 @@ preview and a confirmation, and work on a `prod` profile asks once more.
 
 | Version | Status |
 | --- | --- |
-| 5.0 | tested on every change |
-| 4.0 | supported, covered by the Docker test stand |
-| 3.0 | supported, covered by the Docker test stand |
+| 5.0 | supported |
+| 4.0 | supported |
+| 3.0 | supported |
+
+Integration tests run on all three for every pull request.
 
 ## Install
 
