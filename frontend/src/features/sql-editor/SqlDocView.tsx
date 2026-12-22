@@ -12,6 +12,7 @@ import { QueryTabStrip } from './QueryTabStrip';
 import { QueryTabView } from './QueryTabView';
 import { addTab, closeTab, moveTab, renameTab, selectTab, setTabText, stepTab } from './queryTabs';
 import { noTx, type TxView } from './useSqlRunner';
+import { useTxLost } from '../../shared/useTxLost';
 
 interface SqlDocViewProps {
   connId: string;
@@ -55,14 +56,24 @@ export function SqlDocView({
   const [closeError, setCloseError] = useState('');
   const [picks, setPicks] = useState(0); // of query tabs: the text takes the focus again
 
+  const [lost, setLost] = useState<'clean' | 'changes'>(); // the transaction, with the connection
+
   const setTx = useCallback(
     (tabId: string, t: TxView) => {
       setTxState(t);
+      if (t.active) setLost(undefined);
       setUsed((m) => (t.active ? (m[tabId] ? m : { ...m, [tabId]: true }) : {}));
       onTx(doc.id, t);
     },
     [doc.id, onTx],
   );
+
+  useTxLost(connId, doc.id, (dirty) => {
+    setLost(dirty ? 'changes' : 'clean');
+    setTxState({ ...noTx, keepRows: !dirty });
+    setUsed({});
+    onTx(doc.id, noTx);
+  });
 
   const onRunning = useCallback((tabId: string, r: boolean) => {
     setRunning((m) => (Boolean(m[tabId]) === r ? m : { ...m, [tabId]: r }));
@@ -184,6 +195,21 @@ export function SqlDocView({
           />,
           tabSlot,
         )}
+      {lost && (
+        <div className="warn-banner" role="alert">
+          {lost === 'changes'
+            ? 'Связь с сервером прервалась. Незакоммиченные изменения этого редактора потеряны: сервер их откатил. '
+            : 'Связь с сервером прервалась, транзакция закрыта. Изменений в ней не было. '}
+          <button
+            type="button"
+            onClick={() => {
+              setLost(undefined);
+            }}
+          >
+            Понятно
+          </button>
+        </div>
+      )}
       {doc.tabs.map((t) => (
         <div key={t.id} className="query-tab-body" hidden={t.id !== doc.activeTab}>
           <QueryTabView

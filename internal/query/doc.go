@@ -55,12 +55,19 @@ type Doc struct {
 
 	runMu  sync.Mutex
 	cancel context.CancelFunc // of the running call
+	used   time.Time          // end of the last call
+
+	onLost func(Lost)
 }
 
 // NewDoc creates the state of an editor. ctx bounds its lifetime.
 func NewDoc(ctx context.Context, conn Attacher) *Doc {
-	return &Doc{conn: conn, ctx: ctx, curs: map[string]*cursor{}}
+	return &Doc{conn: conn, ctx: ctx, curs: map[string]*cursor{}, onLost: func(Lost) {}}
 }
+
+// OnLost sets what to call when the transaction ends with its connection;
+// to be set before the first use. f must not call the Doc.
+func (d *Doc) OnLost(f func(Lost)) { d.onLost = f }
 
 // State returns the transaction state.
 func (d *Doc) State() TxState {
@@ -85,17 +92,12 @@ func (d *Doc) running(cancel context.CancelFunc) func() {
 	d.runMu.Unlock()
 	return func() {
 		d.runMu.Lock()
-		d.cancel = nil
+		d.cancel, d.used = nil, time.Now()
 		d.runMu.Unlock()
 	}
 }
 
-// beginTries covers the idle connections of the pool (database/sql keeps
-// two), all lost while the editor was idle, and a new one.
-const beginTries = 3
-
-// begin starts the transaction if there is none. A connection lost while
-// idle is replaced: nothing ran on it yet. Callers hold d.mu.
+// begin starts the transaction if there is none. Callers hold d.mu.
 func (d *Doc) begin() error {
 	if d.tx != nil {
 		return nil
@@ -103,31 +105,18 @@ func (d *Doc) begin() error {
 	ctx, cancel := context.WithCancel(d.ctx) // lives as long as the transaction
 	defer d.running(cancel)()
 
-	var err error
-	for range beginTries {
-		if err = d.beginOnce(ctx); err == nil {
-			d.release = cancel
-			return nil
-		}
-		if ctx.Err() != nil || !fb.ConnLost(err) {
-			break
-		}
-	}
-	cancel()
-	return err
-}
-
-func (d *Doc) beginOnce(ctx context.Context) error {
 	att, err := d.conn.Attach(ctx)
 	if err != nil {
+		cancel()
 		return err
 	}
 	tx, err := att.BeginTx(ctx)
 	if err != nil {
 		_ = att.Close()
+		cancel()
 		return err
 	}
-	d.att, d.tx, d.names = att, tx, map[int]tableName{}
+	d.att, d.tx, d.release, d.names = att, tx, cancel, map[int]tableName{}
 	d.state = TxState{Active: true, Started: time.Now()}
 	return nil
 }
@@ -171,6 +160,9 @@ func (d *Doc) end(commit bool) (ddl bool, err error) {
 		if fb.ConnLost(err) { // the server has rolled it back
 			return false, nil
 		}
+	}
+	if commit && fb.ConnLost(err) {
+		d.reportLost(state, err)
 	}
 	if err != nil && !errors.Is(err, sql.ErrTxDone) {
 		return false, fmt.Errorf("end transaction: %w", err)

@@ -64,6 +64,15 @@ export function useDataEditor(
       });
   }, [connId, docId]);
 
+  // closeCursor keeps the rows read and the edits: the transaction is gone.
+  const closeCursor = useCallback(() => {
+    setMore(false);
+    setStatus({
+      ok: false,
+      text: 'связь с сервером прерывалась: остались прочитанные строки, остальные — после обновления',
+    });
+  }, []);
+
   const setCell = useCallback((id: string, col: number, v: unknown) => {
     setRows((list) =>
       list.map((r) => (r.id === id ? { ...r, cur: r.cur.map((x, i) => (i === col ? v : x)) } : r)),
@@ -176,6 +185,7 @@ export function useDataEditor(
     pending,
     reset,
     fetchMore,
+    closeCursor,
     setCell,
     addRow,
     toggleDelete,

@@ -9,6 +9,7 @@ import { FilterPanel } from '../results/FilterPanel';
 import { DataGrid } from '../data-editor/DataGrid';
 import type { SortKey } from '../data-editor/model';
 import { useDataEditor } from '../data-editor/useDataEditor';
+import { useTxLost } from '../../shared/useTxLost';
 import { type Counted, useTableTotals } from './useTableTotals';
 
 interface Query {
@@ -38,6 +39,10 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
   }, []);
   const ed = useDataEditor(connId, dataDoc, true, onTx);
   const { reset, setStatus, endTx } = ed;
+  useTxLost(connId, dataDoc, () => {
+    setTxOpen(false);
+    ed.closeCursor();
+  });
   const [where, setWhere] = useState('');
   const [columns, setColumns] = useState<query.Column[]>([]);
   const [error, setError] = useState('');

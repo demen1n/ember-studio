@@ -53,6 +53,11 @@ type session struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
+	beatCtx  context.Context // of keepAlive, ends first
+	stopBeat context.CancelFunc
+	check    chan struct{}                 // asks keepAlive to look now
+	onLost   func(id string, l query.Lost) // of an editor transaction
+
 	mu       sync.Mutex
 	docs     map[string]*query.Doc // editor transactions by editor ID
 	index    *complete.Index       // completion index of indexOf
@@ -72,6 +77,7 @@ func (s *session) doc(docID string) (*query.Doc, string) {
 	d, ok := s.docs[editor]
 	if !ok {
 		d = query.NewDoc(s.ctx, s.conn)
+		d.OnLost(func(l query.Lost) { s.onLost(editor, l) })
 		s.docs[editor] = d
 	}
 	return d, tab
@@ -79,6 +85,7 @@ func (s *session) doc(docID string) (*query.Doc, string) {
 
 // close rolls back the tab transactions and closes the connection.
 func (s *session) close() error {
+	s.stopBeat() // it may hold an editor waiting for a silent server
 	s.mu.Lock()
 	docs := s.docs
 	s.docs = map[string]*query.Doc{}
@@ -138,6 +145,7 @@ func (a *App) Connect(profileID, password string) (_ Connection, err error) {
 	a.mu.Lock()
 	a.conns[s.view.ID] = s
 	a.mu.Unlock()
+	go a.keepAlive(s)
 
 	logOpened(sp, s.view, charset)
 	return s.view, nil
@@ -170,6 +178,8 @@ func (a *App) Reconnect(connID, password string) (_ Connection, err error) {
 		_ = s.close()
 		return Connection{}, fmt.Errorf("%w: %s", ErrUnknownConnection, connID)
 	}
+
+	go a.keepAlive(s)
 
 	if err := old.close(); err != nil {
 		a.log.Warn("close replaced connection", append([]any{"conn", connID}, errAttrs(err)...)...)
@@ -214,10 +224,14 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 		TxMode:    conn.TxMode().String(),
 	}
 	sctx, scancel := context.WithCancel(a.ctx)
-	return &session{
+	bctx, bcancel := context.WithCancel(sctx)
+	s := &session{
 		conn: conn, bg: bg, meta: meta.NewCache(bg, a.log.With("conn", id)), view: view, seq: seq,
 		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{},
-	}, prm.Charset, nil
+		beatCtx: bctx, stopBeat: bcancel, check: make(chan struct{}, 1),
+	}
+	s.onLost = func(editor string, l query.Lost) { a.txLost(s, editor, l) }
+	return s, prm.Charset, nil
 }
 
 func logOpened(sp *diag.Span, v Connection, charset string) {

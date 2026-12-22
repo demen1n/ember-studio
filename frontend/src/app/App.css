@@ -3234,6 +3234,15 @@ input.mono::placeholder {
   text-overflow: ellipsis;
 }
 
+.app-status .app-status-offline {
+  flex: none;
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--error);
+  background: var(--bg);
+  border-radius: 3px;
+}
+
 .app-status-info {
   flex: 0 1 auto;
   min-width: 0;

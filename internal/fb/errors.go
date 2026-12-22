@@ -1,13 +1,18 @@
 package fb
 
 import (
+	"context"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
+	"fmt"
 	"io"
 	"net"
+	"os"
 	"regexp"
+	"slices"
 	"strconv"
+	"syscall"
 
 	"github.com/nakagami/firebirdsql"
 )
@@ -24,16 +29,49 @@ type ServerError struct {
 	Line, Column int
 }
 
+// lostCodes are the server errors that end the attachment: it was idle for
+// too long, an administrator ended it, or the database went offline.
+var lostCodes = []int{
+	335544856, // att_shutdown: connection shutdown
+	335544741, // lost_db_connection
+	335544528, // shutdown: database shutdown
+}
+
 // ConnLost reports errors that mean the attachment is gone, and its
 // transaction with it. The driver passes some socket errors as they are.
+// Failing to connect is not a loss.
 func ConnLost(err error) bool {
+	var fe *firebirdsql.FbError
+	if errors.As(err, &fe) && slices.ContainsFunc(lostCodes, func(c int) bool { return slices.Contains(fe.GDSCodes, c) }) {
+		return true
+	}
 	for _, e := range []error{driver.ErrBadConn, sql.ErrConnDone, io.EOF, io.ErrUnexpectedEOF, net.ErrClosed} {
 		if errors.Is(err, e) {
 			return true
 		}
 	}
 	var ne *net.OpError
-	return errors.As(err, &ne)
+	return errors.As(err, &ne) && ne.Op != "dial"
+}
+
+// LostKind names the reason of a lost connection for the log, without
+// addresses: a server code, a system error number or how the socket ended.
+func LostKind(err error) string {
+	if se, ok := AsServerError(err); ok {
+		return "gds " + strconv.Itoa(se.GDSCode)
+	}
+	var ne *net.OpError
+	var no syscall.Errno
+	switch {
+	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded):
+		return "no answer"
+	case errors.As(err, &ne) && errors.As(ne, &no):
+		return fmt.Sprintf("%s errno %d", ne.Op, uintptr(no))
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return "closed by the other side"
+	default:
+		return "bad connection"
+	}
 }
 
 var positionRe = regexp.MustCompile(`line (\d+), column (\d+)`)

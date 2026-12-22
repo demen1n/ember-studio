@@ -129,17 +129,23 @@ func (c *Conn) TxMode() TxMode {
 // read-only for read-only connections. The caller must commit or roll it
 // back.
 func (c *Conn) BeginTx(ctx context.Context) (*sql.Tx, error) {
-	tx, err := c.db.BeginTx(withMode(ctx, c.tx, c.readOnly), nil)
-	if err != nil {
-		return nil, fmt.Errorf("begin transaction on %s: %w", c.target, err)
-	}
-	return tx, nil
+	return c.begin(withMode(ctx, c.tx, c.readOnly), nil)
 }
 
 // BeginReadOnly starts a READ ONLY, READ COMMITTED transaction for reading
 // metadata, whatever the connection mode. The caller must end it.
 func (c *Conn) BeginReadOnly(ctx context.Context) (*sql.Tx, error) {
-	tx, err := c.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: true})
+	return c.begin(ctx, &sql.TxOptions{Isolation: sql.LevelReadCommitted, ReadOnly: true})
+}
+
+// begin starts a transaction. On a connection lost while it was idle it
+// tries again: nothing ran there yet.
+func (c *Conn) begin(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
+	tx, err := c.db.BeginTx(ctx, opts)
+	if err != nil && ConnLost(err) && ctx.Err() == nil {
+		_ = c.PingIdle(ctx) // the others may be lost too
+		tx, err = c.db.BeginTx(ctx, opts)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("begin transaction on %s: %w", c.target, err)
 	}

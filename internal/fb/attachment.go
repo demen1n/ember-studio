@@ -21,9 +21,10 @@ type Attachment struct {
 	major    int // server major version
 }
 
-// Attach takes a dedicated connection from the pool. Close returns it.
+// Attach takes a dedicated connection from the pool, a live one: a
+// connection lost while it was idle is replaced. Close returns it.
 func (c *Conn) Attach(ctx context.Context) (*Attachment, error) {
-	conn, err := c.db.Conn(ctx)
+	conn, err := c.live(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("attach to %s: %w", c.target, err)
 	}
