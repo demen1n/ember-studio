@@ -2,15 +2,11 @@ package query
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"time"
 
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
-
-// ErrNotExportable is returned for statements that cannot be run again
-// safely to export their result.
-var ErrNotExportable = errors.New("only SELECT results can be exported")
 
 // RowWriter receives an exported result. Values are driver values: nil,
 // bool, int64, float64, string, []byte or time.Time.
@@ -19,12 +15,20 @@ type RowWriter interface {
 	Row(vals []any) error
 }
 
-// Export runs a SELECT again in the editor transaction and streams all its rows
-// to w. The open result of the tab is not touched.
-func (d *Doc) Export(stmt string, params map[string]*string, w RowWriter) (rows int64, err error) {
-	class := sqlparse.Classify(stmt)
-	if class.Verb != "SELECT" && class.Verb != "WITH" {
-		return 0, ErrNotExportable
+// repeatable reports whether a statement may run again to export its
+// result; others (EXECUTE BLOCK, EXECUTE PROCEDURE, DML with RETURNING)
+// could change the data twice.
+func repeatable(c sqlparse.Class) bool {
+	return c.Verb == "SELECT" || c.Verb == "WITH"
+}
+
+// Export writes all the rows of the last result of a tab, that of stmt, to
+// w. A SELECT runs again in the editor transaction and the open result is
+// not touched. Other statements do not run again: the open result is read
+// to its end, and Fetch still returns the rows it has not returned yet.
+func (d *Doc) Export(tab, stmt string, params map[string]*string, w RowWriter) (rows int64, err error) {
+	if !repeatable(sqlparse.Classify(stmt)) {
+		return d.exportKept(tab, w)
 	}
 	prep := sqlparse.Prepare(stmt)
 	args, err := bind(prep, params)
@@ -47,6 +51,45 @@ func (d *Doc) Export(stmt string, params map[string]*string, w RowWriter) (rows 
 		return err
 	})
 	return rows, err
+}
+
+// exportKept writes the rows of the open result of a tab.
+func (d *Doc) exportKept(tab string, w RowWriter) (int64, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	cur := d.curs[tab]
+	if cur == nil || !cur.keep {
+		return 0, ErrNoCursor
+	}
+	ctx, cancel := context.WithCancel(d.ctx)
+	defer cancel()
+	defer d.running(func() {
+		cur.cancel()
+		cancel()
+	})()
+
+	if !cur.ended {
+		err := d.measure(ctx, cur.work, func() error {
+			started := time.Now()
+			err := cur.readRest()
+			cur.work.fetch += time.Since(started)
+			return err
+		})
+		if err != nil {
+			d.closeCursor(tab)
+			return 0, d.failed(err)
+		}
+	}
+
+	if err := w.Header(cur.cols); err != nil {
+		return 0, err
+	}
+	for i, row := range cur.kept {
+		if err := w.Row(row); err != nil {
+			return int64(i), err
+		}
+	}
+	return int64(len(cur.kept)), nil
 }
 
 func (d *Doc) export(ctx context.Context, cancel context.CancelFunc, query string, args []any, w RowWriter) (int64, error) {

@@ -3230,6 +3230,17 @@ input.mono::placeholder {
   margin: auto;
 }
 
+.result-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+}
+
+.result-summary strong {
+  font-size: 15px;
+}
+
 .result-hint kbd {
   display: inline-block;
   min-width: 130px;

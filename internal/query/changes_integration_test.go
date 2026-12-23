@@ -133,7 +133,7 @@ func testFetchChanges(t *testing.T, srv fbtest.Server) {
 // testExportChanges: an export runs the query again.
 func testExportChanges(t *testing.T, srv fbtest.Server) {
 	d, calls := openWith(t, srv, insertProc)
-	n, err := d.Export("select * from ins", nil, discard{})
+	n, err := d.Export("", "select * from ins", nil, discard{})
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
 	assert.True(t, d.State().Dirty)

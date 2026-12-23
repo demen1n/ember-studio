@@ -17,6 +17,7 @@ import { SqlEditor, type CodeEditor } from './SqlEditor';
 import { SqlToolbar } from './SqlToolbar';
 import { usePlan } from './usePlan';
 import { useRunKeys } from './useRunKeys';
+import { summarize } from './summary';
 import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './useSqlRunner';
 
 interface QueryTabViewProps {
@@ -202,7 +203,8 @@ export function QueryTabView({
   };
 
   const canExport =
-    runner.result !== undefined && ['SELECT', 'WITH'].includes(runner.result.verb) && !runner.error;
+    runner.result !== undefined && runner.result.columns.length > 0 && !runner.error;
+  const summary = runner.result && summarize(runner.result, runner.analysis);
 
   // endTx asks first when there are changes to commit or lose.
   const endTx = (commit: boolean) => {
@@ -264,6 +266,7 @@ export function QueryTabView({
             connId={connId}
             docId={docId}
             result={runner.result}
+            summary={summary}
             error={runner.error}
             message={runner.message}
             running={runner.running}
