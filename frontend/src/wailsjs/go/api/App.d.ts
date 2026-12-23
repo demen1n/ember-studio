@@ -46,6 +46,8 @@ export function Connect(arg1:string,arg2:string):Promise<api.Connection>;
 
 export function Connections():Promise<Array<api.Connection>>;
 
+export function CountOrphans(arg1:string,arg2:string,arg3:string,arg4:Array<string>,arg5:string,arg6:Array<string>):Promise<api.OrphansResult>;
+
 export function Definition(arg1:string,arg2:string,arg3:number):Promise<complete.Definition>;
 
 export function DeleteProfile(arg1:string):Promise<void>;

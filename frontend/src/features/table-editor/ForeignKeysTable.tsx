@@ -2,7 +2,7 @@ import type { api } from '../../wailsjs/go/models';
 import { ColumnList } from './ColumnList';
 import { constraintIndex } from './constraintIndex';
 import { EditorGrid, NameCell, RemoveCell } from './EditorGrid';
-import { type ForeignKey, splitNames } from './model';
+import { type ForeignKey, refActions, splitNames } from './model';
 
 interface ForeignKeysTableProps {
   keys: ForeignKey[];
@@ -23,8 +23,6 @@ const gridColumns = [
   { title: '', width: 28 },
 ];
 
-const actions = ['', 'CASCADE', 'SET NULL', 'SET DEFAULT', 'NO ACTION'];
-
 function ActionCell({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <td>
@@ -34,7 +32,7 @@ function ActionCell({ value, onChange }: { value: string; onChange: (v: string) 
           onChange(e.target.value);
         }}
       >
-        {actions.map((a) => (
+        {refActions.map((a) => (
           <option key={a} value={a}>
             {a || 'RESTRICT'}
           </option>

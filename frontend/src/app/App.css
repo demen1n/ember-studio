@@ -3234,6 +3234,67 @@ input.mono::placeholder {
   margin: auto;
 }
 
+.modal.fk-modal {
+  width: min(560px, 94vw);
+  max-height: 94vh;
+}
+
+.fk-modal label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.fk-modal label > :is(input, select) {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.fk-modal .status-error {
+  color: var(--danger);
+}
+
+.fk-tables {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  height: 132px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.fk-tables button {
+  flex: none;
+  justify-content: flex-start;
+  border-color: transparent;
+}
+
+.fk-tables button.selected {
+  background: var(--selected);
+}
+
+.fk-tables > .muted {
+  padding: 6px 10px;
+}
+
+.fk-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fk-pair,
+.fk-actions,
+.fk-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
 .import-target {
   display: flex;
   flex-direction: column;

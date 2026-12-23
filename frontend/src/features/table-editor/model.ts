@@ -46,6 +46,9 @@ export interface ForeignKey {
   onDelete: string;
 }
 
+// refActions are the rules of a foreign key; '' is RESTRICT.
+export const refActions = ['', 'CASCADE', 'SET NULL', 'SET DEFAULT', 'NO ACTION'];
+
 export interface Check {
   name: string;
   condition: string;
