@@ -27,6 +27,16 @@ type Settings struct {
 	EndIdleTx bool `json:"endIdleTx"`
 	// Panels are sizes in pixels and flags (0, 1) of panels, by name.
 	Panels map[string]int `json:"panels"`
+	// Favorites are the objects kept at hand. A map by profile would be
+	// natural, but the bindings of Wails break a map of lists.
+	Favorites []Favorite `json:"favorites"`
+}
+
+// Favorite is an object of the database of a profile.
+type Favorite struct {
+	Profile string `json:"profile"` // ID
+	Kind    string `json:"kind"`
+	Name    string `json:"name"`
 }
 
 // CodeFont is the font of editors and other SQL texts.
@@ -60,7 +70,7 @@ func (f *SettingsFile) Load() (Settings, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	empty := Settings{Panels: map[string]int{}}
+	empty := Settings{Panels: map[string]int{}, Favorites: []Favorite{}}
 	data, err := os.ReadFile(f.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return empty, nil
@@ -74,6 +84,9 @@ func (f *SettingsFile) Load() (Settings, error) {
 	}
 	if s.Panels == nil {
 		s.Panels = empty.Panels
+	}
+	if s.Favorites == nil {
+		s.Favorites = empty.Favorites
 	}
 	return s, nil
 }

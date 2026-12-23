@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { api } from '../../wailsjs/go/models';
 import { ContextMenu, type MenuItem } from '../../shared/ContextMenu';
 import { RelationChildren } from './RelationChildren';
-import type { VisibleGroup } from './useExplorer';
+import { favoriteGroup, isFavorite, type ObjectRef, type VisibleGroup } from './favorites';
 import { Icon } from '../../shared/Icon';
 import { kindIcon } from '../../shared/kindIcon';
 
@@ -22,6 +22,8 @@ interface ExplorerTreeProps {
   connId: string;
   revision: number;
   groups: VisibleGroup[];
+  favorites: ObjectRef[];
+  onFavorite: (kind: string, name: string) => void; // adds or takes away
   filtering: boolean;
   actions: ExplorerActions;
 }
@@ -44,8 +46,11 @@ const creatable: Record<string, string> = {
   trigger: 'Создать триггер',
 };
 
-export function ExplorerTree({ connId, revision, groups, filtering, actions }: ExplorerTreeProps) {
-  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(['table']));
+export function ExplorerTree(props: ExplorerTreeProps) {
+  const { connId, revision, groups, favorites, onFavorite, filtering, actions } = props;
+  const [openGroups, setOpenGroups] = useState<Set<string>>(
+    () => new Set([favoriteGroup, 'table']),
+  );
   const [openItems, setOpenItems] = useState<Set<string>>(() => new Set());
   const [menu, setMenu] = useState<Menu>();
   const [current, setCurrent] = useState('');
@@ -107,6 +112,15 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
           actions.copyName(it.name);
         },
       },
+      {
+        label: isFavorite(favorites, { kind: m.kind, name: it.name })
+          ? 'Убрать из избранного'
+          : 'Добавить в избранное',
+        divider: true,
+        onClick: () => {
+          onFavorite(m.kind, it.name);
+        },
+      },
       ...createItem(m.kind),
       { label: 'Обновить', onClick: actions.refresh },
     ];
@@ -115,7 +129,7 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
   return (
     <div className="tree">
       {groups.map((g) => {
-        const icon = kindIcon(g.kind);
+        const icon = g.kind === favoriteGroup ? 'star' : kindIcon(g.kind);
         const groupOpen = filtering ? g.items.length > 0 : openGroups.has(g.kind);
         return (
           <div key={g.kind}>
@@ -138,10 +152,11 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
             </div>
             {groupOpen && (
               <div className="tree-children">
-                {g.items.map((it) => {
-                  const key = `${g.kind}:${it.name}`;
+                {g.items.map(({ kind, item: it }) => {
+                  const key = `${g.kind}:${kind}:${it.name}`;
                   const members = it.members ?? [];
-                  const expandable = relationKinds.has(g.kind) || members.length > 0;
+                  const own = g.kind === favoriteGroup ? kindIcon(kind) : undefined;
+                  const expandable = relationKinds.has(kind) || members.length > 0;
                   const expanded = openItems.has(key);
                   return (
                     <div key={key}>
@@ -152,17 +167,18 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                           if (expandable) setOpenItems((s) => toggle(s, key));
                         }}
                         onDoubleClick={() => {
-                          actions.open(g.kind, it.name);
+                          actions.open(kind, it.name);
                         }}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           setCurrent(key);
-                          setMenu({ x: e.clientX, y: e.clientY, kind: g.kind, item: it });
+                          setMenu({ x: e.clientX, y: e.clientY, kind, item: it });
                         }}
                       >
                         <span className="twisty">
                           {expandable && <Icon name={expanded ? 'down' : 'right'} size={14} />}
                         </span>
+                        {own && <Icon name={own} size={14} />}
                         {it.name}
                         {it.detail && <span className="muted"> {it.detail}</span>}
                       </div>
@@ -174,7 +190,7 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                               className="tree-leaf"
                               title="Открыть пакет"
                               onDoubleClick={() => {
-                                actions.open(g.kind, it.name);
+                                actions.open(kind, it.name);
                               }}
                             >
                               {m.name}{' '}
@@ -186,11 +202,11 @@ export function ExplorerTree({ connId, revision, groups, filtering, actions }: E
                           ))}
                         </div>
                       )}
-                      {expanded && relationKinds.has(g.kind) && (
+                      {expanded && relationKinds.has(kind) && (
                         <RelationChildren
                           connId={connId}
                           revision={revision}
-                          kind={g.kind}
+                          kind={kind}
                           name={it.name}
                           onOpen={actions.open}
                         />

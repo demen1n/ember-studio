@@ -1,3 +1,4 @@
+import { isFavorite, type ObjectRef } from '../explorer/favorites';
 import type { api } from '../../wailsjs/go/models';
 import type { Entry } from './rank';
 
@@ -19,6 +20,7 @@ const kindNames: Record<string, string> = {
 // package opens the package.
 export function objectEntries(
   tree: api.Explorer,
+  favorites: ObjectRef[],
   open: (kind: string, name: string) => void,
 ): Entry[] {
   return tree.groups.flatMap((g) =>
@@ -32,6 +34,7 @@ export function objectEntries(
         label: it.name,
         detail: it.detail ? `${kind}, ${it.detail}` : kind,
         icon: g.kind,
+        first: isFavorite(favorites, { kind: g.kind, name: it.name }),
         last: it.system,
         run,
       };

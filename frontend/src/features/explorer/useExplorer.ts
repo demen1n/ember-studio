@@ -4,15 +4,9 @@ import { Explorer, RefreshMetadata } from '../../wailsjs/go/api/App';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
-import { fuzzyMatch } from './fuzzy';
+import { type ObjectRef, type VisibleGroup, visibleGroups } from './favorites';
 
-export interface VisibleGroup {
-  kind: string;
-  title: string;
-  items: api.ExplorerItem[];
-}
-
-export function useExplorer(connId: string) {
+export function useExplorer(connId: string, favorites: ObjectRef[]) {
   const [tree, setTree] = useState<api.Explorer>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -68,13 +62,8 @@ export function useExplorer(connId: string) {
   }, [connId]);
 
   const groups = useMemo<VisibleGroup[]>(
-    () =>
-      (tree?.groups ?? []).map((g) => ({
-        kind: g.kind,
-        title: g.title,
-        items: g.items.filter((it) => (showSystem || !it.system) && fuzzyMatch(it.name, filter)),
-      })),
-    [tree, filter, showSystem],
+    () => visibleGroups(tree, favorites, filter, showSystem),
+    [tree, favorites, filter, showSystem],
   );
 
   return {

@@ -59,8 +59,7 @@ export class Studio {
   }
 
   async editCell(row: number, col: number, value: string) {
-    await this.cell(row, col).dblclick();
-    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.cell(row, col).click();
     await this.page.keyboard.type(value);
     await this.page.keyboard.press('Enter');
     await expect(this.cell(row, col)).toHaveText(value);
@@ -69,7 +68,7 @@ export class Studio {
   // typeSql replaces the text of the shown SQL editor.
   async typeSql(text: string) {
     await this.page.locator('.monaco-editor:visible').first().click();
-    await this.page.keyboard.press('ControlOrMeta+A');
+    await this.page.keyboard.press('Control+KeyA');
     await this.page.keyboard.type(text);
   }
 

@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const url = 'http://127.0.0.1:5198';
 
@@ -15,6 +15,8 @@ export default defineConfig({
   use: {
     baseURL: url,
     browserName: 'chromium',
+    // Windows is the target: the keys are those of Windows on any machine.
+    userAgent: devices['Desktop Edge'].userAgent,
     viewport: { width: 1280, height: 800 },
     locale: 'ru-RU',
     trace: 'retain-on-failure',

@@ -7,6 +7,7 @@ export interface Entry {
   detail: string;
   hint?: string; // a key combination
   icon?: string;
+  first?: boolean; // before the others that fit as well
   last?: boolean; // after the others, such as system objects
   run: () => void;
 }
@@ -31,14 +32,23 @@ export function score(text: string, query: string): number | undefined {
 // Among equals the shorter name wins: it is closer to what was typed.
 export function best(entries: Entry[], query: string, max: number): Entry[] {
   const q = query.trim().toLowerCase();
-  if (q === '') return entries.filter((e) => !e.last).slice(0, max);
+  if (q === '') {
+    const main = entries.filter((e) => !e.last);
+    return [...main.filter((e) => e.first), ...main.filter((e) => !e.first)].slice(0, max);
+  }
   const found: { e: Entry; s: number }[] = [];
   for (const e of entries) {
     const s = score(e.label, q);
     if (s !== undefined) found.push({ e, s: e.last ? s + 10 : s });
   }
   return found
-    .sort((a, b) => a.s - b.s || a.e.label.length - b.e.label.length || cmp(a.e, b.e))
+    .sort(
+      (a, b) =>
+        a.s - b.s ||
+        Number(b.e.first ?? 0) - Number(a.e.first ?? 0) ||
+        a.e.label.length - b.e.label.length ||
+        cmp(a.e, b.e),
+    )
     .slice(0, max)
     .map((f) => f.e);
 }

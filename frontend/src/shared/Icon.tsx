@@ -18,6 +18,7 @@ const paths = {
   compare: <path d="M2.5 5.5h10M10 3l2.5 2.5L10 8M13.5 10.5h-10M6 8l-2.5 2.5L6 13" />,
   activity: <path d="M1.8 8.5h2.7L6.5 3.5l3 9 2-4h2.7" />,
   refresh: <path d="M13 3v3.2H9.8M12.8 6.2A5.2 5.2 0 1 0 13.2 8.8" />,
+  star: <path d="m8 1.8 1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" />,
   lock: (
     <>
       <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
