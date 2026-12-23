@@ -124,12 +124,13 @@ func (d *Doc) run(res *Result, w *work, tab string, class sqlparse.Class, query 
 			cancel()
 			return d.failed(err)
 		}
-		return d.open(res, w, tab, rows, cancel, page)
+		return d.open(res, w, tab, rows, cancel, page, !repeatable(class))
 	})
 }
 
-// open keeps rows as the tab cursor and reads the first page.
-func (d *Doc) open(res *Result, w *work, tab string, rows *sql.Rows, cancel context.CancelFunc, page int) error {
+// open keeps rows as the tab cursor and reads the first page. keep is for
+// statements that must not run again, see cursor.
+func (d *Doc) open(res *Result, w *work, tab string, rows *sql.Rows, cancel context.CancelFunc, page int, keep bool) error {
 	cur, err := newCursor(rows, cancel)
 	if err != nil {
 		_ = rows.Close()
@@ -142,7 +143,7 @@ func (d *Doc) open(res *Result, w *work, tab string, rows *sql.Rows, cancel cont
 		return nil
 	}
 
-	cur.work = w
+	cur.work, cur.keep = w, keep
 	d.curs[tab] = cur
 	started := time.Now()
 	res.Rows, err = cur.fetch(page)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 )
 
 // Column describes a result column.
@@ -18,9 +19,15 @@ type cursor struct {
 	cancel  context.CancelFunc
 	cols    []Column
 	fetched int
-	done    bool
+	done    bool         // nothing is left for fetch
 	blobs   map[cell]any // full values of BlobRef cells
 	work    *work        // of the statement and its fetches
+
+	// keep is set for statements that must not run again: an export writes
+	// the rows kept here. It may read ahead of fetch.
+	keep  bool
+	kept  [][]any // driver values
+	ended bool    // the server has no more rows
 }
 
 type cell struct{ row, col int }
@@ -44,27 +51,66 @@ func (c *cursor) fetch(n int) ([][]any, error) {
 		return out, nil
 	}
 
-	vals := make([]any, len(c.cols))
-	ptrs := make([]any, len(c.cols))
-	for i := range vals {
-		ptrs[i] = &vals[i]
-	}
-
+	vals, ptrs := c.buffer()
 	for len(out) < n {
-		if !c.rows.Next() {
-			c.done = true
-			if err := c.rows.Err(); err != nil {
-				return out, fmt.Errorf("fetch: %w", err)
-			}
-			break
+		if c.fetched < len(c.kept) { // read by an export
+			out = append(out, c.encodeRow(c.kept[c.fetched]))
+			c.fetched++
+			continue
 		}
-		if err := c.rows.Scan(ptrs...); err != nil {
-			return out, fmt.Errorf("fetch: %w", err)
+		ok, err := c.next(vals, ptrs)
+		if err != nil {
+			return out, err
+		}
+		if !ok {
+			c.done = true
+			break
 		}
 		out = append(out, c.encodeRow(vals))
 		c.fetched++
 	}
 	return out, nil
+}
+
+// buffer returns a row of values and the pointers to scan it.
+func (c *cursor) buffer() (vals, ptrs []any) {
+	vals = make([]any, len(c.cols))
+	ptrs = make([]any, len(c.cols))
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
+	return vals, ptrs
+}
+
+// next reads a row from the server into vals; ok is false after the last.
+func (c *cursor) next(vals, ptrs []any) (ok bool, err error) {
+	if c.ended {
+		return false, nil
+	}
+	if !c.rows.Next() {
+		c.ended = true
+		if err := c.rows.Err(); err != nil {
+			return false, fmt.Errorf("fetch: %w", err)
+		}
+		return false, nil
+	}
+	if err := c.rows.Scan(ptrs...); err != nil {
+		return false, fmt.Errorf("fetch: %w", err)
+	}
+	if c.keep {
+		c.kept = append(c.kept, slices.Clone(vals))
+	}
+	return true, nil
+}
+
+// readRest reads all the rows left into kept; fetch still returns them.
+func (c *cursor) readRest() error {
+	vals, ptrs := c.buffer()
+	for {
+		if ok, err := c.next(vals, ptrs); err != nil || !ok {
+			return err
+		}
+	}
 }
 
 func (c *cursor) encodeRow(vals []any) []any {

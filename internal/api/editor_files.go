@@ -70,8 +70,9 @@ type ExportResult struct {
 	Rows int64  `json:"rows"`
 }
 
-// Export runs a SELECT again in the editor transaction and writes all its rows
-// to a CSV or XLSX file the user picks; dates in dateFormat of the settings
+// Export writes all the rows of the last result, that of sql, to a CSV or
+// XLSX file the user picks: a SELECT runs again in the editor transaction,
+// other statements do not (see query.Doc.Export); dates in dateFormat of the settings
 // (dmy or iso), as the grids show them.
 func (a *App) Export(connID, docID, sql string, params map[string]*string, format, dateFormat string) (_ ExportResult, err error) {
 	sp := a.op("sql.export", connID, "format", format)
@@ -90,8 +91,8 @@ func (a *App) Export(connID, docID, sql string, params map[string]*string, forma
 	if err != nil || path == "" {
 		return ExportResult{}, err
 	}
-	d, _ := s.doc(docID)
-	rows, err := exportTo(d, sql, params, format, export.DateFormat(dateFormat), path)
+	d, tab := s.doc(docID)
+	rows, err := exportTo(d, tab, sql, params, format, export.DateFormat(dateFormat), path)
 	if err != nil {
 		return ExportResult{}, err
 	}
@@ -100,14 +101,14 @@ func (a *App) Export(connID, docID, sql string, params map[string]*string, forma
 
 // exportTo writes the file next to path and renames it into place, so a
 // failed export leaves no half-written file.
-func exportTo(d *query.Doc, sql string, params map[string]*string, format string, df export.DateFormat, path string) (int64, error) {
+func exportTo(d *query.Doc, tab, sql string, params map[string]*string, format string, df export.DateFormat, path string) (int64, error) {
 	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+"-*.tmp")
 	if err != nil {
 		return 0, fmt.Errorf("export: %w", err)
 	}
 	defer os.Remove(f.Name()) //nolint:errcheck // renamed on success
 
-	rows, err := writeExport(d, sql, params, format, df, f)
+	rows, err := writeExport(d, tab, sql, params, format, df, f)
 	if cerr := f.Close(); err == nil && cerr != nil {
 		err = fmt.Errorf("export: %w", cerr)
 	}
@@ -120,13 +121,13 @@ func exportTo(d *query.Doc, sql string, params map[string]*string, format string
 	return rows, nil
 }
 
-func writeExport(d *query.Doc, sql string, params map[string]*string, format string, df export.DateFormat, f *os.File) (int64, error) {
+func writeExport(d *query.Doc, tab, sql string, params map[string]*string, format string, df export.DateFormat, f *os.File) (int64, error) {
 	if format == "csv" {
 		w, err := export.NewCSV(f, df)
 		if err != nil {
 			return 0, err
 		}
-		rows, err := d.Export(sql, params, w)
+		rows, err := d.Export(tab, sql, params, w)
 		if err != nil {
 			return rows, err
 		}
@@ -138,7 +139,7 @@ func writeExport(d *query.Doc, sql string, params map[string]*string, format str
 		return 0, err
 	}
 	defer w.Close() //nolint:errcheck // temporary files only
-	rows, err := d.Export(sql, params, w)
+	rows, err := d.Export(tab, sql, params, w)
 	if err != nil {
 		return rows, err
 	}
