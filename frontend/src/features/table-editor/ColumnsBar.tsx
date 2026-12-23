@@ -10,8 +10,8 @@ interface ColumnsBarProps {
   total: number;
   removed: Column[];
   onRestore: (c: Column) => void;
-  sideOpen: boolean;
-  onSide: () => void;
+  propsOpen: boolean;
+  onProps: () => void;
 }
 
 // ColumnsBar is the line over the columns: the definition of the selected
@@ -82,13 +82,12 @@ export function ColumnsBar(p: ColumnsBarProps) {
       </button>
       <button
         type="button"
-        className="te-side-toggle"
-        title={p.sideOpen ? 'Скрыть свойства столбца' : 'Показать свойства столбца'}
-        onClick={p.onSide}
+        className="te-props-toggle"
+        title={p.propsOpen ? 'Скрыть свойства столбца' : 'Показать свойства столбца'}
+        onClick={p.onProps}
       >
-        {!p.sideOpen && <Icon name="left" />}
         Свойства
-        {p.sideOpen && <Icon name="right" />}
+        <Icon name={p.propsOpen ? 'down' : 'up'} />
       </button>
     </div>
   );
