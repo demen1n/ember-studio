@@ -47,7 +47,7 @@ export function EditableResult(props: EditableResultProps) {
 
   return (
     <div className="editable-result">
-      <div className="data-toolbar">
+      <div className="toolbar data-toolbar">
         <strong>Правка {src.table}</strong>
         <span className="muted">Изменения попадут в транзакцию вкладки</span>
         <span className="grow" />

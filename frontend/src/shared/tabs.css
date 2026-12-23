@@ -1,0 +1,32 @@
+/* sections of a view (Tabs.tsx) */
+.sub-tabs {
+  display: flex;
+  gap: var(--s-2);
+  padding: 0 var(--s-6);
+  border-bottom: 1px solid var(--border);
+}
+
+.sub-tabs-list {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.sub-tabs-list button {
+  min-height: var(--h-control);
+  padding: 0 var(--s-8);
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.sub-tabs-list button[aria-selected='true'] {
+  border-bottom-color: currentcolor;
+  color: var(--text);
+}
+
+.tab-count {
+  font-size: var(--fs-small);
+  color: var(--muted);
+}

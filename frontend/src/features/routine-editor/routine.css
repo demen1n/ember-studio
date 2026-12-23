@@ -7,17 +7,6 @@
   min-height: 0;
 }
 
-.routine-toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--s-6);
-  box-sizing: border-box;
-  min-height: var(--h-bar);
-  padding: calc(var(--px) * 3) var(--s-6);
-  border-bottom: 1px solid var(--border);
-  min-width: 0;
-}
-
 .view-switch {
   display: inline-flex;
   flex: none;
@@ -129,28 +118,6 @@
 .trigger-form .ddl-events {
   height: calc(var(--px) * 90);
   min-width: calc(var(--px) * 220);
-}
-
-.routine-tabs {
-  display: flex;
-  gap: var(--s-2);
-  padding: 0 var(--s-6);
-  border-bottom: 1px solid var(--border);
-}
-
-.routine-tabs button {
-  min-height: var(--h-control);
-  padding: 0 var(--s-8);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--muted);
-}
-
-.routine-tabs button.active {
-  border-bottom-color: currentcolor;
-  color: var(--text);
 }
 
 .routine-body {

@@ -126,7 +126,7 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
       </div>
       {selected && (
         <div className="history-detail">
-          <div className="history-actions">
+          <div className="flat history-actions">
             <button
               type="button"
               onClick={() => {

@@ -160,7 +160,7 @@ export function LoadStep(props: LoadStepProps) {
           </button>
         </div>
       ) : (
-        <div className="te-actions">
+        <div className="toolbar te-actions">
           <button
             type="button"
             disabled={blocked}

@@ -1,3 +1,4 @@
+import { Tabs } from '../../shared/Tabs';
 import { useCallback, useState, type ReactNode } from 'react';
 
 import { ResultSource } from '../../wailsjs/go/api/App';
@@ -39,6 +40,7 @@ interface ResultPanelProps {
 
 export type ResultTab = 'result' | 'plan' | 'analysis' | 'script' | 'history';
 
+const sections = ['result', 'plan', 'analysis', 'script', 'history'] as const;
 const tabTitles: Record<ResultTab, string> = {
   result: 'Результат',
   plan: 'План',
@@ -125,19 +127,13 @@ export function ResultPanel({
     <>
       <Splitter size={height} onResize={setHeight} horizontal after />
       <div className="result-panel" style={{ height }}>
-        <div className="sub-tabs result-head">
-          {(['result', 'plan', 'analysis', 'script', 'history'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={t === tab ? 'active' : ''}
-              onClick={() => {
-                onTab(t);
-              }}
-            >
-              {tabTitles[t]}
-            </button>
-          ))}
+        <Tabs
+          className="result-head"
+          label="Результат запроса"
+          items={sections.map((t) => ({ id: t, label: tabTitles[t] }))}
+          active={tab}
+          onChange={onTab}
+        >
           <span className="grow" />
           {tab === 'result' && (
             <>
@@ -165,7 +161,7 @@ export function ResultPanel({
               ))}
             </>
           )}
-        </div>
+        </Tabs>
         <div className="result-body" hidden={tab !== 'result'}>
           {!error && !result && (
             <div className="result-hint muted">

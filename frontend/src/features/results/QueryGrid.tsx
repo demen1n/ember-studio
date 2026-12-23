@@ -160,7 +160,7 @@ export function QueryGrid(props: QueryGridProps) {
           <FilterPanel columns={columns} conds={conds} used={used} onChange={setConds} />
         )}
       </div>
-      <div className="query-grid-footer">
+      <div className="flat query-grid-footer">
         {status}
         <ReadState
           count={rows.length}

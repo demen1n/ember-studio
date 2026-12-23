@@ -19,7 +19,7 @@ interface ColumnsBarProps {
 // switch.
 export function ColumnsBar(p: ColumnsBarProps) {
   return (
-    <div className="te-def">
+    <div className="toolbar te-def">
       {p.filter === undefined ? (
         <code className="te-def-text" title={p.current && columnDefinition(p.current)}>
           {p.current && (

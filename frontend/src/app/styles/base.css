@@ -80,31 +80,34 @@ button:hover:not(:disabled) {
   flex: none;
 }
 
-/* In a bar the actions are plain until pointed at: only button.primary has
-   weight there. In a form or a dialog a button keeps its outline. */
+/* A bar of actions: .toolbar, or .flat for a strip with a layout of its own.
+   The actions there are plain until pointed at: only button.primary has
+   weight. In a form or a dialog a button keeps its outline. */
 
-:where(
-    .doc-tabs,
-    .query-tabs,
-    .sql-toolbar,
-    .data-toolbar,
-    .routine-toolbar,
-    .te-actions,
-    .te-def,
-    .te-add,
-    .monitor-view > .te-line,
-    .query-grid-footer,
-    .history-actions
-  )
-  button:not(.primary, .danger, .link) {
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4) var(--s-6);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--h-bar);
+  padding: calc(var(--px) * 3) var(--s-6);
+}
+
+.sql-toolbar,
+.data-toolbar,
+.routine-toolbar {
+  border-bottom: 1px solid var(--border);
+}
+
+:where(.toolbar, .flat) button:not(.primary, .danger, .link) {
   padding: var(--s-2) var(--s-8);
   background-color: transparent;
   border-color: transparent;
 }
 
-:where(.sql-toolbar, .data-toolbar, .routine-toolbar, .te-line, .te-actions, .te-def, .te-add)
-  button
-  > .icon-svg {
+:where(.toolbar, .flat) button > .icon-svg {
   margin-left: calc(var(--s-2) * -1);
 }
 
@@ -120,11 +123,11 @@ button.primary:hover:not(:disabled) {
   border-color: var(--accent-hover);
 }
 
+/* What cannot be done looks the same everywhere, the main action too. */
 button.primary:disabled {
-  background: var(--chip);
-  border-color: var(--chip);
-  color: var(--muted);
-  opacity: 1;
+  background: none;
+  border-color: var(--control-border);
+  color: inherit;
 }
 
 button:disabled {
@@ -162,7 +165,7 @@ button:disabled {
 .doc-tabs,
 .query-tabs,
 .sub-tabs,
-.sql-toolbar,
+.toolbar,
 .te-grid th,
 label,
 button {

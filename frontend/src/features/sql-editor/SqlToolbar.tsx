@@ -20,7 +20,7 @@ interface SqlToolbarProps {
 // the right. What acts on the result is in the header of the result.
 export function SqlToolbar(p: SqlToolbarProps) {
   return (
-    <div className={`sql-toolbar sql-run${p.tx.dirty ? ' uncommitted' : ''}`}>
+    <div className={`toolbar sql-toolbar sql-run${p.tx.dirty ? ' uncommitted' : ''}`}>
       <button
         type="button"
         className="primary"

@@ -32,7 +32,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
   }, [p.activeTab]);
 
   return (
-    <div className="query-tabs" role="tablist" aria-label="Запросы" ref={root}>
+    <div className="flat query-tabs" role="tablist" aria-label="Запросы" ref={root}>
       {p.tabs.map((t) => (
         <div
           key={t.id}

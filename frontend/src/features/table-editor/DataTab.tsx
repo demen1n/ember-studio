@@ -154,7 +154,7 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
 
   return (
     <div className="te-data">
-      <div className="te-line">
+      <div className="toolbar te-line">
         <span className="muted">WHERE</span>
         <input
           className="grow mono"

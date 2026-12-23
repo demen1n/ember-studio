@@ -5,7 +5,7 @@ const price = 2;
 async function openData(studio: Studio, connection: string) {
   await studio.connect(connection);
   await studio.tree('GOODS').dblclick();
-  await studio.button('Данные').click();
+  await studio.section('Данные').click();
   await expect(studio.cell(0, price)).toHaveText('10.00');
 }
 
@@ -93,4 +93,17 @@ test('Ctrl+C copies the cell, Ctrl+Alt+C only saves', async ({ studio }) => {
   await studio.page.keyboard.press('Control+Alt+KeyC');
   await expect(studio.page.getByText('сохранено изменений: 1')).toBeVisible();
   expect(await clipboard()).toEqual(['4.50']);
+});
+
+test('the arrows go over the sections of a table', async ({ studio }) => {
+  await studio.open();
+  await studio.connect('Склад');
+  await studio.tree('GOODS').dblclick();
+  await studio.section('Поля').focus();
+  await studio.page.keyboard.press('ArrowLeft'); // round to the last one
+  await expect(studio.section('DDL')).toHaveAttribute('aria-selected', 'true');
+  await studio.page.keyboard.press('Home');
+  await studio.page.keyboard.press('ArrowRight');
+  await expect(studio.section('Ограничения')).toBeFocused();
+  await expect(studio.button('Первичный ключ')).toBeDisabled();
 });

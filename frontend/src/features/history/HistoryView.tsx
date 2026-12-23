@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/EmptyState';
 import { useState } from 'react';
 
 import { Splitter } from '../../shared/Splitter';
@@ -25,14 +26,14 @@ export function HistoryView(props: HistoryViewProps) {
   const [selectedId, setSelectedId] = useState<number>();
   const [width, setWidth] = useStoredSize('history.list', 420, 200, 900);
 
-  if (!name) return <div className="empty muted">Объект ещё не создан</div>;
+  if (!name) return <EmptyState>Объект ещё не создан</EmptyState>;
   if (error) return <div className="tree-error">{error}</div>;
-  if (!value) return <div className="empty muted">Загрузка…</div>;
+  if (!value) return <EmptyState />;
   if (!value.available && value.versions.length === 0) {
     return (
-      <div className="empty muted">
+      <EmptyState>
         В базе пока нет истории версий: таблица IBE$VERSION_HISTORY появится при первой компиляции
-      </div>
+      </EmptyState>
     );
   }
   if (value.error && value.versions.length === 0) {
@@ -40,9 +41,9 @@ export function HistoryView(props: HistoryViewProps) {
   }
   if (value.versions.length === 0) {
     return (
-      <div className="empty muted">
+      <EmptyState>
         Версий нет. История привязана к имени: версии под прежним именем объекта сюда не попадают
-      </div>
+      </EmptyState>
     );
   }
 

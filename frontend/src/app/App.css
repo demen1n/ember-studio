@@ -11,6 +11,7 @@
 @import './styles/dialogs.css';
 @import '../features/workspace/workspace.css';
 @import '../features/explorer/explorer.css';
+@import '../shared/tabs.css';
 @import '../features/object-editor/object.css';
 @import '../features/sql-editor/editor.css';
 @import '../features/results/results.css';

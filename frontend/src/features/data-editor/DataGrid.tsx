@@ -19,6 +19,7 @@ import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
 import { cellChanged, type DataRow, type SortKey } from './model';
+import { ReadTx } from './ReadTx';
 import { SaveProdDialog } from './SaveProdDialog';
 import { TextDialog, type TextTarget } from './TextDialog';
 import type { useDataEditor } from './useDataEditor';
@@ -190,7 +191,7 @@ export function DataGrid(props: DataGridProps) {
 
   return (
     <div ref={root} className="query-grid data-grid">
-      <div className="data-toolbar">
+      <div className="toolbar data-toolbar">
         {readOnly ? (
           <span className="muted">{src?.readOnly ? `только чтение: ${src.readOnly}` : ''}</span>
         ) : (
@@ -276,19 +277,7 @@ export function DataGrid(props: DataGridProps) {
         >
           <Icon name="refresh" />
         </button>
-        {txOpen !== undefined && (
-          <>
-            <span className="tx-state">{txOpen ? 'Транзакция открыта' : 'Нет транзакции'}</span>
-            <button
-              type="button"
-              disabled={!txOpen || ed.busy}
-              onClick={ed.endTx}
-              title="Завершить транзакцию чтения. Несохранённые правки останутся"
-            >
-              Завершить
-            </button>
-          </>
-        )}
+        {txOpen !== undefined && <ReadTx open={txOpen} busy={ed.busy} onEnd={ed.endTx} />}
         {ed.status && (
           <span className={ed.status.ok ? 'status-ok' : 'status-error'} title={ed.status.text}>
             {ed.status.text}
@@ -341,7 +330,7 @@ export function DataGrid(props: DataGridProps) {
           }}
         />
       </div>
-      <div className="query-grid-footer">
+      <div className="flat query-grid-footer">
         Строк: {ed.rows.filter((r) => r.orig).length}
         {ed.more && (
           <button

@@ -1,3 +1,5 @@
+import { Tabs } from '../../shared/Tabs';
+import { EmptyState } from '../../shared/EmptyState';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { clearMarkers, markError } from '../sql-editor/markers';
@@ -79,11 +81,11 @@ export function RoutineEditor(props: RoutineEditorProps) {
 
   if (r.loadError) return <div className="tree-error">{r.loadError}</div>;
   const base = r.base;
-  if (!base) return <div className="empty muted">Загрузка…</div>;
+  if (!base) return <EmptyState />;
 
   return (
     <div className="routine-editor">
-      <div className="routine-toolbar">
+      <div className="toolbar routine-toolbar">
         {base.readOnly ? (
           <span className="muted">Только просмотр</span>
         ) : (
@@ -117,38 +119,19 @@ export function RoutineEditor(props: RoutineEditorProps) {
           onChange={r.setForm}
         />
       )}
-      <div className="routine-tabs">
-        {base.parts.map((p, i) => (
-          <button
-            key={p.title}
-            type="button"
-            className={tab === i ? 'active' : ''}
-            onClick={() => {
-              setTab(i);
-            }}
-          >
-            {base.trigger && !r.form ? 'Триггер' : p.title}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={tab === depsTab ? 'active' : ''}
-          onClick={() => {
-            setTab(depsTab);
-          }}
-        >
-          Зависимости
-        </button>
-        <button
-          type="button"
-          className={tab === historyTab ? 'active' : ''}
-          onClick={() => {
-            setTab(historyTab);
-          }}
-        >
-          История
-        </button>
-      </div>
+      <Tabs
+        label="Разделы объекта"
+        items={[
+          ...base.parts.map((p, i) => ({
+            id: i,
+            label: base.trigger && !r.form ? 'Триггер' : p.title,
+          })),
+          { id: depsTab, label: 'Зависимости' },
+          { id: historyTab, label: 'История' },
+        ]}
+        active={tab}
+        onChange={setTab}
+      />
       <div className="routine-body">
         {base.parts.map((p, i) => (
           <div key={p.title} className="routine-part" hidden={tab !== i}>

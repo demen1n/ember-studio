@@ -53,7 +53,7 @@ export function IndicesTab({ info, table, details, onChange }: IndicesTabProps) 
 
   return (
     <div className="te-list">
-      <div className="te-actions">
+      <div className="toolbar te-actions">
         <button type="button" onClick={add}>
           <Icon name="plus" />
           Индекс
