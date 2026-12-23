@@ -1,0 +1,122 @@
+.quit-losses {
+  max-height: 300px;
+  margin: 8px 0;
+  overflow: auto;
+}
+
+.quit-losses ul {
+  margin: 4px 0 8px;
+}
+
+.drop-tabs {
+  max-height: 200px;
+  margin: 8px 0;
+  overflow: auto;
+}
+
+/* dialogs */
+
+/* Above the grids: their headers and pinned columns have a z-index. */
+.modal-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--backdrop);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 494px;
+  max-height: 100vh;
+  padding: 16px;
+  overflow: auto;
+  background: var(--raised);
+  border: 1px solid var(--overlay-border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+.modal h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.profile-form label > :is(input, select) {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.profile-form label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.profile-form .row {
+  display: flex;
+  gap: 10px;
+}
+
+.profile-form .tx-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0 0;
+  border: none;
+  border-top: 1px solid var(--overlay-border);
+}
+
+.profile-form legend,
+.settings legend {
+  float: left;
+  padding: 0;
+  font-weight: 600;
+}
+
+.profile-form .port {
+  width: 90px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.status {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  white-space: pre-wrap;
+}
+
+.status.ok {
+  background: var(--ok-bg);
+}
+
+.status.error {
+  background: var(--error-bg);
+}

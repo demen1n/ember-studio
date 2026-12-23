@@ -1,0 +1,71 @@
+/* database comparison */
+
+.compare-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.compare-options {
+  flex-wrap: wrap;
+}
+
+.compare-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.compare-list {
+  flex: none;
+  width: 340px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+}
+
+.compare-item {
+  padding: 2px 6px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.compare-item.active {
+  background: var(--selected);
+}
+
+.compare-details {
+  padding-left: 18px;
+  font-size: 11px;
+  white-space: normal;
+}
+
+.compare-mark {
+  display: inline-block;
+  width: 14px;
+  font-weight: bold;
+}
+
+.compare-diff {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.compare-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.status-source {
+  color: var(--ok);
+}
+
+.status-target {
+  color: var(--error);
+}
+
+.status-differs {
+  color: var(--warn);
+}

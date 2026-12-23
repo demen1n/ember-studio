@@ -1,0 +1,154 @@
+/* explorer */
+
+.side-pane {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.side-pane[hidden] {
+  display: none;
+}
+
+.explorer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.explorer-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 5px 6px;
+}
+
+.explorer-toolbar input {
+  flex: 1;
+  min-width: 0;
+}
+
+.explorer-toolbar button {
+  flex: none;
+  padding: 4px 7px;
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.explorer-toolbar .toggle {
+  color: var(--muted);
+}
+
+.explorer-toolbar .toggle[aria-pressed='true'] {
+  color: var(--text);
+  background-color: var(--selected);
+}
+
+.explorer-loading {
+  padding: 4px 8px;
+}
+
+.tree {
+  flex: 1;
+  overflow: auto;
+  padding-bottom: 8px;
+  user-select: none;
+}
+
+.tree-node,
+.tree-leaf {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 6px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.tree-node:hover,
+.tree-leaf:hover {
+  background: var(--hover);
+}
+
+.tree-group {
+  font-weight: 600;
+}
+
+.tree-group > .twisty + .icon-svg {
+  color: var(--muted);
+}
+
+.tree-count {
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.tree-node.current {
+  background: var(--selected);
+  /* the row is marked up to the edge whatever its depth is */
+  box-shadow: -60px 0 var(--selected);
+}
+
+.tree-children {
+  padding-left: 14px;
+}
+
+.tree-leaf {
+  padding-left: 25px;
+}
+
+.tree-node.inactive,
+.tree-leaf.inactive {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.tree-node.system {
+  color: var(--system);
+}
+
+.tree-error {
+  padding: 4px 8px;
+  color: var(--error);
+  white-space: pre-wrap;
+}
+
+.twisty {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  width: 14px;
+  color: var(--muted);
+  vertical-align: -2px;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 190px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--raised);
+  border: 1px solid var(--overlay-border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px var(--shadow);
+}
+
+.context-menu button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 24px;
+  padding: 0 10px;
+  background: none;
+  border: none;
+}
+
+.context-menu button:hover:not(:disabled) {
+  background: var(--selected);
+}

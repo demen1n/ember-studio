@@ -1,0 +1,529 @@
+/* table editor */
+
+.table-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.table-editor .te-name {
+  width: 220px;
+  font-weight: bold;
+}
+
+.te-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.te-columns {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.te-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.te-filter {
+  width: 200px;
+}
+
+.te-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.te-grid {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.te-grid th {
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.col-resize:hover {
+  background: var(--focus);
+}
+
+.splitter {
+  position: relative;
+  flex: none;
+  width: 1px;
+  touch-action: none;
+  cursor: col-resize;
+  background: var(--border);
+}
+
+/* the line is 1 px, the place to take it is 7 */
+.splitter::after {
+  position: absolute;
+  z-index: 3;
+  inset: 0 -3px;
+  content: '';
+}
+
+.splitter.horizontal::after {
+  inset: -3px 0;
+}
+
+.splitter:hover::after {
+  background: var(--focus);
+  background-clip: content-box;
+  padding: 0 2px;
+}
+
+.splitter.horizontal:hover::after {
+  padding: 2px 0;
+}
+
+.splitter.horizontal {
+  width: auto;
+  height: 1px;
+  cursor: row-resize;
+}
+
+body.dragging {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.te-columns.stacked {
+  flex-direction: column;
+}
+
+.te-columns.stacked > .te-list {
+  min-height: 0;
+}
+
+.te-props {
+  display: flex;
+  flex: none;
+  max-height: 60%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.te-props .te-details {
+  flex: 1;
+  align-content: flex-start;
+  min-width: 0;
+  overflow: auto;
+  border-top: none;
+}
+
+.te-uses {
+  flex: none;
+  box-sizing: border-box;
+  width: 34%;
+  max-width: 420px;
+  overflow: auto;
+  padding: 8px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.te-grid th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.te-grid td {
+  height: 22px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--row-border);
+  overflow: hidden;
+}
+
+.te-grid td input:not([type='checkbox']) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  padding-block: 0;
+}
+
+/* A cell is text until it is edited: a frame in every cell hid the names. */
+.te-grid td :is(input:not([type='checkbox']), select) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+.te-grid td :is(input:not([type='checkbox']), select):hover:not(:disabled) {
+  border-color: var(--control-border);
+}
+
+.te-grid td :is(input:not([type='checkbox']), select):focus {
+  background-color: var(--input-bg);
+  border-color: var(--focus);
+}
+
+.te-grid td.type {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono, monospace);
+}
+
+.te-grid td.num {
+  text-align: right;
+}
+
+.te-grid td.center {
+  text-align: center;
+}
+
+.te-grid td.drag {
+  cursor: grab;
+  color: var(--muted);
+  user-select: none;
+}
+
+.te-grid td.drag.off {
+  cursor: default;
+  color: var(--faint);
+}
+
+.te-grid tbody tr:hover {
+  background: var(--hover);
+}
+
+.te-grid tr.selected {
+  background: var(--selected);
+}
+
+.te-grid tr.new td.name {
+  box-shadow: inset 3px 0 var(--ok);
+}
+
+.te-grid tr.changed td.name {
+  box-shadow: inset 3px 0 var(--changed);
+}
+
+.te-grid tr.dragged {
+  opacity: 0.4;
+}
+
+.te-actions,
+.te-def,
+.te-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 8px;
+}
+
+.te-removed {
+  color: var(--error);
+}
+
+/* The definition of the selected column, as in CREATE TABLE. */
+.te-def {
+  flex-wrap: nowrap;
+  min-height: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.te-def-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--mono, monospace);
+  user-select: text;
+}
+
+/* Keys are not a state: one quiet colour, the primary key in bold. */
+.te-grid td.keys {
+  white-space: nowrap;
+}
+
+.key-mark {
+  margin-right: 3px;
+  font-family: var(--mono, monospace);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.key-mark.pk {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.te-grid tr.te-add td {
+  border-bottom: none;
+}
+
+.te-grid tr.te-add:hover {
+  background: none;
+}
+
+.te-list:focus {
+  outline: none;
+}
+
+.te-details {
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  padding: 8px;
+}
+
+.te-details label,
+.te-line label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+:is(.te-details, .te-line) label > :is(input, select, textarea) {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.te-details label.check,
+.te-line label.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.te-details label.wide,
+.te-line label.wide {
+  flex: 1;
+  min-width: 240px;
+}
+
+input.num {
+  width: 80px;
+}
+
+.te-form {
+  padding: 4px 8px 12px;
+}
+
+.te-form h3 {
+  margin: 12px 0 2px;
+  font-size: 13px;
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.te-form > button {
+  margin: 4px 8px;
+}
+
+.te-line textarea.grow {
+  flex: 1;
+  min-width: 240px;
+  font-family: var(--mono, monospace);
+}
+
+.chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 1px 0 7px;
+  background: var(--chip);
+  border-radius: 4px;
+}
+
+.chip.missing {
+  background: var(--error-bg);
+}
+
+button.icon {
+  min-height: 22px;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  color: var(--muted);
+}
+
+button.icon:hover {
+  color: var(--text);
+}
+
+button.link {
+  min-height: 0;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--link);
+  cursor: pointer;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+.te-triggers {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.te-triggers .te-scroll {
+  min-height: 60px;
+}
+
+.te-trigger-source {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.te-trigger-source .ddl {
+  flex: 1;
+  min-height: 0;
+}
+
+.te-grid tr.group td {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.te-grid tr.group.none td {
+  font-weight: normal;
+  color: var(--muted);
+  cursor: default;
+}
+
+.te-grid tr.item {
+  cursor: pointer;
+}
+
+.te-grid tr.item td:first-child {
+  padding-left: 28px;
+}
+
+.te-grid tr.locked td {
+  color: var(--muted);
+}
+
+.te-grid td.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.te-grid td select,
+.te-grid td textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+/* the column picker: as wide as its +, not as the longest name */
+.te-grid .chips select {
+  width: 40px;
+}
+
+.te-grid td textarea {
+  display: block;
+  width: 100%;
+  font-family: var(--mono, monospace);
+  resize: vertical;
+}
+
+.te-empty {
+  padding: 8px;
+  color: var(--muted);
+}
+
+.te-script {
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+}
+
+.te-script .stmt {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--row-border);
+}
+
+.te-script .stmt pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: var(--mono, monospace);
+}
+
+.te-script .stmt.danger {
+  background: var(--danger-bg);
+}
+
+.te-script .stmt .why {
+  color: var(--error);
+  margin-top: 2px;
+}
+
+.te-blocked {
+  padding: 6px 10px;
+  background: var(--error-bg);
+  border-radius: 4px;
+}
+
+.te-blocked ul,
+.te-warnings {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.te-warnings {
+  color: var(--changed);
+}
+
+.te-accept {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--error);
+}

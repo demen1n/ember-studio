@@ -1,0 +1,38 @@
+/* object card */
+
+.object-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.object-header {
+  padding: 6px 12px;
+}
+
+.sub-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sub-tabs button {
+  min-height: 26px;
+  padding: 0 8px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.sub-tabs button.active {
+  border-bottom-color: currentcolor;
+  color: var(--text);
+}
+
+.object-body {
+  flex: 1;
+  min-height: 0;
+}

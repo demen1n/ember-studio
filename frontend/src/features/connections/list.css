@@ -1,0 +1,118 @@
+/* open connections, above the objects of the active one */
+
+.conn-list {
+  flex: none;
+  container-type: inline-size;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--border);
+}
+
+.conn-rows {
+  max-height: 168px;
+  padding-top: 4px;
+  overflow-y: auto;
+}
+
+.conn-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  cursor: pointer;
+}
+
+.conn-row:hover {
+  background: var(--hover);
+}
+
+.conn-row.active {
+  font-weight: 600;
+  background: var(--selected);
+}
+
+.conn-row.env-prod.active {
+  color: var(--on-solid);
+  background: var(--prod);
+}
+
+.conn-row.env-prod.active .env-badge {
+  color: var(--prod);
+  background: var(--on-solid);
+}
+
+.conn-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conn-dirty {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--pending);
+  border-radius: 50%;
+}
+
+.conn-ro {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.conn-row button {
+  min-height: 20px;
+  padding: 2px 5px;
+  background-color: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0;
+}
+
+.conn-row:hover button,
+.conn-row.active button,
+.conn-row button:focus-visible {
+  opacity: 1;
+}
+
+.conn-add {
+  justify-content: flex-start;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--muted);
+  background: none;
+  border: none;
+}
+
+.conn-add:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.conn-tools {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.conn-tools button {
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* a narrow column: the icons stay, the names are in the tooltips */
+@container (max-width: 250px) {
+  .conn-tools button span {
+    display: none;
+  }
+}
