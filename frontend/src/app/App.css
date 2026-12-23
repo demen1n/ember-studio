@@ -681,9 +681,21 @@ button {
   min-width: 0;
 }
 
+.snippets-edit label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .snippets-edit textarea {
   flex: 1;
+  box-sizing: border-box;
+  padding: 6px 8px;
   resize: none;
+  color: inherit;
+  background: var(--input-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
 }
 
 .snippets-edit > button {
