@@ -11,6 +11,7 @@ import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { report } from '../shared/report';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
+import { SnippetsDialog } from '../features/snippets/SnippetsDialog';
 import { QuitDialog } from './QuitDialog';
 import { StatusBar } from './StatusBar';
 import { useQuit } from './useQuit';
@@ -21,6 +22,7 @@ export function App() {
   const [version, setVersion] = useState('');
   const [openRequest, setOpenRequest] = useState<OpenRequest>();
   const [settings, setSettings] = useState(false);
+  const [snippets, setSnippets] = useState(false);
   const quit = useQuit(panel.losses.length > 0);
 
   useEffect(() => {
@@ -37,6 +39,10 @@ export function App() {
   };
   const openSettings = () => {
     setSettings(true);
+  };
+  const openSnippets = () => {
+    setSettings(false);
+    setSnippets(true);
   };
   const openLogs = () => {
     OpenLogs().catch((e: unknown) => {
@@ -104,6 +110,7 @@ export function App() {
                 hidden={c.id !== panel.active?.id}
                 uncommitted={(id) => panel.uncommitted.some((t) => t.connId === id)}
                 commands={commands}
+                onSnippets={openSnippets}
                 onSettings={openSettings}
                 onLogs={openLogs}
                 onTabState={panel.reportTabs}
@@ -153,8 +160,16 @@ export function App() {
       )}
       {settings && (
         <SettingsDialog
+          onSnippets={openSnippets}
           onClose={() => {
             setSettings(false);
+          }}
+        />
+      )}
+      {snippets && (
+        <SnippetsDialog
+          onClose={() => {
+            setSnippets(false);
           }}
         />
       )}

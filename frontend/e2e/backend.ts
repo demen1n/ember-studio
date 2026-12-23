@@ -181,6 +181,7 @@ export function installBackend(options: BackendOptions) {
       endIdleTx: false,
       panels: {},
       favorites: [],
+      snippets: [],
       ...(JSON.parse(sessionStorage.getItem('e2e:settings') ?? '{}') as object),
     }),
     SaveSettings: (settings: unknown) => {

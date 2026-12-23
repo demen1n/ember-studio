@@ -30,6 +30,14 @@ type Settings struct {
 	// Favorites are the objects kept at hand. A map by profile would be
 	// natural, but the bindings of Wails break a map of lists.
 	Favorites []Favorite `json:"favorites"`
+	// Snippets are texts that completion offers by a short name.
+	Snippets []Snippet `json:"snippets"`
+}
+
+// Snippet is a text with places to fill, $1 or ${1:default}.
+type Snippet struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 // Favorite is an object of the database of a profile.
@@ -70,7 +78,7 @@ func (f *SettingsFile) Load() (Settings, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
-	empty := Settings{Panels: map[string]int{}, Favorites: []Favorite{}}
+	empty := Settings{Panels: map[string]int{}, Favorites: []Favorite{}, Snippets: []Snippet{}}
 	data, err := os.ReadFile(f.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return empty, nil
@@ -87,6 +95,9 @@ func (f *SettingsFile) Load() (Settings, error) {
 	}
 	if s.Favorites == nil {
 		s.Favorites = empty.Favorites
+	}
+	if s.Snippets == nil {
+		s.Snippets = empty.Snippets
 	}
 	return s, nil
 }

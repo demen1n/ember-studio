@@ -26,6 +26,7 @@ binary, so it is meant to work offline.
   question before changes are lost.
 - Completion that knows the schema: tables, columns after an alias, joins by
   foreign keys, PSQL variables and domains. Hover, and Ctrl+click to the object.
+- Snippets of your own in the completion list, and formatting of queries.
 - Query plan, and an analysis of the last statement: time, pages and records
   by table.
 - Results with a filter by column, exact totals, editing in place, values

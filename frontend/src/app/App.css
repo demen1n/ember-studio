@@ -643,6 +643,53 @@ button {
   min-height: 0;
 }
 
+.modal.snippets {
+  width: min(760px, 94vw);
+  max-width: none;
+}
+
+.snippets-body {
+  display: flex;
+  gap: 12px;
+  height: min(320px, 50vh);
+}
+
+.snippets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 180px;
+  overflow: auto;
+}
+
+.snippets-list button {
+  flex: none;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.snippets-list button.active {
+  background: var(--selected);
+}
+
+.snippets-edit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.snippets-edit textarea {
+  flex: 1;
+  resize: none;
+}
+
+.snippets-edit > button {
+  align-self: flex-end;
+}
+
 .modal.results-diff {
   width: min(1200px, 94vw);
   height: min(800px, 90vh);

@@ -113,3 +113,25 @@ test('a result is compared with one kept before', async ({ studio }) => {
   await studio.page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
+
+test('a snippet of the user is offered and inserted', async ({ studio }) => {
+  await studio.page.keyboard.press('Control+Shift+KeyP');
+  await studio.page.keyboard.type('сниппеты');
+  await studio.page.keyboard.press('Enter');
+  const dialog = studio.dialog('Сниппеты');
+  await dialog.getByRole('button', { name: '+ Добавить' }).click();
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(dialog).toContainText('У сниппета нет сокращения');
+  await dialog.getByLabel('Сокращение').fill('sdb');
+  await dialog.getByLabel('Текст').fill('select ${1:x} from RDB$DATABASE');
+  await dialog.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(dialog).toBeHidden();
+
+  await studio.typeSql('sdb');
+  await expect(studio.page.locator('.suggest-widget.visible')).toContainText('сниппет');
+  await studio.page.keyboard.press('Enter');
+  await studio.page.keyboard.type('42'); // over the first place
+  await expect(studio.page.locator('.monaco-editor:visible .view-line').first()).toHaveText(
+    /^select\s42\sfrom\sRDB\$DATABASE$/,
+  );
+});
