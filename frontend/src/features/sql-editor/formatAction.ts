@@ -3,6 +3,7 @@ import * as monaco from 'monaco-editor/editor';
 import { FormatSQL } from '../../wailsjs/go/api/App';
 import { report } from '../../shared/report';
 import type { CodeEditor } from './SqlEditor';
+import { addAction } from '../../monaco/addAction';
 
 interface Messages extends monaco.editor.IEditorContribution {
   showMessage: (text: string, at: monaco.IPosition) => void;
@@ -11,7 +12,7 @@ interface Messages extends monaco.editor.IEditorContribution {
 // addFormatAction lays out the queries of the text, or those of the
 // selection, on Alt+Shift+F, as one undo step.
 export function addFormatAction(ed: CodeEditor) {
-  ed.addAction({
+  addAction(ed, {
     id: 'ember.format',
     label: 'Форматировать запросы',
     keybindings: [monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyF],

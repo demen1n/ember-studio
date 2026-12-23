@@ -135,3 +135,41 @@ test('a snippet of the user is offered and inserted', async ({ studio }) => {
     /^select\s42\sfrom\sRDB\$DATABASE$/,
   );
 });
+
+test('closed query tabs do not stay in memory', async ({ studio }) => {
+  const { page } = studio;
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: WeakRef<Element>[] };
+    w.seen = [];
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll('.query-tab-body')) {
+        if (!w.seen.some((r) => r.deref() === el)) w.seen.push(new WeakRef(el));
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  const tabs = page.locator('.query-tab');
+  for (let n = 2; n <= 5; n++) {
+    await page.keyboard.press('Control+KeyT');
+    await expect(tabs).toHaveCount(n);
+    await expect(page.locator('.monaco-editor:visible').first()).toBeVisible();
+  }
+  for (let n = 4; n >= 1; n--) {
+    await page.keyboard.press('Control+KeyW');
+    await expect(tabs).toHaveCount(n);
+  }
+  const alive = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as { seen: WeakRef<Element>[] }).seen.filter(
+          (r) => r.deref()?.isConnected === false,
+        ).length,
+    );
+  const cdp = await page.context().newCDPSession(page);
+  // The last closed one may be held by React until the next change.
+  await expect
+    .poll(async () => {
+      await cdp.send('HeapProfiler.collectGarbage');
+      return alive();
+    })
+    .toBeLessThanOrEqual(1);
+});
