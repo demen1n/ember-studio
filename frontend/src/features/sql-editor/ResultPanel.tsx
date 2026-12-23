@@ -32,6 +32,7 @@ interface ResultPanelProps {
   history: ReactNode;
   prod: boolean;
   lastSql: string;
+  connName: string;
   again: () => Promise<api.ExecResult>;
   onTx: (tx: query.TxState) => void;
 }
@@ -64,6 +65,7 @@ export function ResultPanel({
   history,
   prod,
   lastSql,
+  connName,
   again,
   onTx,
 }: ResultPanelProps) {
@@ -214,6 +216,7 @@ export function ResultPanel({
               fetch={pageFetch}
               onBlob={onBlob}
               onError={setGridError}
+              source={`${connName}: ${lastSql.replace(/\s+/g, ' ').slice(0, 120)}`}
               status={status}
             />
           )}

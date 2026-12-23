@@ -30,6 +30,8 @@ binary, so it is meant to work offline.
   by table.
 - Results with a filter by column, exact totals, editing in place, values
   picked from the referenced table (F4), and export to CSV and XLSX.
+- Comparison of two results, also of different databases: rows added, removed
+  and changed.
 - Parameters, also those of `EXECUTE BLOCK`, and a history of statements.
 
 ### Tables

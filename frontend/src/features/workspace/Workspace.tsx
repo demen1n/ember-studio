@@ -228,6 +228,7 @@ export function Workspace(props: WorkspaceProps) {
                         <SqlDocView
                           connId={connection.id}
                           profileId={connection.profileId}
+                          connName={connection.name}
                           prod={env === 'prod'}
                           doc={d}
                           tabSlot={d.id === active?.id ? querySlot : null}

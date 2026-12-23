@@ -23,6 +23,7 @@ import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './u
 interface QueryTabViewProps {
   connId: string;
   profileId: string;
+  connName: string;
   prod: boolean;
   editorId: string;
   tab: QueryTab;
@@ -51,6 +52,7 @@ interface ParamsRequest {
 export function QueryTabView({
   connId,
   profileId,
+  connName,
   prod,
   editorId,
   queries,
@@ -282,6 +284,7 @@ export function QueryTabView({
             }
             prod={prod}
             lastSql={runner.lastSql}
+            connName={connName}
             again={runner.again}
             onTx={runner.setTx}
             script={

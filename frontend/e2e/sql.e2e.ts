@@ -94,3 +94,22 @@ test('Alt+Shift+F formats the text, Ctrl+Z takes it back', async ({ studio }) =>
   await studio.page.keyboard.press('Control+KeyZ');
   await expect(lines).toHaveCount(1);
 });
+
+test('a result is compared with one kept before', async ({ studio }) => {
+  await studio.run('select * from goods');
+  await studio.button('Запомнить').click();
+  await expect(studio.button('Запомнен')).toBeVisible();
+  // The mock answers as if a price and a row had changed meanwhile.
+  await studio.run('select changed from goods');
+
+  await studio.button('Сравнить').last().click();
+  const dialog = studio.dialog('Сравнение результатов');
+  await expect(dialog).toContainText('Склад: select * from goods');
+  await expect(dialog.getByRole('checkbox', { name: 'ID' })).toBeChecked();
+  await expect(dialog.getByRole('status')).toHaveText(
+    /изменена: 1\s*нет в новом: 1\s*только в новом: 1\s*совпадает: 1/,
+  );
+  await expect(dialog.getByRole('gridcell', { name: '10.00 → 11.00' })).toBeVisible();
+  await studio.page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});

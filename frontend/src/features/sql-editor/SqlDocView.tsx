@@ -24,6 +24,7 @@ const endText: Record<TxEnd, string> = {
 interface SqlDocViewProps {
   connId: string;
   profileId: string;
+  connName: string;
   prod: boolean;
   doc: SqlDoc;
   tabSlot: HTMLElement | null; // place for the query tabs in the tab strip
@@ -40,6 +41,7 @@ interface SqlDocViewProps {
 export function SqlDocView({
   connId,
   profileId,
+  connName,
   prod,
   doc,
   tabSlot,
@@ -226,6 +228,7 @@ export function SqlDocView({
           <QueryTabView
             connId={connId}
             profileId={profileId}
+            connName={connName}
             prod={prod}
             editorId={doc.id}
             queries={doc.tabs.length}
