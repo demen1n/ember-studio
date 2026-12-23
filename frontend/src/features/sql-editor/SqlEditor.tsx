@@ -10,6 +10,7 @@ import { markObjects } from './objectMarks';
 import { bindModel, definitionAt } from './providers';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
+import { addAction } from '../../monaco/addAction';
 
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor;
 
@@ -68,7 +69,7 @@ export function SqlEditor(props: SqlEditorProps) {
         flushSync(() => onChange?.(v ?? ''));
       }}
       onMount={(ed) => {
-        ed.addAction({
+        addAction(ed, {
           id: 'ember.run',
           label: 'Выполнить оператор',
           keybindings: [
@@ -80,7 +81,7 @@ export function SqlEditor(props: SqlEditorProps) {
           },
         });
         if (props.onRunScript) {
-          ed.addAction({
+          addAction(ed, {
             id: 'ember.runScript',
             label: 'Выполнить как скрипт',
             keybindings: [
@@ -93,7 +94,7 @@ export function SqlEditor(props: SqlEditorProps) {
           });
         }
         if (props.onPrepare) {
-          ed.addAction({
+          addAction(ed, {
             id: 'ember.prepare',
             label: 'Подготовить и показать план',
             keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
@@ -103,7 +104,7 @@ export function SqlEditor(props: SqlEditorProps) {
           });
         }
         if (props.onCompile) {
-          ed.addAction({
+          addAction(ed, {
             id: 'ember.compile',
             label: 'Компилировать',
             keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
@@ -171,7 +172,7 @@ function addListActions(ed: CodeEditor) {
     e.executeEdits('ember.lists', [{ range: sel, text, forceMoveMarkers: true }]);
     e.pushUndoStop();
   };
-  ed.addAction({
+  addAction(ed, {
     id: 'ember.splitList',
     label: 'Разбить список по строкам',
     keybindings: [monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyS],
@@ -183,7 +184,7 @@ function addListActions(ed: CodeEditor) {
       });
     },
   });
-  ed.addAction({
+  addAction(ed, {
     id: 'ember.joinLines',
     label: 'Склеить строки в список',
     keybindings: [monaco.KeyMod.Alt | monaco.KeyMod.Shift | monaco.KeyCode.KeyJ],
@@ -198,7 +199,7 @@ function addListActions(ed: CodeEditor) {
 // Alt+Down. Without a selection the keys move the line, as Monaco has it.
 function addCaseActions(ed: CodeEditor) {
   const add = (id: string, label: string, key: monaco.KeyCode, upper: boolean) => {
-    ed.addAction({
+    addAction(ed, {
       id,
       label,
       keybindings: [monaco.KeyMod.Alt | key],

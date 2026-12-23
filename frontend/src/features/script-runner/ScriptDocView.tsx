@@ -12,6 +12,7 @@ import { ScriptProgressView } from './ScriptProgressView';
 import { SummaryDialog } from './SummaryDialog';
 import { useScriptRun } from './useScriptRun';
 import { Icon } from '../../shared/Icon';
+import { addAction } from '../../monaco/addAction';
 
 interface ScriptDocViewProps {
   connId: string;
@@ -159,8 +160,13 @@ export function ScriptDocView(props: ScriptDocViewProps) {
             onOpenObject={onOpenObject}
             onMount={(ed) => {
               editor.current = ed;
-              ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-                saveRef.current(false);
+              addAction(ed, {
+                id: 'ember.saveScript',
+                label: 'Сохранить скрипт',
+                keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+                run: () => {
+                  saveRef.current(false);
+                },
               });
             }}
           />
