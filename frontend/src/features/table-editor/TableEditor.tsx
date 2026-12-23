@@ -185,6 +185,7 @@ export function TableEditor(props: TableEditorProps) {
         {tab === 'columns' && (
           <ColumnsTab
             connId={connId}
+            docId={docId}
             info={info}
             base={base}
             table={table}

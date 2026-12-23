@@ -70,6 +70,10 @@ export function Connections() {
   return window['go']['api']['App']['Connections']();
 }
 
+export function CountOrphans(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['api']['App']['CountOrphans'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
 export function Definition(arg1, arg2, arg3) {
   return window['go']['api']['App']['Definition'](arg1, arg2, arg3);
 }

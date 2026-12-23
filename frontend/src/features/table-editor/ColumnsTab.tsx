@@ -1,6 +1,5 @@
 import { type Dispatch, type SetStateAction, useMemo, useRef, useState } from 'react';
 
-import { ContextMenu, type MenuItem } from '../../shared/ContextMenu';
 import { startDrag } from '../../shared/drag';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
@@ -9,13 +8,17 @@ import { ColumnDetails } from './ColumnDetails';
 import { ColumnUses } from './ColumnUses';
 import { ColumnRow, type RowHandlers } from './ColumnRow';
 import { ColumnsBar } from './ColumnsBar';
-import { columnDefinition, keyMarks } from './columnView';
+import { ColumnContextMenu } from './ColumnContextMenu';
+import { newIndex } from './columnMenu';
+import { keyMarks } from './columnView';
+import { ForeignKeyDialog } from './ForeignKeyDialog';
 import { blankColumn, type Column, columnState, moved, type Table, uniqueName } from './model';
 import { useColumnKeys } from './useColumnKeys';
 import { Icon } from '../../shared/Icon';
 
 interface ColumnsTabProps {
   connId: string;
+  docId: string;
   info: api.TableEditorInfo;
   base: Table | null;
   table: Table;
@@ -41,12 +44,13 @@ function renamed(t: Table, i: number, name: string): Table {
 // ColumnsTab lists the columns, with the properties of the selected one in
 // a panel below. Rows are dragged to change the order.
 export function ColumnsTab(props: ColumnsTabProps) {
-  const { connId, info, base, table, setTable, onOpenObject } = props;
+  const { connId, docId, info, base, table, setTable, onOpenObject } = props;
   const [selected, setSelected] = useState(0);
   const [dragged, setDragged] = useState<number>();
   const dragFrom = useRef<number>(undefined);
   const [filter, setFilter] = useState<string>(); // undefined: no search
   const [menu, setMenu] = useState<{ i: number; x: number; y: number }>();
+  const [fkColumn, setFkColumn] = useState<string>(); // a foreign key is being made for it
 
   const [nameW, setNameW] = useStoredSize('te.name', 190, 80, 600);
   const [typeW, setTypeW] = useStoredSize('te.type', 150, 80, 600);
@@ -119,35 +123,6 @@ export function ColumnsTab(props: ColumnsTabProps) {
   };
   const restore = (o: Column) => {
     setTable((t) => t && { ...t, columns: [...t.columns, o] });
-  };
-
-  const menuItems = (i: number): MenuItem[] => {
-    const c = cols[i];
-    return [
-      {
-        label: 'Добавить столбец после',
-        hint: 'Insert',
-        onClick: () => {
-          add(i);
-        },
-      },
-      {
-        label: 'Копировать определение',
-        disabled: !c,
-        onClick: () => {
-          if (c) void navigator.clipboard.writeText(columnDefinition(c));
-        },
-      },
-      {
-        label: 'Удалить столбец',
-        hint: 'Ctrl+Del',
-        danger: true,
-        divider: true,
-        onClick: () => {
-          h.remove(i);
-        },
-      },
-    ];
   };
 
   // Drag handle, number, keys and NOT NULL; the description gets the rest.
@@ -260,12 +235,43 @@ export function ColumnsTab(props: ColumnsTabProps) {
         </div>
       </div>
       {menu && (
-        <ContextMenu
+        <ColumnContextMenu
           x={menu.x}
           y={menu.y}
-          items={menuItems(menu.i)}
+          table={table}
+          column={cols[menu.i]}
+          onAdd={() => {
+            add(menu.i);
+          }}
+          onRemove={() => {
+            h.remove(menu.i);
+          }}
+          onForeignKey={setFkColumn}
+          onIndex={(column) => {
+            setTable((t) => t && { ...t, indices: [...(t.indices ?? []), newIndex(t, column)] });
+          }}
+          onOpenTable={(name) => {
+            onOpenObject('table', name);
+          }}
           onClose={() => {
             setMenu(undefined);
+          }}
+        />
+      )}
+      {fkColumn !== undefined && (
+        <ForeignKeyDialog
+          connId={connId}
+          docId={docId}
+          info={info}
+          base={base}
+          table={table}
+          column={fkColumn}
+          onCreate={(k) => {
+            setTable((t) => t && { ...t, foreignKeys: [...(t.foreignKeys ?? []), k] });
+            setFkColumn(undefined);
+          }}
+          onCancel={() => {
+            setFkColumn(undefined);
           }}
         />
       )}
