@@ -1,21 +1,19 @@
 import { type Dispatch, type SetStateAction, useMemo, useRef, useState } from 'react';
 
-import { useScale } from '../../app/scale';
-import { startDrag } from '../../shared/drag';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import type { api } from '../../wailsjs/go/models';
 import { ColumnDetails } from './ColumnDetails';
 import { ColumnUses } from './ColumnUses';
-import { ColumnRow, type RowHandlers } from './ColumnRow';
+import type { RowHandlers } from './ColumnRow';
+import { ColumnsGrid } from './ColumnsGrid';
+import { useExtraColumns } from './extraColumns';
 import { ColumnsBar } from './ColumnsBar';
 import { ColumnContextMenu } from './ColumnContextMenu';
 import { newIndex } from './columnMenu';
-import { keyMarks } from './columnView';
 import { ForeignKeyDialog } from './ForeignKeyDialog';
-import { blankColumn, type Column, columnState, moved, type Table, uniqueName } from './model';
+import { blankColumn, type Column, moved, type Table, uniqueName } from './model';
 import { useColumnKeys } from './useColumnKeys';
-import { Icon } from '../../shared/Icon';
 
 interface ColumnsTabProps {
   connId: string;
@@ -53,12 +51,8 @@ export function ColumnsTab(props: ColumnsTabProps) {
   const [menu, setMenu] = useState<{ i: number; x: number; y: number }>();
   const [fkColumn, setFkColumn] = useState<string>(); // a foreign key is being made for it
 
-  const scale = useScale();
-  const [nameW, setNameW] = useStoredSize('te.name', 190, 80, 600);
-  const [typeW, setTypeW] = useStoredSize('te.type', 150, 80, 600);
-  const [domainW, setDomainW] = useStoredSize('te.domain', 120, 60, 600);
-  const [defW, setDefW] = useStoredSize('te.default', 110, 60, 600);
   const [propsH, setPropsH] = useStoredSize('te.props', 130, 60, 800);
+  const extra = useExtraColumns();
   const [propsOpen, setPropsOpen] = useStoredFlag('te.props', true);
 
   const cols = table.columns;
@@ -127,10 +121,6 @@ export function ColumnsTab(props: ColumnsTabProps) {
     setTable((t) => t && { ...t, columns: [...t.columns, o] });
   };
 
-  // Drag handle, number, keys and NOT NULL; the description gets the rest.
-  const [dragW, numW, keysW, nullW] = [18 * scale, 36 * scale, 48 * scale, 76 * scale] as const;
-  const fixedW = dragW + numW + keysW + nullW;
-  const descMinW = 150;
   const q = (filter ?? '').trim().toUpperCase();
   const shown = cols.map((c, i) => ({ c, i })).filter(({ c }) => q === '' || c.name.includes(q));
   const keys = useColumnKeys({
@@ -147,18 +137,6 @@ export function ColumnsTab(props: ColumnsTabProps) {
     },
   });
   const removed = base?.columns.filter((o) => !cols.some((c) => c.origName === o.name)) ?? [];
-  const marks = useMemo(() => keyMarks(table), [table]);
-
-  const resizer = (width: number, set: (n: number) => void) => (
-    <span
-      className="col-resize"
-      onPointerDown={(e) => {
-        startDrag(e, (dx) => {
-          set(width + dx);
-        });
-      }}
-    />
-  );
 
   return (
     <div className="te-columns stacked">
@@ -171,71 +149,25 @@ export function ColumnsTab(props: ColumnsTabProps) {
           total={cols.length}
           removed={removed}
           onRestore={restore}
+          extra={extra.all}
           propsOpen={propsOpen}
           onProps={() => {
             setPropsOpen(!propsOpen);
           }}
         />
-        <div className="te-scroll">
-          <table
-            className="te-grid"
-            style={{ minWidth: fixedW + nameW + typeW + domainW + defW + descMinW }}
-          >
-            <colgroup>
-              <col style={{ width: dragW }} />
-              <col style={{ width: numW }} />
-              <col style={{ width: keysW }} />
-              <col style={{ width: nameW }} />
-              <col style={{ width: typeW }} />
-              <col style={{ width: domainW }} />
-              <col style={{ width: nullW }} />
-              <col style={{ width: defW }} />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th />
-                <th className="num">#</th>
-                <th title="Ключи: PK — первичный, UQ — уникальный, FK — внешний">Ключ</th>
-                <th>Имя{resizer(nameW, setNameW)}</th>
-                <th>Тип{resizer(typeW, setTypeW)}</th>
-                <th>Домен{resizer(domainW, setDomainW)}</th>
-                <th>NOT NULL</th>
-                <th>По умолчанию{resizer(defW, setDefW)}</th>
-                <th>Описание</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map(({ c, i }) => (
-                <ColumnRow
-                  key={c.origName || `new-${String(i)}`}
-                  c={c}
-                  i={i}
-                  state={columnState(c, base)}
-                  keys={marks.get(c.name)}
-                  selected={i === sel}
-                  dragged={i === dragged}
-                  draggable={q === ''}
-                  h={h}
-                />
-              ))}
-              <tr className="flat te-add">
-                <td colSpan={9}>
-                  <button
-                    type="button"
-                    title="Добавить столбец в конец (Insert — после выбранного)"
-                    onClick={() => {
-                      add();
-                    }}
-                  >
-                    <Icon name="plus" />
-                    Столбец
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <ColumnsGrid
+          info={info}
+          base={base}
+          table={table}
+          rows={shown}
+          selected={sel}
+          dragged={dragged}
+          draggable={q === ''}
+          extra={extra.shown}
+          h={h}
+          onAdd={add}
+          onOpenObject={onOpenObject}
+        />
       </div>
       {menu && (
         <ColumnContextMenu

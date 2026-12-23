@@ -107,3 +107,32 @@ test('the arrows go over the sections of a table', async ({ studio }) => {
   await expect(studio.section('Ограничения')).toBeFocused();
   await expect(studio.button('Первичный ключ')).toBeDisabled();
 });
+
+test('the type of a column is typed in its cell', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  await studio.tree('GOODS').dblclick();
+  const row = page.locator('tr[data-column="1"]');
+  const type = row.locator('td.type input').first();
+  const definition = page.locator('.te-def-text');
+
+  await type.fill('varchar(120)');
+  await page.keyboard.press('Enter');
+  await expect(type).toHaveValue('VARCHAR(120)');
+  await expect(page.locator('tr[data-column="2"] td.type input').first()).toBeFocused();
+
+  // What is not a type changes nothing.
+  await type.fill('varchar(');
+  await expect(type).toHaveClass('bad');
+  await page.keyboard.press('ArrowUp');
+  await expect(type).toHaveValue('VARCHAR(120)');
+
+  await studio.button('Колонки').click();
+  await page.getByText('Collate', { exact: true }).click();
+  await type.focus();
+  await row.getByLabel('Collate').selectOption('UNICODE_CI');
+  await expect(definition).toHaveText('NAME VARCHAR(120) COLLATE UNICODE_CI');
+  await row.getByLabel('Домен').selectOption('D_NAME');
+  await expect(definition).toContainText('NAME D_NAME /* VARCHAR(200)');
+});

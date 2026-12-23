@@ -1,5 +1,10 @@
+import { useState } from 'react';
+
+import { ContextMenu } from '../../shared/ContextMenu';
 import { Icon } from '../../shared/Icon';
+import { menuAt, type MenuPlace } from '../../shared/menuAt';
 import { columnDefinition } from './columnView';
+import { type ExtraColumns, extraTitles } from './extraColumns';
 import type { Column } from './model';
 
 interface ColumnsBarProps {
@@ -10,6 +15,7 @@ interface ColumnsBarProps {
   total: number;
   removed: Column[];
   onRestore: (c: Column) => void;
+  extra: ExtraColumns['all'];
   propsOpen: boolean;
   onProps: () => void;
 }
@@ -18,6 +24,7 @@ interface ColumnsBarProps {
 // column, or the search, then the columns to be dropped and the panel
 // switch.
 export function ColumnsBar(p: ColumnsBarProps) {
+  const [menu, setMenu] = useState<MenuPlace>();
   return (
     <div className="toolbar te-def">
       {p.filter === undefined ? (
@@ -80,6 +87,30 @@ export function ColumnsBar(p: ColumnsBarProps) {
       >
         <Icon name={p.filter === undefined ? 'search' : 'close'} />
       </button>
+      <button
+        type="button"
+        title="Какие колонки показывать"
+        aria-haspopup="menu"
+        onClick={(e) => {
+          setMenu(menuAt(e.currentTarget));
+        }}
+      >
+        Колонки
+        <Icon name="down" size={14} />
+      </button>
+      {menu && (
+        <ContextMenu
+          {...menu}
+          items={p.extra.map((c) => ({
+            label: extraTitles[c.id],
+            hint: c.on ? '✓' : '',
+            onClick: c.toggle,
+          }))}
+          onClose={() => {
+            setMenu(undefined);
+          }}
+        />
+      )}
       <button
         type="button"
         className="te-props-toggle"

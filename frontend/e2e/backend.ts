@@ -264,9 +264,13 @@ export function installBackend(options: BackendOptions) {
       major: 5,
       charset: 'UTF8',
       readOnly: false,
-      types: [],
-      domains: [],
-      charsets: [{ name: 'UTF8', collations: ['UTF8'] }],
+      types: [
+        { name: 'INTEGER', length: false, precision: false, text: false, since: 3 },
+        { name: 'NUMERIC', length: false, precision: true, text: false, since: 3 },
+        { name: 'VARCHAR', length: true, precision: false, text: true, since: 3 },
+      ],
+      domains: [{ name: 'D_NAME', type: { ...typeOf('VARCHAR', 200, 0, 0) } }],
+      charsets: [{ name: 'UTF8', collations: ['UTF8', 'UNICODE_CI'] }],
       tables: ['GOODS', 'STOCK'],
     }),
     RelationDetails: (_conn: string, kind: string, name: string) => ({
