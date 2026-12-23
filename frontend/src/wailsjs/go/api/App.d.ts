@@ -48,6 +48,8 @@ export function Connections():Promise<Array<api.Connection>>;
 
 export function CountOrphans(arg1:string,arg2:string,arg3:string,arg4:Array<string>,arg5:string,arg6:Array<string>):Promise<api.OrphansResult>;
 
+export function CountRows(arg1:string,arg2:string,arg3:string,arg4:string,arg5:Array<api.FilterCond>):Promise<api.CountResult>;
+
 export function Definition(arg1:string,arg2:string,arg3:number):Promise<complete.Definition>;
 
 export function DeleteProfile(arg1:string):Promise<void>;
@@ -75,6 +77,8 @@ export function FilterSQL(arg1:Array<api.FilterCond>):Promise<string>;
 export function ForgetImport(arg1:string,arg2:string):Promise<void>;
 
 export function FormatSQL(arg1:string,arg2:number,arg3:number):Promise<Array<api.TextEdit>>;
+
+export function Grants(arg1:string,arg2:string,arg3:string):Promise<api.ObjectGrants>;
 
 export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEntry>>;
 

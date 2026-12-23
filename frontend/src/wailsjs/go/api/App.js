@@ -74,6 +74,10 @@ export function CountOrphans(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window['go']['api']['App']['CountOrphans'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
+export function CountRows(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['CountRows'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function Definition(arg1, arg2, arg3) {
   return window['go']['api']['App']['Definition'](arg1, arg2, arg3);
 }
@@ -128,6 +132,10 @@ export function ForgetImport(arg1, arg2) {
 
 export function FormatSQL(arg1, arg2, arg3) {
   return window['go']['api']['App']['FormatSQL'](arg1, arg2, arg3);
+}
+
+export function Grants(arg1, arg2, arg3) {
+  return window['go']['api']['App']['Grants'](arg1, arg2, arg3);
 }
 
 export function History(arg1, arg2) {

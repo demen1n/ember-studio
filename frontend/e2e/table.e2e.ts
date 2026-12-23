@@ -136,3 +136,19 @@ test('the type of a column is typed in its cell', async ({ studio }) => {
   await row.getByLabel('Домен').selectOption('D_NAME');
   await expect(definition).toContainText('NAME D_NAME /* VARCHAR(200)');
 });
+
+test('rows are counted when asked, privileges are listed', async ({ studio }) => {
+  await studio.open();
+  await studio.connect('Склад');
+  await studio.tree('GOODS').dblclick();
+  await studio.section('Данные').click();
+  await studio.button('COUNT').click();
+  await expect(studio.page.getByText(/^всего: 1\s234\s567$/)).toBeVisible();
+
+  await studio.section('Права').click();
+  await expect(studio.page.locator('.grants-grid tbody tr')).toHaveText(/R_READ\s*роль\s*SELECT/);
+  await studio.button('Копировать GRANT').click();
+  await expect
+    .poll(() => studio.page.evaluate(() => window.e2e.clipboard.join()))
+    .toContain('GRANT SELECT ON GOODS TO ROLE R_READ');
+});

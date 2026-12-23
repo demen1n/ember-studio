@@ -6,6 +6,7 @@ import { ContextMenu } from '../../shared/ContextMenu';
 import { menuAt, type MenuPlace } from '../../shared/menuAt';
 import { Icon } from '../../shared/Icon';
 import { DdlView } from '../object-editor/DdlView';
+import { GrantsView } from '../object-editor/GrantsView';
 import { DepsView } from '../object-editor/DepsView';
 import { useRelationDetails } from '../object-editor/useRelationDetails';
 import { ApplyDialog } from './ApplyDialog';
@@ -17,7 +18,7 @@ import { TriggersTab } from './TriggersTab';
 import { tableMenu } from './tableMenu';
 import { type TableEvents, useTableEditor } from './useTableEditor';
 
-type Tab = 'columns' | 'constraints' | 'indices' | 'triggers' | 'data' | 'deps' | 'ddl';
+type Tab = 'columns' | 'constraints' | 'indices' | 'triggers' | 'data' | 'deps' | 'grants' | 'ddl';
 
 const tabTitles: Record<Tab, string> = {
   columns: 'Поля',
@@ -26,6 +27,7 @@ const tabTitles: Record<Tab, string> = {
   triggers: 'Триггеры',
   data: 'Данные',
   deps: 'Зависимости',
+  grants: 'Права',
   ddl: 'DDL',
 };
 
@@ -68,7 +70,7 @@ export function TableEditor(props: TableEditorProps) {
   const isNew = base === null;
   const tabs: Tab[] = isNew
     ? ['columns', 'constraints', 'indices']
-    : ['columns', 'constraints', 'indices', 'triggers', 'data', 'deps', 'ddl'];
+    : ['columns', 'constraints', 'indices', 'triggers', 'data', 'deps', 'grants', 'ddl'];
 
   return (
     <div className="table-editor">
@@ -211,6 +213,7 @@ export function TableEditor(props: TableEditorProps) {
             />
           </div>
         )}
+        {tab === 'grants' && base && <GrantsView connId={connId} kind="table" name={base.name} />}
         {tab === 'deps' && base && (
           <DepsView
             connId={connId}

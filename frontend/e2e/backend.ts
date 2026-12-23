@@ -172,6 +172,20 @@ export function installBackend(options: BackendOptions) {
 
   const backend: Record<string, (...args: never[]) => unknown> = {
     Version: () => 'e2e',
+    Cancel: () => null,
+    CountRows: () => ({ rows: 1234567 }),
+    Grants: (): Plain<api.ObjectGrants> => ({
+      rows: [
+        {
+          kind: 'role',
+          grantee: 'R_READ',
+          privileges: ['SELECT'],
+          option: false,
+          grantors: ['SYSDBA'],
+        },
+      ],
+      script: 'GRANT SELECT ON GOODS TO ROLE R_READ;\n',
+    }),
     ObjectDDL: (_conn: string, _kind: string, name: string) => `CREATE TABLE ${name} (ID INTEGER)`,
     Settings: () => ({
       theme: 'light',
