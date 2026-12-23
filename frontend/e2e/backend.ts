@@ -180,8 +180,13 @@ export function installBackend(options: BackendOptions) {
       triggerView: 'text',
       endIdleTx: false,
       panels: {},
+      favorites: [],
+      ...(JSON.parse(sessionStorage.getItem('e2e:settings') ?? '{}') as object),
     }),
-    SaveSettings: () => null,
+    SaveSettings: (settings: unknown) => {
+      sessionStorage.setItem('e2e:settings', JSON.stringify(settings));
+      return null;
+    },
     Profiles: () => profiles,
     Connections: () => [],
     Connect: (id: string) => {

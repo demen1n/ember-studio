@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
@@ -31,6 +31,7 @@ import type { LostTab } from './tabState';
 import { type Doc, docTitle, type Goto, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
 import { useExplorerActions } from './useExplorerActions';
+import { useVisits } from './useVisits';
 
 // OpenRequest asks a workspace to show something: an object found by a search
 // in another one, a new script, a tool, a tab. seq tells requests apart.
@@ -146,10 +147,14 @@ export function Workspace(props: WorkspaceProps) {
   };
 
   const palette = usePalette(!hidden);
-  const showTab = (id: string) => {
-    docs.setActiveId(id);
-    setFocusSeq((n) => n + 1);
-  };
+  const showTab = useCallback(
+    (id: string) => {
+      setActiveId(id);
+      setFocusSeq((n) => n + 1);
+    },
+    [setActiveId],
+  );
+  const go = useVisits(!hidden, docs.docs, active, showTab, openObject);
 
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
@@ -174,7 +179,13 @@ export function Workspace(props: WorkspaceProps) {
             commands={props.commands}
           />
           <ErrorBoundary key={gen} where="explorer" title="Дерево объектов не может быть показано">
-            {() => <ExplorerPanel connId={connection.id} actions={actions} />}
+            {() => (
+              <ExplorerPanel
+                connId={connection.id}
+                profileId={connection.profileId}
+                actions={actions}
+              />
+            )}
           </ErrorBoundary>
         </div>
         <Splitter
@@ -343,6 +354,7 @@ export function Workspace(props: WorkspaceProps) {
       {palette.start !== undefined && (
         <Palette
           connId={connection.id}
+          profileId={connection.profileId}
           start={palette.start}
           commands={commandEntries(
             connection,
@@ -354,6 +366,7 @@ export function Workspace(props: WorkspaceProps) {
               newScript,
               openScript: openScriptFile,
               importData: newImport,
+              go,
               settings: props.onSettings,
               logs: props.onLogs,
               showTab,

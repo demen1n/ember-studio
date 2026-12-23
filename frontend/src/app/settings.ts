@@ -24,6 +24,13 @@ export interface GridFont {
 // a form apart from the body.
 export type TriggerView = 'text' | 'form';
 
+// Favorite is an object kept at hand in the database of a profile.
+export interface Favorite {
+  profile: string; // ID
+  kind: string;
+  name: string;
+}
+
 export interface AppSettings {
   theme: ThemeChoice;
   codeFont: CodeFont;
@@ -32,6 +39,7 @@ export interface AppSettings {
   triggerView: TriggerView;
   endIdleTx: boolean; // roll back transactions without changes when unused
   panels: Record<string, number>;
+  favorites: Favorite[];
 }
 
 export const codeFontSize = { min: 8, max: 40, initial: 14 };
@@ -49,6 +57,7 @@ let current: AppSettings = {
   triggerView: 'text',
   endIdleTx: false,
   panels: {},
+  favorites: [],
 };
 const listeners = new Set<() => void>();
 
@@ -122,6 +131,7 @@ export async function initSettings() {
       endIdleTx: s.endIdleTx,
       triggerView: s.triggerView === 'form' ? 'form' : 'text',
       panels: { ...old.panels, ...s.panels },
+      favorites: s.favorites,
     };
     if (old.keys.length === 0) return;
     await SaveSettings(config.Settings.createFrom(current));

@@ -1696,6 +1696,22 @@ export namespace config {
 	        this.deletes = source["deletes"];
 	    }
 	}
+	export class Favorite {
+	    profile: string;
+	    kind: string;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Favorite(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.profile = source["profile"];
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	    }
+	}
 	export class GridFont {
 	    family: string;
 	    size: number;
@@ -1760,6 +1776,7 @@ export namespace config {
 	    triggerView: string;
 	    endIdleTx: boolean;
 	    panels: Record<string, number>;
+	    favorites: Favorite[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -1774,6 +1791,7 @@ export namespace config {
 	        this.triggerView = source["triggerView"];
 	        this.endIdleTx = source["endIdleTx"];
 	        this.panels = source["panels"];
+	        this.favorites = this.convertValues(source["favorites"], Favorite);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

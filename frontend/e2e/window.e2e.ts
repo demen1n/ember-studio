@@ -67,3 +67,46 @@ test('Ctrl+P opens an object by a part of its name', async ({ studio }) => {
 
   await expect(studio.tab('GOODS')).toHaveAttribute('aria-selected', 'true');
 });
+
+test('Alt+Left and Alt+Right go over the tabs, closed objects too', async ({ studio }) => {
+  await studio.open();
+  await studio.connect('Склад');
+  await studio.tree('GOODS').dblclick();
+  await expect(studio.tab('GOODS')).toHaveAttribute('aria-selected', 'true');
+  await studio.tree('STOCK').dblclick();
+  await expect(studio.tab('STOCK')).toHaveAttribute('aria-selected', 'true');
+  await studio.tab('GOODS').getByTitle('Закрыть').click();
+
+  await studio.tab('STOCK').click();
+  await studio.page.keyboard.press('Alt+ArrowLeft');
+  await expect(studio.tab('GOODS')).toHaveAttribute('aria-selected', 'true');
+  await studio.page.keyboard.press('Alt+ArrowLeft');
+  await expect(studio.tab('SQL').first()).toHaveAttribute('aria-selected', 'true');
+  await studio.page.keyboard.press('Alt+ArrowRight');
+  await studio.page.keyboard.press('Alt+ArrowRight');
+  await expect(studio.tab('STOCK')).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a favorite is at the top of the tree, after a restart too', async ({ studio }) => {
+  await studio.open();
+  await studio.connect('Склад');
+  await studio.tree('STOCK').click({ button: 'right' });
+  await studio.page.getByRole('menuitem', { name: 'Добавить в избранное' }).click();
+
+  const group = studio.page.locator('.tree > div').first();
+  await expect(group).toContainText(/Избранное.*STOCK/);
+  await expect.poll(async () => (await studio.calls('SaveSettings')).length).toBeGreaterThan(0);
+
+  await studio.page.reload();
+  await studio.connect('Склад');
+  await expect(group).toContainText(/Избранное.*STOCK/);
+
+  // In the palette it goes before the others.
+  await studio.page.keyboard.press('Control+KeyP');
+  await expect(studio.page.getByRole('option').first()).toContainText('STOCK');
+  await studio.page.keyboard.press('Escape');
+
+  await group.locator('.tree-children .tree-node').click({ button: 'right' });
+  await studio.page.getByRole('menuitem', { name: 'Убрать из избранного' }).click();
+  await expect(group).not.toContainText('Избранное');
+});

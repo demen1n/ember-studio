@@ -1,14 +1,17 @@
 import { ExplorerTree, type ExplorerActions } from './ExplorerTree';
 import { useExplorer } from './useExplorer';
+import { useFavorites } from './useFavorites';
 import { Icon } from '../../shared/Icon';
 
 interface ExplorerPanelProps {
   connId: string;
+  profileId: string;
   actions: Omit<ExplorerActions, 'refresh'>;
 }
 
-export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
-  const ex = useExplorer(connId);
+export function ExplorerPanel({ connId, profileId, actions }: ExplorerPanelProps) {
+  const { favorites, toggle } = useFavorites(profileId);
+  const ex = useExplorer(connId, favorites);
 
   return (
     <aside className="explorer">
@@ -47,6 +50,8 @@ export function ExplorerPanel({ connId, actions }: ExplorerPanelProps) {
         connId={connId}
         revision={ex.revision}
         groups={ex.groups}
+        favorites={favorites}
+        onFavorite={toggle}
         filtering={ex.filter !== ''}
         actions={{ ...actions, refresh: () => void ex.refresh() }}
       />

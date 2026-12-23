@@ -15,7 +15,7 @@ test('objectEntries: objects and routines of packages', () => {
       },
     ],
   });
-  const got = objectEntries(tree, open);
+  const got = objectEntries(tree, [], open);
   expect(got.map((e) => [e.label, e.detail, e.last ?? false])).toEqual([
     ['T_BI', 'триггер, CLIENTS', false],
     ['PK', 'пакет', true],

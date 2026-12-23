@@ -5,11 +5,13 @@ import { Icon } from '../../shared/Icon';
 import { kindIcon } from '../../shared/kindIcon';
 import { Explorer } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
+import { useFavorites } from '../explorer/useFavorites';
 import { objectEntries } from './entries';
 import { best, type Entry } from './rank';
 
 interface PaletteProps {
   connId: string;
+  profileId: string;
   start: string; // ">" for commands
   commands: Entry[];
   onOpenObject: (kind: string, name: string) => void;
@@ -20,7 +22,15 @@ const maxShown = 100;
 
 // Palette finds an object of the database by a part of its name and, after
 // ">", a command or an open tab.
-export function Palette({ connId, start, commands, onOpenObject, onClose }: PaletteProps) {
+export function Palette({
+  connId,
+  profileId,
+  start,
+  commands,
+  onOpenObject,
+  onClose,
+}: PaletteProps) {
+  const { favorites } = useFavorites(profileId);
   const [text, setText] = useState(start);
   const [chosen, setChosen] = useState(0);
   const [tree, setTree] = useState<api.Explorer>();
@@ -44,8 +54,8 @@ export function Palette({ connId, start, commands, onOpenObject, onClose }: Pale
 
   const isCommand = text.startsWith('>');
   const objects = useMemo(
-    () => (tree ? objectEntries(tree, onOpenObject) : []),
-    [tree, onOpenObject],
+    () => (tree ? objectEntries(tree, favorites, onOpenObject) : []),
+    [tree, favorites, onOpenObject],
   );
   const shown = useMemo(
     () => best(isCommand ? commands : objects, isCommand ? text.slice(1) : text, maxShown),

@@ -8,6 +8,7 @@ export interface WorkspaceCommands {
   newScript: () => void;
   openScript: () => void;
   importData: () => void;
+  go: (by: -1 | 1) => void; // over the tabs shown before
   settings: () => void;
   logs: () => void;
   showTab: (id: string) => void;
@@ -35,6 +36,22 @@ export function commandEntries(
     c('Новый скрипт', cmd.newScript),
     c('Открыть скрипт из файла…', cmd.openScript),
     c('Импорт данных в таблицу…', cmd.importData),
+    c(
+      'Назад',
+      () => {
+        cmd.go(-1);
+      },
+      '',
+      'Alt+←',
+    ),
+    c(
+      'Вперёд',
+      () => {
+        cmd.go(1);
+      },
+      '',
+      'Alt+→',
+    ),
     ...connectionItems(conn, busy, conns)
       .filter((i) => !i.disabled)
       .map((i) => c(i.label, i.onClick, conn.name, i.hint)),
