@@ -120,8 +120,8 @@ func (l *loader) load(ctx context.Context) (*Schema, error) {
 }
 
 // each runs query and calls scan for every row.
-func (l *loader) each(ctx context.Context, query string, scan func(*sql.Rows) error) error {
-	rows, err := l.q.QueryContext(ctx, query)
+func (l *loader) each(ctx context.Context, query string, scan func(*sql.Rows) error, args ...any) error {
+	rows, err := l.q.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}

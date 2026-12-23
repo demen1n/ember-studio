@@ -6,6 +6,7 @@ import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
 import type { Goto } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
+import { GrantsView } from '../object-editor/GrantsView';
 import { DepsView } from '../object-editor/DepsView';
 import { HistoryView } from '../history/HistoryView';
 import { TriggerFormView } from './TriggerFormView';
@@ -25,6 +26,7 @@ interface RoutineEditorProps {
 }
 
 const depsTab = -1;
+const grantsTab = -3;
 const historyTab = -2;
 
 // RoutineEditor edits and compiles a procedure, function, package or trigger.
@@ -127,6 +129,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
             label: base.trigger && !r.form ? 'Триггер' : p.title,
           })),
           { id: depsTab, label: 'Зависимости' },
+          ...(kind === 'trigger' ? [] : [{ id: grantsTab, label: 'Права' }]),
           { id: historyTab, label: 'История' },
         ]}
         active={tab}
@@ -151,6 +154,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
             />
           </div>
         ))}
+        {tab === grantsTab && <GrantsView connId={connId} kind={kind} name={base.name} />}
         {tab === depsTab && (
           <DepsView
             connId={connId}

@@ -1,6 +1,6 @@
 import type { ColDef, GridApi, RowClassRules } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 
 import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
@@ -47,6 +47,7 @@ interface DataGridProps {
   onSort?: (keys: SortKey[]) => void; // server-side order; none without it
   onReload: () => void;
   totals?: TotalsView;
+  count?: ReactNode; // beside the number of rows read
   txOpen?: boolean; // the data tab of a table shows and ends its transaction
 }
 
@@ -55,7 +56,7 @@ const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);
 // DataGrid shows a result and edits it: cells, new rows, deleted rows,
 // NULL and long text. Changes are marked until they are saved.
 export function DataGrid(props: DataGridProps) {
-  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen, totals } = props;
+  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen, totals, count } = props;
   const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
   const root = useRef<HTMLDivElement>(null);
@@ -342,6 +343,7 @@ export function DataGrid(props: DataGridProps) {
             Ещё 200
           </button>
         )}
+        {count}
         {totals?.on && totals.busy && <span>Итоги считаются…</span>}
         {totals?.on && totals.error && <span className="status-error">{totals.error}</span>}
         <span className="grow" />

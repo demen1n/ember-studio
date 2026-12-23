@@ -256,6 +256,38 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class CountResult {
+	    rows: any;
+	    error?: SQLError;
+	
+	    static createFrom(source: any = {}) {
+	        return new CountResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rows = source["rows"];
+	        this.error = this.convertValues(source["error"], SQLError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class DataColumn {
 	    field: string;
 	    editable: boolean;
@@ -607,6 +639,26 @@ export namespace api {
 	        this.value = source["value"];
 	    }
 	}
+	export class GrantRow {
+	    kind: string;
+	    grantee: string;
+	    privileges: string[];
+	    option: boolean;
+	    grantors: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new GrantRow(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.grantee = source["grantee"];
+	        this.privileges = source["privileges"];
+	        this.option = source["option"];
+	        this.grantors = source["grantors"];
+	    }
+	}
 	export class HistoryPlan {
 	    create: boolean;
 	    sql: string;
@@ -732,6 +784,38 @@ export namespace api {
 	        this.more = source["more"];
 	        this.current = source["current"];
 	        this.error = this.convertValues(source["error"], SQLError);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class ObjectGrants {
+	    rows: GrantRow[];
+	    script: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ObjectGrants(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.rows = this.convertValues(source["rows"], GrantRow);
+	        this.script = source["script"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

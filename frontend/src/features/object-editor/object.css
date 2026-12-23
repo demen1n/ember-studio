@@ -14,3 +14,17 @@
   flex: 1;
   min-height: 0;
 }
+
+.grants-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.grants-grid td {
+  user-select: text;
+}
+
+.grants-grid :is(td, th):first-child {
+  padding-left: var(--s-12);
+}

@@ -5,19 +5,21 @@ import { ResultGrid, type Row } from '../results/ResultGrid';
 import { TriggersTab } from '../table-editor/TriggersTab';
 import { fieldColumns } from './columns';
 import { DdlView } from './DdlView';
+import { GrantsView } from './GrantsView';
 import { DepsView } from './DepsView';
 import { useRelationDetails } from './useRelationDetails';
 
-type Tab = 'fields' | 'triggers' | 'deps' | 'ddl';
+type Tab = 'fields' | 'triggers' | 'deps' | 'grants' | 'ddl';
 
 const tabTitles: Record<Tab, string> = {
   fields: 'Поля',
   triggers: 'Триггеры',
   deps: 'Зависимости',
+  grants: 'Права',
   ddl: 'DDL',
 };
 
-const tabs: Tab[] = ['fields', 'triggers', 'deps', 'ddl'];
+const tabs: Tab[] = ['fields', 'triggers', 'deps', 'grants', 'ddl'];
 
 interface RelationCardProps {
   connId: string;
@@ -54,6 +56,7 @@ export function RelationCard({ connId, name, onOpenObject }: RelationCardProps) 
         {details && tab === 'triggers' && (
           <TriggersTab connId={connId} list={details.triggers} onOpen={onOpenObject} />
         )}
+        {tab === 'grants' && <GrantsView connId={connId} kind="view" name={name} />}
         {tab === 'deps' && (
           <DepsView connId={connId} kind="view" name={name} revision="" onOpen={onOpenObject} />
         )}

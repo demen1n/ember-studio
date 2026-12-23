@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,48 +68,98 @@ func (l *loader) loadGrants(ctx context.Context, s *Schema) error {
 	if !l.bodies {
 		return nil
 	}
-	system := map[string]string{}
-	err := l.each(ctx, `select rdb$type, trim(rdb$type_name) from rdb$types where rdb$field_name = 'RDB$SYSTEM_PRIVILEGES'`,
-		func(r *sql.Rows) error {
-			var (
-				code int64
-				name string
-			)
-			if err := r.Scan(&code, &name); err != nil {
-				return err
-			}
-			system[strconv.FormatInt(code, 10)] = name
-			return nil
-		})
+	r := grantReader{schema: s}
+	if err := l.each(ctx, systemPrivilegesSQL, r.readSystem); err != nil {
+		return err
+	}
+	if err := l.each(ctx, grantsSQL, r.read); err != nil {
+		return err
+	}
+	s.Grants = append(s.Grants, r.grants...)
+	return nil
+}
+
+const (
+	systemPrivilegesSQL = `select rdb$type, trim(rdb$type_name) from rdb$types
+ where rdb$field_name = 'RDB$SYSTEM_PRIVILEGES'`
+	grantsSQL = `select trim(rdb$user), rdb$user_type, trim(rdb$grantor), trim(rdb$privilege),
+       coalesce(rdb$grant_option, 0), trim(rdb$relation_name), rdb$object_type, trim(rdb$field_name)
+  from rdb$user_privileges
+ where rdb$grantor is not null and not (rdb$user_type = 8 and rdb$user = rdb$grantor)`
+)
+
+// GrantsOn reads the privileges on one object from the server, in the order
+// of CompareGrants.
+func (s *Schema) GrantsOn(ctx context.Context, q Querier, kind Kind, name string) ([]Grant, error) {
+	var types []any
+	for code, k := range grantObjectKinds {
+		if k == kind || k == KindTable && kind == KindView {
+			types = append(types, code)
+		}
+	}
+	if len(types) == 0 {
+		return nil, fmt.Errorf("%w: privileges on %s", ErrNotEditable, kind)
+	}
+	l := loader{q: q}
+	r := grantReader{schema: s}
+	if err := l.each(ctx, systemPrivilegesSQL, r.readSystem); err != nil {
+		return nil, fmt.Errorf("system privileges: %w", err)
+	}
+	in := strings.Repeat(",?", len(types))[1:]
+	err := l.each(ctx, grantsSQL+" and rdb$relation_name = ? and rdb$object_type in ("+in+")", r.read,
+		append([]any{name}, types...)...)
+	if err != nil {
+		return nil, fmt.Errorf("privileges: %w", err)
+	}
+	slices.SortFunc(r.grants, CompareGrants)
+	return r.grants, nil
+}
+
+// grantReader turns the rows of systemPrivilegesSQL and grantsSQL into
+// grants.
+type grantReader struct {
+	schema *Schema
+	system map[string]string // system privileges by code
+	grants []Grant
+}
+
+func (gr *grantReader) readSystem(r *sql.Rows) error {
+	var (
+		code int64
+		name string
+	)
+	if err := r.Scan(&code, &name); err != nil {
+		return err
+	}
+	if gr.system == nil {
+		gr.system = map[string]string{}
+	}
+	gr.system[strconv.FormatInt(code, 10)] = name
+	return nil
+}
+
+func (gr *grantReader) read(r *sql.Rows) error {
+	var (
+		g                       Grant
+		granteeType, objectType int64
+		option                  int64
+		privilege               string
+		field                   sql.NullString
+	)
+	err := r.Scan(&g.Grantee, &granteeType, &g.Grantor, &privilege, &option, &g.Object, &objectType, &field)
 	if err != nil {
 		return err
 	}
-	return l.each(ctx, `select trim(rdb$user), rdb$user_type, trim(rdb$grantor), trim(rdb$privilege),
-       coalesce(rdb$grant_option, 0), trim(rdb$relation_name), rdb$object_type, trim(rdb$field_name)
-  from rdb$user_privileges
- where rdb$grantor is not null and not (rdb$user_type = 8 and rdb$user = rdb$grantor)`, func(r *sql.Rows) error {
-		var (
-			g                       Grant
-			granteeType, objectType int64
-			option                  int64
-			privilege               string
-			field                   sql.NullString
-		)
-		err := r.Scan(&g.Grantee, &granteeType, &g.Grantor, &privilege, &option, &g.Object, &objectType, &field)
-		if err != nil {
-			return err
-		}
-		g.Option = option != 0
-		g.GranteeKind = granteeKinds[granteeType]
-		if g.GranteeKind == KindSystemPrivilege {
-			g.Grantee = system[g.Grantee]
-		}
-		if !g.setObject(s, objectType, privilege, field.String) || g.GranteeKind == "" || g.Grantee == "" {
-			return nil // UNIX groups, usage of domains and the like
-		}
-		s.Grants = append(s.Grants, g)
-		return nil
-	})
+	g.Option = option != 0
+	g.GranteeKind = granteeKinds[granteeType]
+	if g.GranteeKind == KindSystemPrivilege {
+		g.Grantee = gr.system[g.Grantee]
+	}
+	if !g.setObject(gr.schema, objectType, privilege, field.String) || g.GranteeKind == "" || g.Grantee == "" {
+		return nil // UNIX groups, usage of domains and the like
+	}
+	gr.grants = append(gr.grants, g)
+	return nil
 }
 
 // setObject decodes what is granted; false for what is not supported.
@@ -166,7 +217,7 @@ func (g *Grant) GranteeSQL() string {
 // GrantScript renders GRANT statements; grants must be in the order of
 // CompareGrants for those of one object to share a statement.
 func GrantScript(grants []Grant) []string {
-	groups := grantGroups(grants)
+	groups := GrantGroups(grants)
 	out := make([]string, 0, len(groups))
 	for _, group := range groups {
 		g := group[0]
@@ -185,7 +236,7 @@ func GrantScript(grants []Grant) []string {
 // RevokeScript renders REVOKE statements for grants in the order of
 // CompareGrants.
 func RevokeScript(grants []Grant) []string {
-	groups := grantGroups(grants)
+	groups := GrantGroups(grants)
 	out := make([]string, 0, len(groups))
 	for _, group := range groups {
 		out = append(out, "REVOKE "+grantedSQL(group, false)+" FROM "+group[0].GranteeSQL())
@@ -193,9 +244,9 @@ func RevokeScript(grants []Grant) []string {
 	return out
 }
 
-// grantGroups splits grants into those that fit one statement: the
+// GrantGroups splits grants into those that fit one statement: the
 // privileges of a grantee on an object. Roles and DDL go one by one.
-func grantGroups(grants []Grant) [][]Grant {
+func GrantGroups(grants []Grant) [][]Grant {
 	var out [][]Grant
 	for i, g := range grants {
 		if i > 0 && g.ObjectKind != KindRole && g.ObjectKind != KindDDL {
@@ -228,11 +279,12 @@ func grantedSQL(group []Grant, grant bool) string {
 	if g.ObjectKind != KindTable && g.ObjectKind != KindView {
 		on = dropWords[g.ObjectKind] + " "
 	}
-	return privilegeList(group) + " ON " + on + q(g.Object)
+	return strings.Join(PrivilegeList(group), ", ") + " ON " + on + q(g.Object)
 }
 
-// privilegeList renders "SELECT, UPDATE (A, B)".
-func privilegeList(group []Grant) string {
+// PrivilegeList renders the privileges of a group: SELECT, UPDATE (A, B).
+// One granted by several people is listed once.
+func PrivilegeList(group []Grant) []string {
 	var out []string
 	for i := 0; i < len(group); {
 		p := group[i].Privilege
@@ -245,7 +297,7 @@ func privilegeList(group []Grant) string {
 		for ; i < len(group) && group[i].Privilege == p && group[i].Field != ""; i++ {
 			fields = append(fields, q(group[i].Field))
 		}
-		out = append(out, p+" ("+strings.Join(fields, ", ")+")")
+		out = append(out, p+" ("+strings.Join(slices.Compact(fields), ", ")+")")
 	}
-	return strings.Join(slices.Compact(out), ", ")
+	return slices.Compact(out)
 }

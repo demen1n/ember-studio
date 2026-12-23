@@ -10,6 +10,7 @@ import { DataGrid } from '../data-editor/DataGrid';
 import type { SortKey } from '../data-editor/model';
 import { useDataEditor } from '../data-editor/useDataEditor';
 import { useTxLost } from '../../shared/useTxLost';
+import { RowCount } from './RowCount';
 import { type Counted, useTableTotals } from './useTableTotals';
 
 interface Query {
@@ -200,6 +201,14 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
                 requery({ order });
               }}
               onReload={load}
+              count={
+                <RowCount
+                  connId={connId}
+                  docId={`${dataDoc}-count`}
+                  table={table}
+                  of={active && !loading ? shown : undefined}
+                />
+              }
               totals={{
                 ...totals,
                 on: withTotals,

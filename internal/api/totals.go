@@ -25,48 +25,98 @@ type TotalsResult struct {
 }
 
 // TableTotals counts the totals of the rows the data tab shows with the
-// same conditions, all of them and not only those read. It has a
-// transaction of its own that ends at once: docID names it for Cancel and
-// CloseDoc and cannot be a query tab, see ErrOwnDoc.
+// same conditions, all of them and not only those read. See aggregate for
+// docID.
 func (a *App) TableTotals(connID, docID, table, where string, filter []FilterCond) (_ TotalsResult, err error) {
 	sp := a.op("data.totals", connID)
 	defer func() { sp.End(err, errAttrs) }()
-	if strings.Contains(docID, "/") {
-		return TotalsResult{}, ErrOwnDoc
-	}
-	sess, err := a.session(connID)
-	if err != nil {
-		return TotalsResult{}, err
-	}
-	s, err := a.schema(connID, false)
-	if err != nil {
-		return TotalsResult{}, err
-	}
-	t, ok := s.Table(table)
-	if !ok {
-		return TotalsResult{}, fmt.Errorf("%s: %w", table, ErrNotTable)
-	}
-	cond, err := whereSQL(where, filter)
+	t, err := a.table(connID, table)
 	if err != nil {
 		return TotalsResult{}, err
 	}
 	res := TotalsResult{Columns: make([]ColumnTotals, len(t.Fields))}
 	items, cells := totalItems(t, res.Columns)
+	row, sqlErr, err := a.aggregate(connID, docID, t, items, where, filter)
+	if err != nil {
+		return TotalsResult{}, err
+	}
+	res.Error = sqlErr
+	if row != nil {
+		for i, cell := range cells {
+			*cell = row[i]
+		}
+	}
+	return res, nil
+}
+
+// CountResult is the outcome of CountRows.
+type CountResult struct {
+	Rows  any       `json:"rows"`
+	Error *SQLError `json:"error"`
+}
+
+// CountRows counts the rows of a table that meet the conditions of the data
+// tab. See aggregate for docID.
+func (a *App) CountRows(connID, docID, table, where string, filter []FilterCond) (_ CountResult, err error) {
+	sp := a.op("data.count", connID)
+	defer func() { sp.End(err, errAttrs) }()
+	t, err := a.table(connID, table)
+	if err != nil {
+		return CountResult{}, err
+	}
+	row, sqlErr, err := a.aggregate(connID, docID, t, []string{"COUNT(*)"}, where, filter)
+	if err != nil {
+		return CountResult{}, err
+	}
+	res := CountResult{Error: sqlErr}
+	if row != nil {
+		res.Rows = row[0]
+	}
+	return res, nil
+}
+
+// table finds a table or a view in the metadata.
+func (a *App) table(connID, name string) (*meta.Table, error) {
+	s, err := a.schema(connID, false)
+	if err != nil {
+		return nil, err
+	}
+	t, ok := s.Table(name)
+	if !ok {
+		return nil, fmt.Errorf("%s: %w", name, ErrNotTable)
+	}
+	return t, nil
+}
+
+// aggregate runs a query of one row over a table. It has a transaction of
+// its own that ends at once: docID names it for Cancel and CloseDoc and
+// cannot be a query tab, see ErrOwnDoc.
+func (a *App) aggregate(
+	connID, docID string, t *meta.Table, items []string, where string, filter []FilterCond,
+) ([]any, *SQLError, error) {
+	if strings.Contains(docID, "/") {
+		return nil, nil, ErrOwnDoc
+	}
+	sess, err := a.session(connID)
+	if err != nil {
+		return nil, nil, err
+	}
+	cond, err := whereSQL(where, filter)
+	if err != nil {
+		return nil, nil, err
+	}
 	sql := "SELECT " + strings.Join(items, ", ") + "\nFROM " + fbtypes.QuoteIdent(t.Name) + cond
 
 	d, tab := sess.doc(docID)
 	defer d.Rollback() //nolint:errcheck // nothing was changed
 	r, err := d.Execute(tab, sql, nil, 1)
 	if err != nil {
-		res.Error = sqlError(err, sql, isUTF8(sess.conn.Charset()))
-		return res, nil
+		return nil, sqlError(err, sql, isUTF8(sess.conn.Charset())), nil
 	}
-	if len(r.Rows) == 1 {
-		for i, cell := range cells {
-			*cell = r.Rows[0][i]
-		}
+	if len(r.Rows) != 1 {
+		return nil, nil, nil
 	}
-	return res, nil
+	return r.Rows[0], nil, nil
 }
 
 // totalItems lists the aggregates of every column and where their values
