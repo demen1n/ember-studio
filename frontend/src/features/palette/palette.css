@@ -3,10 +3,10 @@
 }
 
 .modal.palette {
-  width: min(640px, 92vw);
+  width: min(calc(var(--px) * 640), 92vw);
   max-height: 70vh;
   margin-top: 10vh;
-  padding: 8px;
+  padding: var(--s-8);
 }
 
 .palette ul {
@@ -19,10 +19,10 @@
 
 .palette li {
   display: flex;
-  gap: 8px;
+  gap: var(--s-8);
   align-items: center;
-  padding: 3px 8px;
-  border-radius: 3px;
+  padding: var(--s-4) var(--s-8);
+  border-radius: var(--r);
   white-space: nowrap;
 }
 

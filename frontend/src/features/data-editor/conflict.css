@@ -1,21 +1,21 @@
 .modal.conflict-modal {
-  width: min(900px, 90vw);
+  width: min(calc(var(--px) * 900), 90vw);
   max-width: none;
 }
 
 .conflict-list {
   max-height: 50vh;
-  margin: 8px 0;
+  margin: var(--s-8) 0;
   overflow: auto;
 }
 
 .conflict-list section {
-  margin-bottom: 12px;
+  margin-bottom: var(--s-12);
 }
 
 .conflict-head {
   display: flex;
-  gap: 8px;
+  gap: var(--s-8);
   align-items: center;
 }
 
@@ -30,7 +30,7 @@
 }
 
 .conflict-value {
-  max-height: 120px;
+  max-height: calc(var(--px) * 120);
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

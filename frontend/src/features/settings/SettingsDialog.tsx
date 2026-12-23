@@ -13,11 +13,13 @@ import {
   codeFontSize,
   defaultFonts,
   gridFontSize,
+  interfaceScale,
   updateSettings,
   useDateFormat,
   useSettings,
 } from '../../app/settings';
 import { asDateFormat, showDate } from '../results/dates';
+import { scales } from '../../app/scale';
 import type { ThemeChoice } from '../../app/settings';
 import { setThemeChoice, useThemeChoice } from '../../app/theme';
 import { FontFamilyField } from './FontFamilyField';
@@ -60,6 +62,7 @@ interface SettingsDialogProps {
 
 export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
   const theme = useThemeChoice();
+  const scale = useSettings((s) => s.scale);
   const code = useCodeFont();
   const grid = useGridFont();
   const gridCss = useGridFontCss();
@@ -84,6 +87,21 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
               <option value="system">Как в системе</option>
               <option value="light">Светлая</option>
               <option value="dark">Тёмная</option>
+            </select>
+          </label>
+          <label title="Размер текста, кнопок и отступов. У кода и таблиц с данными свой размер шрифта, ниже">
+            Масштаб интерфейса
+            <select
+              value={scale}
+              onChange={(e) => {
+                updateSettings({ scale: Number(e.target.value) });
+              }}
+            >
+              {scales.map((n) => (
+                <option key={n} value={n}>
+                  {n} %
+                </option>
+              ))}
             </select>
           </label>
         </fieldset>
@@ -206,7 +224,12 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
             type="button"
             onClick={() => {
               setCustom(false);
-              updateSettings({ ...defaultFonts, dateFormat: 'dmy', endIdleTx: false });
+              updateSettings({
+                ...defaultFonts,
+                scale: interfaceScale.initial,
+                dateFormat: 'dmy',
+                endIdleTx: false,
+              });
             }}
           >
             По умолчанию

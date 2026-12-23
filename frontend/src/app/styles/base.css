@@ -7,7 +7,7 @@ body,
   color: var(--text);
   --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-family: var(--font-ui);
-  font-size: 13px;
+  font-size: var(--fs-text);
   scrollbar-color: var(--faint) transparent;
 }
 
@@ -21,11 +21,11 @@ select {
 input,
 select {
   box-sizing: border-box;
-  height: 26px;
+  height: var(--h-control);
   background: var(--input-bg);
   border: 1px solid var(--control-border);
-  border-radius: 4px;
-  padding: 2px 7px;
+  border-radius: var(--r);
+  padding: var(--s-2) var(--s-8);
 }
 
 input::placeholder {
@@ -33,10 +33,10 @@ input::placeholder {
 }
 
 select:not([multiple]) {
-  padding-right: 22px;
+  padding-right: var(--s-24);
   appearance: none;
   background-image: var(--chevron);
-  background-position: right 4px center;
+  background-position: right calc(var(--px) * 4) center;
   background-repeat: no-repeat;
 }
 
@@ -46,8 +46,8 @@ select[multiple] {
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 14px;
-  height: 14px;
+  width: calc(var(--px) * 14);
+  height: calc(var(--px) * 14);
   margin: 0;
   accent-color: var(--focus);
 }
@@ -61,13 +61,13 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--s-4);
   box-sizing: border-box;
-  min-height: 26px;
+  min-height: var(--h-control);
   background: var(--button-bg);
   border: 1px solid var(--control-border);
-  border-radius: 4px;
-  padding: 2px 10px;
+  border-radius: var(--r);
+  padding: var(--s-2) var(--s-12);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -97,7 +97,7 @@ button:hover:not(:disabled) {
     .history-actions
   )
   button:not(.primary, .danger, .link) {
-  padding: 2px 7px;
+  padding: var(--s-2) var(--s-8);
   background-color: transparent;
   border-color: transparent;
 }
@@ -105,7 +105,7 @@ button:hover:not(:disabled) {
 :where(.sql-toolbar, .data-toolbar, .routine-toolbar, .te-line, .te-actions, .te-def, .te-add)
   button
   > .icon-svg {
-  margin-left: -2px;
+  margin-left: calc(var(--s-2) * -1);
 }
 
 button.primary {
@@ -170,7 +170,7 @@ button {
 }
 
 .error-banner {
-  padding: 6px 12px;
+  padding: var(--s-6) var(--s-12);
   background: var(--error-bg);
   color: var(--error);
   cursor: pointer;
@@ -195,10 +195,10 @@ button {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  max-width: 720px;
+  gap: var(--s-8);
+  max-width: calc(var(--px) * 720);
   max-height: 100%;
-  padding: 24px;
+  padding: var(--s-24);
   overflow: auto;
 }
 
@@ -207,7 +207,7 @@ button {
 }
 
 .crashed-text {
-  padding: 6px 12px;
+  padding: var(--s-6) var(--s-12);
   background: var(--error-bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -219,12 +219,12 @@ button {
 .env-badge {
   display: inline-block;
   box-sizing: border-box;
-  min-width: 40px;
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 11px;
+  min-width: calc(var(--px) * 40);
+  padding: 1px var(--s-4);
+  border-radius: var(--r);
+  font-size: var(--fs-small);
   font-weight: 600;
-  line-height: 14px;
+  line-height: calc(var(--px) * 14);
   text-align: center;
 }
 

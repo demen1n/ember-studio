@@ -1800,6 +1800,7 @@ export namespace config {
 	}
 	export class Settings {
 	    theme: string;
+	    scale: number;
 	    codeFont: CodeFont;
 	    gridFont: GridFont;
 	    dateFormat: string;
@@ -1816,6 +1817,7 @@ export namespace config {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.theme = source["theme"];
+	        this.scale = source["scale"];
 	        this.codeFont = this.convertValues(source["codeFont"], CodeFont);
 	        this.gridFont = this.convertValues(source["gridFont"], GridFont);
 	        this.dateFormat = source["dateFormat"];

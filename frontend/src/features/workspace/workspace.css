@@ -37,7 +37,7 @@
 .doc-tabs {
   display: flex;
   flex: none;
-  height: 34px;
+  height: var(--h-bar);
   box-sizing: border-box;
   background: var(--chrome);
   border-bottom: 1px solid var(--border);
@@ -51,7 +51,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 var(--s-12);
   font-weight: 700;
   color: var(--on-solid);
   background: var(--prod);
@@ -84,10 +84,10 @@
 .doc-tab {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-6);
   box-sizing: border-box;
-  max-width: 240px;
-  padding: 0 5px 0 9px;
+  max-width: calc(var(--px) * 240);
+  padding: 0 var(--s-4) 0 var(--s-8);
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
@@ -115,8 +115,8 @@
 .doc-tab button,
 .query-tab button {
   flex: none;
-  min-height: 18px;
-  padding: 0 2px;
+  min-height: calc(var(--px) * 18);
+  padding: 0 var(--s-2);
   background: none;
   border: none;
   color: var(--muted);
@@ -133,13 +133,13 @@
 .empty-actions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 300px;
+  gap: var(--s-8);
+  width: calc(var(--px) * 300);
 }
 
 .empty-actions button {
   justify-content: space-between;
-  padding: 7px 12px;
+  padding: var(--s-8) var(--s-12);
 }
 
 .empty-actions kbd {

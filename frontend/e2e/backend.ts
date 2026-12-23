@@ -174,6 +174,7 @@ export function installBackend(options: BackendOptions) {
     Version: () => 'e2e',
     Settings: () => ({
       theme: 'light',
+      scale: 0,
       codeFont: { family: '', size: 14, ligatures: false },
       gridFont: { family: '', size: 12 },
       dateFormat: 'dmy',

@@ -14,18 +14,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-height: 23px;
-  padding: 0 8px;
+  gap: var(--s-8);
+  min-height: var(--h-control);
+  padding: 0 var(--s-8);
   border-top: 1px solid var(--row-border);
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
 .query-grid-footer .confirm {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-6);
   color: inherit;
 }
 
@@ -44,20 +44,20 @@
 .query-grid-footer .grid-font {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--s-2);
 }
 
 .query-grid-footer .grid-font button {
-  padding: 0 5px;
+  padding: 0 var(--s-4);
 }
 
 .query-grid-footer button {
-  min-height: 20px;
+  min-height: calc(var(--px) * 20);
 }
 
 .cell-blob {
   min-height: 0;
-  padding: 0 4px;
+  padding: 0 var(--s-4);
   background: none;
   border: none;
   color: var(--link);
@@ -78,10 +78,10 @@
 .filter-panel {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s-8);
   box-sizing: border-box;
-  width: min(440px, 50%);
-  padding: 4px 6px;
+  width: min(calc(var(--px) * 440), 50%);
+  padding: var(--s-4) var(--s-6);
   overflow: auto;
   border-left: 1px solid var(--border);
 }
@@ -91,12 +91,12 @@
   flex: none;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .filter-cond {
   display: flex;
-  gap: 4px;
+  gap: var(--s-4);
   width: 100%;
 }
 
@@ -107,7 +107,7 @@
 }
 
 .filter-cond .join {
-  flex: 0 0 56px;
+  flex: 0 0 calc(var(--px) * 56);
 }
 
 .filter-cond input.bad {
@@ -117,7 +117,7 @@
 .filter-where {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--s-6);
   min-width: 0;
 }
 
@@ -131,7 +131,7 @@
 .cell-total {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .cell-total .value {
@@ -142,7 +142,7 @@
 
 .cell-total select {
   height: auto;
-  padding: 0 14px 0 0;
+  padding: 0 var(--s-12) 0 0;
   background: var(--chevron) right center / 12px no-repeat;
   border: none;
   color: var(--muted);
@@ -166,7 +166,7 @@
 .cell-lookup {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .cell-lookup .value {
@@ -179,7 +179,7 @@
 .cell-lookup button {
   display: flex;
   min-height: 0;
-  padding: 0 4px;
+  padding: 0 var(--s-4);
   background: none;
   border: none;
   color: var(--link);
@@ -198,7 +198,7 @@
 
 .lookup-line {
   display: flex;
-  gap: 6px;
+  gap: var(--s-6);
 }
 
 .lookup-line .grow {
@@ -227,13 +227,13 @@
 
 .param-row {
   display: grid;
-  grid-template-columns: 110px 1fr auto;
+  grid-template-columns: calc(var(--px) * 110) 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-8);
 }
 
 .null-switch {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--s-4);
 }

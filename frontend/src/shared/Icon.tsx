@@ -88,12 +88,17 @@ const paths = {
 
 export type IconName = keyof typeof paths;
 
+// sized follows the scale of the interface.
+const sized = (n: number) => {
+  const side = `calc(var(--px) * ${String(n)})`;
+  return { width: side, height: side };
+};
+
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return (
     <svg
       className="icon-svg"
-      width={size}
-      height={size}
+      style={sized(size)}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
@@ -111,7 +116,7 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 // drawn in the colour of the bar.
 export function Mark({ size = 18 }: { size?: number }) {
   return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="mark" style={sized(size)} viewBox="0 0 24 24" aria-hidden="true">
       <path
         className="mark-flame"
         d="M12.8 1c.400 4 7.2 6.6 7.2 13.5a8 8 0 0 1-16 0c0-3.4 1.8-5.6 3.4-7.3.300 1.6.800 2.6 1.9 3.2.100-3.8.800-6.8 3.5-9.4z"

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useScale } from '../../app/scale';
 import { Icon } from '../../shared/Icon';
 
 export interface GridColumn {
@@ -15,12 +16,13 @@ const flexible = 180;
 
 // EditorGrid is a table with inputs in its cells.
 export function EditorGrid({ columns, children }: EditorGridProps) {
+  const scale = useScale();
   const minWidth = columns.reduce((sum, c) => sum + (c.width ?? flexible), 0);
   return (
-    <table className="te-grid" style={{ minWidth }}>
+    <table className="te-grid" style={{ minWidth: minWidth * scale }}>
       <colgroup>
         {columns.map((c, i) => (
-          <col key={i} style={{ width: c.width }} />
+          <col key={i} style={{ width: c.width && c.width * scale }} />
         ))}
       </colgroup>
       <thead>

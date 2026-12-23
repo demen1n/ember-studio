@@ -1,16 +1,16 @@
 .modal.results-diff {
-  width: min(1200px, 94vw);
-  height: min(800px, 90vh);
+  width: min(calc(var(--px) * 1200), 94vw);
+  height: min(calc(var(--px) * 800), 90vh);
   max-width: none;
 }
 
 .results-diff-key {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--s-4) var(--s-12);
 }
 
 .results-diff-grid {
   flex: 1;
-  min-height: 160px;
+  min-height: calc(var(--px) * 160);
 }

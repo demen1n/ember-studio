@@ -21,8 +21,8 @@
 
 .explorer-toolbar {
   display: flex;
-  gap: 4px;
-  padding: 5px 6px;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-6);
 }
 
 .explorer-toolbar input {
@@ -32,7 +32,7 @@
 
 .explorer-toolbar button {
   flex: none;
-  padding: 4px 7px;
+  padding: var(--s-4) var(--s-8);
   background-color: transparent;
   border-color: transparent;
 }
@@ -47,13 +47,13 @@
 }
 
 .explorer-loading {
-  padding: 4px 8px;
+  padding: var(--s-4) var(--s-8);
 }
 
 .tree {
   flex: 1;
   overflow: auto;
-  padding-bottom: 8px;
+  padding-bottom: var(--s-8);
   user-select: none;
 }
 
@@ -61,9 +61,9 @@
 .tree-leaf {
   display: flex;
   align-items: center;
-  gap: 5px;
-  height: 18px;
-  padding: 0 6px;
+  gap: var(--s-4);
+  height: calc(var(--px) * 18);
+  padding: 0 var(--s-6);
   white-space: nowrap;
   cursor: default;
 }
@@ -82,7 +82,7 @@
 }
 
 .tree-count {
-  font-size: 11px;
+  font-size: var(--fs-small);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -95,11 +95,11 @@
 }
 
 .tree-children {
-  padding-left: 14px;
+  padding-left: var(--s-12);
 }
 
 .tree-leaf {
-  padding-left: 25px;
+  padding-left: var(--s-24);
 }
 
 .tree-node.inactive,
@@ -113,7 +113,7 @@
 }
 
 .tree-error {
-  padding: 4px 8px;
+  padding: var(--s-4) var(--s-8);
   color: var(--error);
   white-space: pre-wrap;
 }
@@ -122,7 +122,7 @@
   display: inline-flex;
   flex: none;
   justify-content: center;
-  width: 14px;
+  width: calc(var(--px) * 14);
   color: var(--muted);
   vertical-align: -2px;
 }
@@ -130,21 +130,21 @@
 .context-menu {
   position: fixed;
   z-index: 10;
-  min-width: 190px;
+  min-width: calc(var(--px) * 190);
   margin: 0;
-  padding: 4px;
+  padding: var(--s-4);
   list-style: none;
   background: var(--raised);
   border: 1px solid var(--overlay-border);
-  border-radius: 6px;
+  border-radius: var(--r-large);
   box-shadow: 0 6px 20px var(--shadow);
 }
 
 .context-menu button {
   width: 100%;
   justify-content: flex-start;
-  min-height: 24px;
-  padding: 0 10px;
+  min-height: var(--h-control);
+  padding: 0 var(--s-12);
   background: none;
   border: none;
 }

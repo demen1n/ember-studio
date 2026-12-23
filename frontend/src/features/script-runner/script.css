@@ -5,10 +5,10 @@
 }
 
 .sql-toolbar label.check {
-  margin: 0 6px;
+  margin: 0 var(--s-6);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .script-progress {
@@ -21,8 +21,8 @@
 .script-progress-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 8px;
+  gap: var(--s-8);
+  padding: var(--s-4) var(--s-8);
   border-bottom: 1px solid var(--border);
 }
 
@@ -38,13 +38,13 @@
   flex: 1;
   overflow: auto;
   font-family: var(--mono, monospace);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 .script-item {
   display: flex;
-  gap: 8px;
-  padding: 1px 8px;
+  gap: var(--s-8);
+  padding: 1px var(--s-8);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -54,18 +54,18 @@
 }
 
 .script-item .num {
-  width: 40px;
+  width: calc(var(--px) * 40);
   text-align: right;
   color: var(--muted);
 }
 
 .script-item .st {
-  width: 14px;
+  width: calc(var(--px) * 14);
   text-align: center;
 }
 
 .script-item .time {
-  width: 70px;
+  width: calc(var(--px) * 70);
   text-align: right;
   color: var(--muted);
 }
@@ -101,7 +101,7 @@
 }
 
 .summary-table td {
-  padding: 2px 10px 2px 0;
+  padding: var(--s-2) var(--s-12) var(--s-2) 0;
 }
 
 .summary-table .danger-row td {

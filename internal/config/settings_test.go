@@ -20,6 +20,7 @@ func TestSettingsFile(t *testing.T) {
 
 	want := Settings{
 		Theme:      "dark",
+		Scale:      125,
 		CodeFont:   CodeFont{Family: "PragmataPro Mono", Size: 15, Ligatures: true},
 		GridFont:   GridFont{Family: "code", Size: 13},
 		DateFormat: "iso", TriggerView: "form", EndIdleTx: true,

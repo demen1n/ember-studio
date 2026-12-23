@@ -19,13 +19,13 @@
 
 .compare-list {
   flex: none;
-  width: 340px;
+  width: calc(var(--px) * 340);
   overflow: auto;
   border-right: 1px solid var(--border);
 }
 
 .compare-item {
-  padding: 2px 6px;
+  padding: var(--s-2) var(--s-6);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -35,14 +35,14 @@
 }
 
 .compare-details {
-  padding-left: 18px;
-  font-size: 11px;
+  padding-left: var(--s-16);
+  font-size: var(--fs-small);
   white-space: normal;
 }
 
 .compare-mark {
   display: inline-block;
-  width: 14px;
+  width: calc(var(--px) * 14);
   font-weight: bold;
 }
 

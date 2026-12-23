@@ -1,19 +1,19 @@
 .modal.snippets {
-  width: min(760px, 94vw);
+  width: min(calc(var(--px) * 760), 94vw);
   max-width: none;
 }
 
 .snippets-body {
   display: flex;
-  gap: 12px;
-  height: min(320px, 50vh);
+  gap: var(--s-12);
+  height: min(calc(var(--px) * 320), 50vh);
 }
 
 .snippets-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  width: 180px;
+  gap: var(--s-2);
+  width: calc(var(--px) * 180);
   overflow: auto;
 }
 
@@ -32,25 +32,25 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s-8);
   min-width: 0;
 }
 
 .snippets-edit label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-8);
 }
 
 .snippets-edit textarea {
   flex: 1;
   box-sizing: border-box;
-  padding: 6px 8px;
+  padding: var(--s-6) var(--s-8);
   resize: none;
   color: inherit;
   background: var(--input-bg);
   border: 1px solid var(--control-border);
-  border-radius: 4px;
+  border-radius: var(--r);
 }
 
 .snippets-edit > button {

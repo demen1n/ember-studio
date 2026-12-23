@@ -110,3 +110,23 @@ test('a favorite is at the top of the tree, after a restart too', async ({ studi
   await studio.page.getByRole('menuitem', { name: 'Убрать из избранного' }).click();
   await expect(group).not.toContainText('Избранное');
 });
+
+test('the scale changes the interface and the mouse still finds its place', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  const run = studio.button('Выполнить').first();
+  const height = async () => (await run.boundingBox())?.height;
+  expect(await height()).toBe(24);
+  await page.keyboard.press('Control+Shift+KeyP');
+  await page.keyboard.type('настройки');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Масштаб интерфейса').selectOption('150');
+  expect(await height()).toBe(36);
+  await page.locator('.modal').getByRole('button', { name: 'Закрыть' }).click();
+
+  await studio.typeSql('select 1 from goods');
+  await page.locator('.view-line').first().getByText('goods').dblclick();
+  await page.keyboard.type('stock');
+  await expect(page.locator('.view-line').first()).toHaveText(/^select\s1\sfrom\sstock$/);
+});

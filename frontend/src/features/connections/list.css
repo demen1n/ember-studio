@@ -8,18 +8,18 @@
 }
 
 .conn-rows {
-  max-height: 168px;
-  padding-top: 4px;
+  max-height: calc(var(--px) * 168);
+  padding-top: var(--s-4);
   overflow-y: auto;
 }
 
 .conn-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s-8);
   box-sizing: border-box;
-  height: 28px;
-  padding: 0 4px 0 8px;
+  height: var(--h-row);
+  padding: 0 var(--s-4) 0 var(--s-8);
   cursor: pointer;
 }
 
@@ -51,8 +51,8 @@
 
 .conn-dirty {
   flex: none;
-  width: 8px;
-  height: 8px;
+  width: calc(var(--px) * 8);
+  height: calc(var(--px) * 8);
   background: var(--pending);
   border-radius: 50%;
 }
@@ -63,8 +63,8 @@
 }
 
 .conn-row button {
-  min-height: 20px;
-  padding: 2px 5px;
+  min-height: calc(var(--px) * 20);
+  padding: var(--s-2) var(--s-4);
   background-color: transparent;
   border: none;
   color: inherit;
@@ -80,8 +80,8 @@
 .conn-add {
   justify-content: flex-start;
   width: 100%;
-  height: 28px;
-  padding: 0 8px;
+  height: var(--h-row);
+  padding: 0 var(--s-8);
   color: var(--muted);
   background: none;
   border: none;
@@ -94,17 +94,17 @@
 
 .conn-tools {
   display: flex;
-  gap: 4px;
-  padding: 6px;
+  gap: var(--s-4);
+  padding: var(--s-6);
   border-top: 1px solid var(--border);
 }
 
 .conn-tools button {
   flex: 1 1 auto;
-  gap: 4px;
+  gap: var(--s-4);
   min-width: 0;
-  padding: 3px 4px;
-  font-size: 12px;
+  padding: var(--s-4) var(--s-4);
+  font-size: var(--fs-small);
   white-space: nowrap;
   background-color: transparent;
   border-color: transparent;

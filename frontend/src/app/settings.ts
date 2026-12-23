@@ -34,6 +34,7 @@ export interface Favorite {
 
 export interface AppSettings {
   theme: ThemeChoice;
+  scale: number; // of the interface, percent
   codeFont: CodeFont;
   gridFont: GridFont;
   dateFormat: DateFormat; // grids, the clipboard and export
@@ -47,6 +48,8 @@ export interface AppSettings {
 export const codeFontSize = { min: 8, max: 40, initial: 14 };
 export const gridFontSize = { min: 9, max: 18, initial: 12 };
 
+export const interfaceScale = { min: 90, max: 150, initial: 100 };
+
 export const defaultFonts: Pick<AppSettings, 'codeFont' | 'gridFont'> = {
   codeFont: { family: '', size: codeFontSize.initial, ligatures: false },
   gridFont: { family: '', size: gridFontSize.initial },
@@ -54,6 +57,7 @@ export const defaultFonts: Pick<AppSettings, 'codeFont' | 'gridFont'> = {
 
 let current: AppSettings = {
   theme: 'system',
+  scale: interfaceScale.initial,
   ...defaultFonts,
   dateFormat: 'dmy',
   triggerView: 'text',
@@ -121,6 +125,7 @@ export async function initSettings() {
     const old = legacy();
     current = {
       theme: asTheme(s.theme || old.theme),
+      scale: sizeOr(s.scale, interfaceScale),
       codeFont: {
         family: s.codeFont.family,
         size: sizeOr(s.codeFont.size, codeFontSize),

@@ -8,7 +8,7 @@
 }
 
 .table-editor .te-name {
-  width: 220px;
+  width: calc(var(--px) * 220);
   font-weight: bold;
 }
 
@@ -32,7 +32,7 @@
 }
 
 .te-filter {
-  width: 200px;
+  width: calc(var(--px) * 200);
 }
 
 .te-scroll {
@@ -59,7 +59,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 6px;
+  width: calc(var(--px) * 6);
   cursor: col-resize;
 }
 
@@ -91,11 +91,11 @@
 .splitter:hover::after {
   background: var(--focus);
   background-clip: content-box;
-  padding: 0 2px;
+  padding: 0 var(--s-2);
 }
 
 .splitter.horizontal:hover::after {
-  padding: 2px 0;
+  padding: var(--s-2) 0;
 }
 
 .splitter.horizontal {
@@ -138,11 +138,11 @@ body.dragging {
   flex: none;
   box-sizing: border-box;
   width: 34%;
-  max-width: 420px;
+  max-width: calc(var(--px) * 420);
   overflow: auto;
-  padding: 8px;
+  padding: var(--s-8);
   border-left: 1px solid var(--border);
-  font-size: 12px;
+  font-size: var(--fs-small);
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -153,16 +153,16 @@ body.dragging {
   z-index: 1;
   background: var(--panel);
   text-align: left;
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-weight: 600;
   color: var(--muted);
-  padding: 3px 6px;
+  padding: var(--s-4) var(--s-6);
   border-bottom: 1px solid var(--border);
 }
 
 .te-grid td {
-  height: 22px;
-  padding: 0 4px;
+  height: var(--h-control);
+  padding: 0 var(--s-4);
   border-bottom: 1px solid var(--row-border);
   overflow: hidden;
 }
@@ -171,7 +171,7 @@ body.dragging {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 20px;
+  height: calc(var(--px) * 20);
   padding-block: 0;
 }
 
@@ -241,8 +241,8 @@ body.dragging {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  padding: 6px 8px;
+  gap: var(--s-6) var(--s-8);
+  padding: var(--s-6) var(--s-8);
 }
 
 .te-removed {
@@ -252,7 +252,7 @@ body.dragging {
 /* The definition of the selected column, as in CREATE TABLE. */
 .te-def {
   flex-wrap: nowrap;
-  min-height: 24px;
+  min-height: var(--h-control);
   border-bottom: 1px solid var(--border);
 }
 
@@ -272,9 +272,9 @@ body.dragging {
 }
 
 .key-mark {
-  margin-right: 3px;
+  margin-right: var(--s-4);
   font-family: var(--mono, monospace);
-  font-size: 11px;
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
@@ -302,21 +302,21 @@ body.dragging {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px 14px;
-  padding: 8px;
+  gap: var(--s-8) var(--s-12);
+  padding: var(--s-8);
 }
 
 .te-details label,
 .te-line label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
+  gap: var(--s-4);
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
 :is(.te-details, .te-line) label > :is(input, select, textarea) {
-  font-size: 13px;
+  font-size: var(--fs-text);
   color: var(--text);
 }
 
@@ -324,39 +324,39 @@ body.dragging {
 .te-line label.check {
   flex-direction: row;
   align-items: center;
-  gap: 5px;
-  font-size: 13px;
+  gap: var(--s-4);
+  font-size: var(--fs-text);
   color: var(--text);
 }
 
 .te-details label.wide,
 .te-line label.wide {
   flex: 1;
-  min-width: 240px;
+  min-width: calc(var(--px) * 240);
 }
 
 input.num {
-  width: 80px;
+  width: calc(var(--px) * 80);
 }
 
 .te-form {
-  padding: 4px 8px 12px;
+  padding: var(--s-4) var(--s-8) var(--s-12);
 }
 
 .te-form h3 {
-  margin: 12px 0 2px;
-  font-size: 13px;
+  margin: var(--s-12) 0 var(--s-2);
+  font-size: var(--fs-text);
   font-weight: normal;
   color: var(--muted);
 }
 
 .te-form > button {
-  margin: 4px 8px;
+  margin: var(--s-4) var(--s-8);
 }
 
 .te-line textarea.grow {
   flex: 1;
-  min-width: 240px;
+  min-width: calc(var(--px) * 240);
   font-family: var(--mono, monospace);
 }
 
@@ -364,16 +364,16 @@ input.num {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 0 1px 0 7px;
+  gap: var(--s-2);
+  padding: 0 1px 0 var(--s-8);
   background: var(--chip);
-  border-radius: 4px;
+  border-radius: var(--r);
 }
 
 .chip.missing {
@@ -381,8 +381,8 @@ input.num {
 }
 
 button.icon {
-  min-height: 22px;
-  padding: 0 4px;
+  min-height: var(--h-control);
+  padding: 0 var(--s-4);
   background: none;
   border: none;
   color: var(--muted);
@@ -412,7 +412,7 @@ button.link:hover {
 }
 
 .te-triggers .te-scroll {
-  min-height: 60px;
+  min-height: calc(var(--px) * 60);
 }
 
 .te-trigger-source {
@@ -443,7 +443,7 @@ button.link:hover {
 }
 
 .te-grid tr.item td:first-child {
-  padding-left: 28px;
+  padding-left: var(--s-24);
 }
 
 .te-grid tr.locked td {
@@ -464,7 +464,7 @@ button.link:hover {
 
 /* the column picker: as wide as its +, not as the longest name */
 .te-grid .chips select {
-  width: 40px;
+  width: calc(var(--px) * 40);
 }
 
 .te-grid td textarea {
@@ -475,7 +475,7 @@ button.link:hover {
 }
 
 .te-empty {
-  padding: 8px;
+  padding: var(--s-8);
   color: var(--muted);
 }
 
@@ -486,7 +486,7 @@ button.link:hover {
 }
 
 .te-script .stmt {
-  padding: 4px 8px;
+  padding: var(--s-4) var(--s-8);
   border-bottom: 1px solid var(--row-border);
 }
 
@@ -502,19 +502,19 @@ button.link:hover {
 
 .te-script .stmt .why {
   color: var(--error);
-  margin-top: 2px;
+  margin-top: var(--s-2);
 }
 
 .te-blocked {
-  padding: 6px 10px;
+  padding: var(--s-6) var(--s-12);
   background: var(--error-bg);
-  border-radius: 4px;
+  border-radius: var(--r);
 }
 
 .te-blocked ul,
 .te-warnings {
-  margin: 4px 0 0;
-  padding-left: 20px;
+  margin: var(--s-4) 0 0;
+  padding-left: var(--s-16);
 }
 
 .te-warnings {
@@ -524,6 +524,6 @@ button.link:hover {
 .te-accept {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-6);
   color: var(--error);
 }
