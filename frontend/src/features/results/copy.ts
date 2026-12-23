@@ -6,10 +6,11 @@ import { isBlobRef } from './blob';
 // copyCell puts the raw value of the focused cell on the clipboard on Ctrl+C
 // (AG Grid Community has no clipboard): no thousands separators, dates as
 // the grid shows them, NULL as an empty string. BLOB references are not
-// copied.
+// copied. Ctrl+Alt+C is another key: it saves or commits.
 export function copyCell(e: CellKeyDownEvent) {
   const k = e.event;
-  if (!(k instanceof KeyboardEvent) || !(k.ctrlKey || k.metaKey) || k.code !== 'KeyC') return;
+  if (!(k instanceof KeyboardEvent) || !(k.ctrlKey || k.metaKey)) return;
+  if (k.altKey || k.code !== 'KeyC') return;
   if (e.api.getEditingCells().length > 0) return;
   const v: unknown =
     e.colDef.valueFormatter && e.value !== null && e.value !== undefined
