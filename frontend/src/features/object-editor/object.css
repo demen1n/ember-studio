@@ -7,19 +7,19 @@
 }
 
 .object-header {
-  padding: 6px 12px;
+  padding: var(--s-6) var(--s-12);
 }
 
 .sub-tabs {
   display: flex;
-  gap: 2px;
-  padding: 0 6px;
+  gap: var(--s-2);
+  padding: 0 var(--s-6);
   border-bottom: 1px solid var(--border);
 }
 
 .sub-tabs button {
-  min-height: 26px;
-  padding: 0 8px;
+  min-height: var(--h-control);
+  padding: 0 var(--s-8);
   background: none;
   border: none;
   border-bottom: 2px solid transparent;

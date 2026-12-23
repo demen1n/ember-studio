@@ -3,8 +3,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
-  padding: 6px 8px;
+  gap: var(--s-8);
+  padding: var(--s-6) var(--s-8);
 }
 
 .import-path {
@@ -32,7 +32,7 @@
 }
 
 .fixed-ruler {
-  padding: 4px 6px;
+  padding: var(--s-4) var(--s-6);
   font-family: var(--mono, monospace);
   white-space: pre;
   cursor: col-resize;
@@ -64,19 +64,19 @@
 .import-load {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 8px;
+  gap: var(--s-8);
+  padding: var(--s-8);
 }
 
 .import-load .te-form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: var(--s-6);
 }
 
 .import-confirm button {
-  margin-left: 6px;
+  margin-left: var(--s-6);
 }
 
 .te-props-toggle {
@@ -84,7 +84,7 @@
 }
 
 .splitter.collapsed {
-  width: 6px;
+  width: calc(var(--px) * 6);
   cursor: pointer;
   background: var(--chip);
 }

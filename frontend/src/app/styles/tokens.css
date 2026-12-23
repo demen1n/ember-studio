@@ -9,6 +9,28 @@
  *   PROD   - solid crimson with white text, used for nothing else
  * The editor repeats some of these in monaco/themes.ts.
  */
+/* Sizes. --px is one pixel of the interface: the scale in the settings
+   (app/scale.ts) changes it, and all the sizes follow. Lines stay 1px.
+   Editors and grids have font sizes of their own. */
+:root {
+  --px: 1px;
+  --s-2: calc(var(--px) * 2);
+  --s-4: calc(var(--px) * 4);
+  --s-6: calc(var(--px) * 6);
+  --s-8: calc(var(--px) * 8);
+  --s-12: calc(var(--px) * 12);
+  --s-16: calc(var(--px) * 16);
+  --s-24: calc(var(--px) * 24);
+  --h-control: calc(var(--px) * 24);
+  --h-row: calc(var(--px) * 28);
+  --h-bar: calc(var(--px) * 32);
+  --fs-small: calc(var(--px) * 12);
+  --fs-text: calc(var(--px) * 13);
+  --fs-title: calc(var(--px) * 15);
+  --r: calc(var(--px) * 3);
+  --r-large: calc(var(--px) * 6);
+}
+
 :root,
 :root[data-theme='dark'] {
   /* kinds of work in the query analysis, checked for color blindness */

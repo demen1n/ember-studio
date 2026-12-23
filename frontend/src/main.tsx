@@ -6,6 +6,7 @@ import { App } from './app/App';
 import { initCodeZoom } from './app/codeZoom';
 import { initFonts } from './app/fonts';
 import { reloadWindow } from './app/reload';
+import { applyScale } from './app/scale';
 import { initSettings } from './app/settings';
 import { applyTheme } from './app/theme';
 import { registerSqlProviders } from './features/sql-editor/providers';
@@ -22,6 +23,7 @@ if (!container) {
 
 await initSettings();
 applyTheme();
+applyScale();
 await initFonts();
 initCodeZoom();
 

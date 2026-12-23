@@ -1,3 +1,4 @@
+import { useScale } from '../app/scale';
 import { getSettings, updateSettings, useSettings } from '../app/settings';
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
@@ -6,7 +7,8 @@ const set = (key: string, value: number) => {
   updateSettings({ panels: { ...getSettings().panels, [key]: value } });
 };
 
-// useStoredSize is a size in pixels kept between runs, within [min, max].
+// useStoredSize is a size in pixels kept between runs, within [min, max] at
+// the scale of 100 %: it is stored for that scale and follows the real one.
 export function useStoredSize(
   key: string,
   initial: number,
@@ -15,10 +17,11 @@ export function useStoredSize(
 ): [number, (n: number) => void] {
   const id = `size:${key}`;
   const stored = useSettings((s) => s.panels[id]);
+  const scale = useScale();
   return [
-    clamp(stored ?? initial, min, max),
+    Math.round(clamp(stored ?? initial, min, max) * scale),
     (n: number) => {
-      set(id, clamp(Math.round(n), min, max));
+      set(id, clamp(Math.round(n / scale), min, max));
     },
   ];
 }

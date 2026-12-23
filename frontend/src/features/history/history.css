@@ -8,12 +8,12 @@
 .history-filter {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
+  gap: var(--s-8);
+  padding: var(--s-4) var(--s-6);
 }
 
 .history-filter input {
-  width: 320px;
+  width: calc(var(--px) * 320);
 }
 
 .history-grid {
@@ -39,13 +39,13 @@
 .history-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
+  gap: var(--s-6);
+  padding: var(--s-4) var(--s-6);
 }
 
 .history-detail pre {
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--s-4) var(--s-8);
   overflow: auto;
   font-family: var(--mono, monospace);
 }

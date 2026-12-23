@@ -1,5 +1,6 @@
 import { type Dispatch, type SetStateAction, useMemo, useRef, useState } from 'react';
 
+import { useScale } from '../../app/scale';
 import { startDrag } from '../../shared/drag';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
@@ -52,6 +53,7 @@ export function ColumnsTab(props: ColumnsTabProps) {
   const [menu, setMenu] = useState<{ i: number; x: number; y: number }>();
   const [fkColumn, setFkColumn] = useState<string>(); // a foreign key is being made for it
 
+  const scale = useScale();
   const [nameW, setNameW] = useStoredSize('te.name', 190, 80, 600);
   const [typeW, setTypeW] = useStoredSize('te.type', 150, 80, 600);
   const [domainW, setDomainW] = useStoredSize('te.domain', 120, 60, 600);
@@ -126,7 +128,8 @@ export function ColumnsTab(props: ColumnsTabProps) {
   };
 
   // Drag handle, number, keys and NOT NULL; the description gets the rest.
-  const fixedW = 18 + 36 + 48 + 76;
+  const [dragW, numW, keysW, nullW] = [18 * scale, 36 * scale, 48 * scale, 76 * scale] as const;
+  const fixedW = dragW + numW + keysW + nullW;
   const descMinW = 150;
   const q = (filter ?? '').trim().toUpperCase();
   const shown = cols.map((c, i) => ({ c, i })).filter(({ c }) => q === '' || c.name.includes(q));
@@ -179,13 +182,13 @@ export function ColumnsTab(props: ColumnsTabProps) {
             style={{ minWidth: fixedW + nameW + typeW + domainW + defW + descMinW }}
           >
             <colgroup>
-              <col style={{ width: 18 }} />
-              <col style={{ width: 36 }} />
-              <col style={{ width: 48 }} />
+              <col style={{ width: dragW }} />
+              <col style={{ width: numW }} />
+              <col style={{ width: keysW }} />
               <col style={{ width: nameW }} />
               <col style={{ width: typeW }} />
               <col style={{ width: domainW }} />
-              <col style={{ width: 76 }} />
+              <col style={{ width: nullW }} />
               <col style={{ width: defW }} />
               <col />
             </colgroup>

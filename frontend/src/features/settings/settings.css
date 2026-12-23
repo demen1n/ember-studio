@@ -3,9 +3,9 @@
 .settings fieldset {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s-8);
   margin: 0;
-  padding: 10px 0 0;
+  padding: var(--s-8) 0 0;
   border: none;
   border-top: 1px solid var(--overlay-border);
 }
@@ -13,22 +13,22 @@
 .settings fieldset > label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--s-4);
 }
 
 .settings label {
-  font-size: 12px;
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
 .settings-row label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s-6);
 }
 
 .settings label :is(input, select) {
-  font-size: 13px;
+  font-size: var(--fs-text);
   color: var(--text);
 }
 
@@ -39,15 +39,15 @@
 .settings-row {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: var(--s-16);
 }
 
 .settings pre,
 .settings-sample {
   margin: 0;
-  padding: 6px 8px;
+  padding: var(--s-6) var(--s-8);
   overflow: auto;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r);
 }

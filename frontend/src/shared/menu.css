@@ -1,22 +1,22 @@
 .context-menu {
   z-index: 110;
-  max-height: calc(100vh - 8px);
+  max-height: calc(100vh - calc(var(--px) * 8));
   overflow-y: auto;
   color: var(--text);
 }
 
 .context-menu .divider {
-  margin-top: 4px;
-  padding-top: 4px;
+  margin-top: var(--s-4);
+  padding-top: var(--s-4);
   border-top: 1px solid var(--overlay-border);
 }
 
 .context-menu button {
   display: flex;
-  gap: 24px;
+  gap: var(--s-24);
   justify-content: space-between;
   width: 100%;
-  padding: 5px 14px;
+  padding: var(--s-4) var(--s-12);
   text-align: left;
   white-space: nowrap;
   background: none;

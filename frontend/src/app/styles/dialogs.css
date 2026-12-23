@@ -1,16 +1,16 @@
 .quit-losses {
-  max-height: 300px;
-  margin: 8px 0;
+  max-height: calc(var(--px) * 300);
+  margin: var(--s-8) 0;
   overflow: auto;
 }
 
 .quit-losses ul {
-  margin: 4px 0 8px;
+  margin: var(--s-4) 0 var(--s-8);
 }
 
 .drop-tabs {
-  max-height: 200px;
-  margin: 8px 0;
+  max-height: calc(var(--px) * 200);
+  margin: var(--s-8) 0;
   overflow: auto;
 }
 
@@ -30,61 +30,61 @@
 .modal {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s-8);
   box-sizing: border-box;
-  width: 494px;
+  width: calc(var(--px) * 494);
   max-height: 100vh;
-  padding: 16px;
+  padding: var(--s-16);
   overflow: auto;
   background: var(--raised);
   border: 1px solid var(--overlay-border);
-  border-radius: 8px;
+  border-radius: var(--r-large);
   box-shadow: 0 12px 32px var(--shadow);
 }
 
 .modal h2 {
-  margin: 0 0 4px;
-  font-size: 15px;
+  margin: 0 0 var(--s-4);
+  font-size: var(--fs-title);
 }
 
 .profile-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s-8);
 }
 
 .profile-form label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
+  gap: var(--s-4);
+  font-size: var(--fs-small);
   color: var(--muted);
 }
 
 .profile-form label > :is(input, select) {
-  font-size: 13px;
+  font-size: var(--fs-text);
   color: var(--text);
 }
 
 .profile-form label.check {
   flex-direction: row;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  gap: var(--s-6);
+  font-size: var(--fs-text);
   color: var(--text);
 }
 
 .profile-form .row {
   display: flex;
-  gap: 10px;
+  gap: var(--s-8);
 }
 
 .profile-form .tx-fields {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s-8);
   margin: 0;
-  padding: 10px 0 0;
+  padding: var(--s-8) 0 0;
   border: none;
   border-top: 1px solid var(--overlay-border);
 }
@@ -97,19 +97,19 @@
 }
 
 .profile-form .port {
-  width: 90px;
+  width: calc(var(--px) * 90);
 }
 
 .actions {
   display: flex;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--s-8);
+  margin-top: var(--s-4);
 }
 
 .status {
   margin: 0;
-  padding: 6px 8px;
-  border-radius: 4px;
+  padding: var(--s-6) var(--s-8);
+  border-radius: var(--r);
   white-space: pre-wrap;
 }
 

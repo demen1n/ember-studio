@@ -13,7 +13,9 @@ import (
 // A zero value means that nothing was chosen: the frontend has the
 // defaults. Fields of other versions are ignored.
 type Settings struct {
-	Theme    string   `json:"theme"` // light, dark or system
+	Theme string `json:"theme"` // light, dark or system
+	// Scale is the size of the interface in percent; 0 is the default, 100.
+	Scale    int      `json:"scale"`
 	CodeFont CodeFont `json:"codeFont"`
 	GridFont GridFont `json:"gridFont"`
 	// DateFormat is how grids, the clipboard and export show dates: dmy

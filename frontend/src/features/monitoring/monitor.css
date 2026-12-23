@@ -18,7 +18,7 @@
 
 .monitor-detail pre {
   margin: 0;
-  padding: 0 8px 8px;
+  padding: 0 var(--s-8) var(--s-8);
   font-family: var(--mono, monospace);
   white-space: pre-wrap;
 }
@@ -26,9 +26,9 @@
 .monitor-database {
   display: grid;
   grid-template-columns: max-content max-content;
-  gap: 4px 20px;
+  gap: var(--s-4) var(--s-16);
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--s-8) var(--s-12);
   overflow: auto;
 }
 

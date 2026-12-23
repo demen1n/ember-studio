@@ -4,9 +4,9 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  height: 26px;
-  padding: 0 4px;
+  gap: var(--s-8);
+  height: var(--h-control);
+  padding: 0 var(--s-4);
   overflow: hidden;
   white-space: nowrap;
   color: var(--muted);
@@ -17,7 +17,7 @@
 .app-status > button {
   flex: none;
   align-self: stretch;
-  padding: 0 8px;
+  padding: 0 var(--s-8);
   color: var(--text);
   background: none;
   border: none;
@@ -37,11 +37,11 @@
 
 .app-status .app-status-offline {
   flex: none;
-  padding: 0 6px;
+  padding: 0 var(--s-6);
   font-weight: 600;
   color: var(--error);
   background: var(--bg);
-  border-radius: 3px;
+  border-radius: var(--r);
 }
 
 .app-status-info {
@@ -69,7 +69,7 @@
 .app-status.env-prod > button.app-status-tx,
 .app-status.env-prod > button.app-status-tx:hover {
   flex: 0 1 auto;
-  min-width: 120px;
+  min-width: calc(var(--px) * 120);
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -80,7 +80,7 @@
 .app-status {
   --mark-gap: var(--chrome);
 
-  font-size: 12px;
+  font-size: var(--fs-small);
   background: var(--chrome);
   user-select: none;
 }

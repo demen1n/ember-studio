@@ -8,14 +8,14 @@
 .search-form {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: var(--s-6);
+  padding: var(--s-8);
   border-bottom: 1px solid var(--border);
 }
 
 .search-line {
   display: flex;
-  gap: 6px;
+  gap: var(--s-6);
 }
 
 .search-line input {
@@ -25,35 +25,35 @@
 .search-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: var(--s-4) var(--s-12);
 }
 
 .search-options label {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s-4);
 }
 
 .search-status {
-  padding: 4px 8px;
+  padding: var(--s-4) var(--s-8);
 }
 
 .search-results {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 0 8px;
+  padding: 0 0 var(--s-8);
 }
 
 .search-object {
-  padding: 4px 8px 2px;
+  padding: var(--s-4) var(--s-8) var(--s-2);
   cursor: default;
 }
 
 .search-hit {
   display: flex;
-  gap: 8px;
-  padding: 0 8px 0 20px;
+  gap: var(--s-8);
+  padding: 0 var(--s-8) 0 var(--s-16);
   font-family: var(--mono, monospace);
   white-space: pre;
   cursor: default;

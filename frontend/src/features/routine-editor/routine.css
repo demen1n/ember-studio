@@ -10,8 +10,10 @@
 .routine-toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
+  gap: var(--s-6);
+  box-sizing: border-box;
+  min-height: var(--h-bar);
+  padding: calc(var(--px) * 3) var(--s-6);
   border-bottom: 1px solid var(--border);
   min-width: 0;
 }
@@ -52,17 +54,17 @@
 }
 
 .te-head > :not(.sub-tabs) {
-  margin: 4px 0;
+  margin: var(--s-4) 0;
 }
 
 .te-head .sub-tabs {
   align-self: stretch;
-  padding: 0 4px;
+  padding: 0 var(--s-4);
   border-bottom: none;
 }
 
 .te-head .te-description {
-  min-width: 140px;
+  min-width: calc(var(--px) * 140);
 }
 
 @container (max-width: 860px) {
@@ -79,7 +81,7 @@
 
 .compile-history pre {
   max-height: 18vh;
-  margin: 4px 0 0;
+  margin: var(--s-4) 0 0;
   overflow: auto;
   font-family: var(--mono, monospace);
   white-space: pre-wrap;
@@ -99,46 +101,46 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 10px 14px;
-  padding: 6px 8px;
+  gap: var(--s-8) var(--s-12);
+  padding: var(--s-6) var(--s-8);
 }
 
 .trigger-form label {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--s-4);
 }
 
 .trigger-form label.check {
   flex-direction: row;
   align-items: center;
-  gap: 5px;
+  gap: var(--s-4);
 }
 
 .trigger-form .trigger-events {
   display: flex;
-  gap: 10px;
+  gap: var(--s-8);
 }
 
 .trigger-form .narrow {
-  width: 70px;
+  width: calc(var(--px) * 70);
 }
 
 .trigger-form .ddl-events {
-  height: 90px;
-  min-width: 220px;
+  height: calc(var(--px) * 90);
+  min-width: calc(var(--px) * 220);
 }
 
 .routine-tabs {
   display: flex;
-  gap: 2px;
-  padding: 0 6px;
+  gap: var(--s-2);
+  padding: 0 var(--s-6);
   border-bottom: 1px solid var(--border);
 }
 
 .routine-tabs button {
-  min-height: 27px;
-  padding: 0 8px;
+  min-height: var(--h-control);
+  padding: 0 var(--s-8);
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
@@ -168,8 +170,8 @@
 
 .deps-view {
   display: flex;
-  gap: 24px;
-  padding: 10px 14px;
+  gap: var(--s-24);
+  padding: var(--s-8) var(--s-12);
   overflow: auto;
   height: 100%;
 }
@@ -180,12 +182,12 @@
 }
 
 .deps-list h3 {
-  margin: 0 0 6px;
-  font-size: 13px;
+  margin: 0 0 var(--s-6);
+  font-size: var(--fs-text);
 }
 
 .deps-item {
-  padding: 2px 0;
+  padding: var(--s-2) 0;
 }
 
 button.danger {
@@ -202,20 +204,20 @@ button.danger:hover:not(:disabled),
 }
 
 .modal.modal-wide {
-  width: min(1100px, 92vw);
+  width: min(calc(var(--px) * 1100), 92vw);
 }
 
 .warn-banner {
-  padding: 6px 10px;
+  padding: var(--s-6) var(--s-12);
   background: var(--warn-bg);
-  border-radius: 4px;
+  border-radius: var(--r);
 }
 
 .info-banner {
-  padding: 6px 10px;
+  padding: var(--s-6) var(--s-12);
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--r);
 }
 
 .diff-labels {
