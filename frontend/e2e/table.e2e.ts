@@ -1,0 +1,96 @@
+import { expect, type Studio, test } from './studio';
+
+const price = 2;
+
+async function openData(studio: Studio, connection: string) {
+  await studio.connect(connection);
+  await studio.tree('GOODS').dblclick();
+  await studio.button('Данные').click();
+  await expect(studio.cell(0, price)).toHaveText('10.00');
+}
+
+test('a changed row is saved with the value it had', async ({ studio }) => {
+  await studio.open();
+  await openData(studio, 'Склад');
+  await studio.editCell(0, price, '12.50');
+
+  await studio.button('Сохранить (1)').click();
+
+  await expect(studio.page.getByText('сохранено изменений: 1')).toBeVisible();
+  await expect(studio.button('Сохранить')).toBeDisabled();
+  await expect(studio.cell(0, price)).toHaveText('12.50');
+  const [save] = await studio.calls('SaveRows');
+  expect(save?.args.slice(2)).toEqual([
+    'GOODS',
+    [
+      {
+        op: 'update',
+        key: [{ column: 'ID', value: '1' }],
+        values: [{ column: 'PRICE', value: '12.50' }],
+        was: [{ column: 'PRICE', value: '10.00' }],
+      },
+    ],
+    true,
+  ]);
+});
+
+test('PROD asks before saving', async ({ studio }) => {
+  await studio.open();
+  await openData(studio, 'Бухгалтерия');
+  await studio.editCell(1, price, '5.00');
+
+  await studio.page.keyboard.press('Control+Alt+KeyC');
+  const question = studio.dialog('Сохранить изменения в PROD?');
+  await expect(question).toBeVisible();
+  await studio.page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  expect(await studio.calls('SaveRows')).toHaveLength(0);
+
+  await studio.page.keyboard.press('Control+Alt+KeyC');
+  await studio.page.keyboard.press('Enter');
+  await expect(studio.page.getByText('сохранено изменений: 1')).toBeVisible();
+});
+
+test('a row changed by somebody else is not overwritten silently', async ({ studio }) => {
+  await studio.open({ changedByOthers: { '1': '11.00' } });
+  await openData(studio, 'Склад');
+  await studio.editCell(0, price, '12.50');
+  await studio.button('Сохранить (1)').click();
+
+  const conflict = studio.dialog('Строки уже изменил кто-то другой');
+  await expect(conflict.getByRole('row').nth(1)).toHaveText(/PRICE\s*10\.00\s*11\.00\s*12\.50/);
+  await conflict.getByRole('button', { name: 'Оставить моё' }).click();
+  await expect(conflict).toBeHidden();
+
+  await studio.button('Сохранить (1)').click();
+  await expect(studio.page.getByText('сохранено изменений: 1')).toBeVisible();
+  const saves = await studio.calls('SaveRows');
+  expect(saves).toHaveLength(2);
+  expect(saves[1]?.args[3]).toMatchObject([{ was: [{ column: 'PRICE', value: '11.00' }] }]);
+});
+
+test('closing a table with unsaved edits asks', async ({ studio }) => {
+  await studio.open();
+  await openData(studio, 'Склад');
+  await studio.editCell(0, price, '12.50');
+
+  await studio.tab('GOODS').getByTitle('Закрыть').click();
+  await expect(studio.page.locator('.modal')).toBeVisible();
+  await studio.page.locator('.modal').getByRole('button', { name: 'Отмена' }).click();
+  await expect(studio.cell(0, price)).toHaveText('12.50');
+});
+
+test('Ctrl+C copies the cell, Ctrl+Alt+C only saves', async ({ studio }) => {
+  await studio.open();
+  await openData(studio, 'Склад');
+  const clipboard = () => studio.page.evaluate(() => window.e2e.clipboard);
+
+  await studio.cell(1, price).click();
+  await studio.page.keyboard.press('Control+KeyC');
+  await expect.poll(clipboard).toEqual(['4.50']);
+
+  await studio.editCell(1, price, '5.00');
+  await studio.page.keyboard.press('Control+Alt+KeyC');
+  await expect(studio.page.getByText('сохранено изменений: 1')).toBeVisible();
+  expect(await clipboard()).toEqual(['4.50']);
+});

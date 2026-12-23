@@ -1,0 +1,83 @@
+import { expect, test } from './studio';
+
+test.beforeEach(async ({ studio }) => {
+  await studio.open();
+  await studio.connect('Склад');
+});
+
+test('a query shows its rows and opens a transaction', async ({ studio }) => {
+  await studio.run('select * from goods');
+
+  await expect(studio.cell(1, 1)).toHaveText('Гайка М6');
+  const tx = studio.page.getByRole('group', { name: 'Транзакция' });
+  await expect(tx).toContainText('Транзакция открыта');
+
+  // Nothing was changed: Rollback does not ask.
+  await tx.getByRole('button', { name: 'Rollback' }).click();
+  await expect(tx).toContainText('Нет транзакции');
+});
+
+test('changes are committed after a question', async ({ studio }) => {
+  await studio.run('update goods set price = 1');
+  const tx = studio.page.getByRole('group', { name: 'Транзакция' });
+  await expect(tx).toContainText('Есть незакоммиченные изменения');
+
+  await studio.page.keyboard.press('Control+Alt+KeyC');
+  const question = studio.dialog('Закоммитить изменения?');
+  await expect(question).toBeVisible();
+  await studio.page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  expect(await studio.calls('Commit')).toHaveLength(0);
+
+  await studio.page.keyboard.press('Control+Alt+KeyC');
+  await studio.page.keyboard.press('Enter');
+  await expect(tx).toContainText('Нет транзакции');
+  expect(await studio.calls('Commit')).toHaveLength(1);
+});
+
+test('query tabs share the transaction, and the control says so', async ({ studio }) => {
+  await studio.run('update goods set price = 1');
+  await studio.page.keyboard.press('Control+KeyT');
+
+  const tx = studio.page.getByRole('group', { name: 'Транзакция' }).filter({ visible: true });
+  await expect(tx).toContainText('общая, запросов: 2');
+  await expect(tx).toContainText('Есть незакоммиченные изменения');
+});
+
+test('an error of the server is shown and marked in the text', async ({ studio }) => {
+  await studio.run('selekt 1');
+
+  await expect(studio.page.getByText('Token unknown: SELEKT').first()).toBeVisible();
+  await expect(studio.page.locator('.monaco-editor .squiggly-error')).toBeVisible();
+});
+
+test('closing an editor with changes asks what to do with them', async ({ studio }) => {
+  await studio.run('update goods set price = 1');
+  const close = studio.tab('SQL').first().getByTitle('Закрыть');
+
+  await close.click();
+  const question = studio.dialog('Закрыть «SQL»?');
+  await question.getByRole('button', { name: 'Отмена' }).click();
+  expect(await studio.calls('CloseDoc')).toHaveLength(0);
+
+  await close.click();
+  await question.getByRole('button', { name: 'Rollback' }).click();
+  await expect(question).toBeHidden();
+  const [closed] = await studio.calls('CloseDoc');
+  expect(closed?.args[2]).toBe(false);
+});
+
+test('a lost connection tells that the changes are gone', async ({ studio }) => {
+  await studio.run('update goods set price = 1');
+  const [call] = await studio.calls('Execute');
+  const docId = String(call?.args[1]).split('/')[0];
+
+  await studio.emit('tx:lost', { connId: 'c-dev', docId, dirty: true });
+
+  await expect(
+    studio.page.getByText('Незакоммиченные изменения этого редактора потеряны'),
+  ).toBeVisible();
+  await expect(studio.page.getByRole('group', { name: 'Транзакция' })).toContainText(
+    'Нет транзакции',
+  );
+});

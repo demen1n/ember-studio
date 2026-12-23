@@ -9,7 +9,7 @@ TAGS    ?=
 comma   := ,
 tagList = $(subst $() ,$(comma),$(strip $(1)))
 
-.PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check build build-windows dev generate notices
+.PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check e2e build build-windows dev generate notices
 
 ## check: everything CI runs: lint, unit tests, frontend typecheck, lint and tests
 check: lint test frontend-check
@@ -47,6 +47,11 @@ frontend-deps:
 
 frontend-check: frontend-deps
 	cd frontend && npm run typecheck && npm run lint && npm test
+
+## e2e: scenarios of the interface in a browser, with a mock of the Go side
+e2e: frontend-deps
+	cd frontend && npx playwright install $(PLAYWRIGHT_FLAGS) chromium-headless-shell
+	cd frontend && npm run build && npm run e2e
 
 ## build: application for the current platform
 build:
