@@ -172,6 +172,7 @@ export function installBackend(options: BackendOptions) {
 
   const backend: Record<string, (...args: never[]) => unknown> = {
     Version: () => 'e2e',
+    ObjectDDL: (_conn: string, _kind: string, name: string) => `CREATE TABLE ${name} (ID INTEGER)`,
     Settings: () => ({
       theme: 'light',
       scale: 0,

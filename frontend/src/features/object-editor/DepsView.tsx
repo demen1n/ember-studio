@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/EmptyState';
 import { useEffect, useState } from 'react';
 
 import { Dependencies } from '../../wailsjs/go/api/App';
@@ -31,9 +32,9 @@ export function DepsView({ connId, kind, name, revision, onOpen }: DepsViewProps
     );
   }, [connId, kind, name, revision]);
 
-  if (!name) return <div className="empty muted">Объект ещё не создан</div>;
+  if (!name) return <EmptyState>Объект ещё не создан</EmptyState>;
   if (error) return <div className="tree-error">{error}</div>;
-  if (!deps) return <div className="empty muted">Загрузка…</div>;
+  if (!deps) return <EmptyState />;
 
   const list = (title: string, items: meta.Dependency[]) => (
     <div className="deps-list">

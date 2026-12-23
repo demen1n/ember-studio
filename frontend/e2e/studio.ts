@@ -44,6 +44,11 @@ export class Studio {
     return this.page.getByRole('tab', { name });
   }
 
+  // section is a tab inside of a view.
+  section(name: string): Locator {
+    return this.page.locator('.sub-tabs').getByRole('tab', { name, exact: true });
+  }
+
   // dialog is the question with this heading.
   dialog(heading: string | RegExp): Locator {
     return this.page

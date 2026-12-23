@@ -74,7 +74,7 @@ export function DocTabs(props: DocTabsProps) {
   }, []);
 
   return (
-    <div className="doc-tabs">
+    <div className="flat doc-tabs">
       {prod && (
         <span
           className="doc-prod"

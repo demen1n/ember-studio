@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/EmptyState';
 import Editor from '@monaco-editor/react';
 import { useState } from 'react';
 
@@ -80,7 +81,7 @@ export function VersionText(props: VersionTextProps) {
 
   return (
     <div className="version-text">
-      <div className="te-actions">
+      <div className="toolbar te-actions">
         <label>
           Сравнить{' '}
           <select
@@ -137,7 +138,7 @@ export function VersionText(props: VersionTextProps) {
       )}
       {takeError?.id === version.id && <div className="tree-error">{takeError.text}</div>}
       {error && <div className="tree-error">{error}</div>}
-      {!error && !ready && <div className="empty muted">Загрузка…</div>}
+      {!error && !ready && <EmptyState />}
       {!error && ready && mode === 'none' && (
         <div className="text">
           <Editor language="sql" theme={theme} value={own} options={{ ...options, ...font }} />

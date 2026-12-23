@@ -219,7 +219,7 @@ export function ColumnsTab(props: ColumnsTabProps) {
                   h={h}
                 />
               ))}
-              <tr className="te-add">
+              <tr className="flat te-add">
                 <td colSpan={9}>
                   <button
                     type="button"

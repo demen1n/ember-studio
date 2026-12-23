@@ -1,3 +1,4 @@
+import { Tabs } from '../../shared/Tabs';
 import { useState } from 'react';
 
 import { ResultGrid, type Row } from '../results/ResultGrid';
@@ -39,20 +40,12 @@ export function RelationCard({ connId, name, onOpenObject }: RelationCardProps) 
         <strong>{name}</strong>
         {details?.description && <span className="muted"> — {details.description}</span>}
       </div>
-      <div className="sub-tabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            className={t === tab ? 'active' : ''}
-            onClick={() => {
-              setTab(t);
-            }}
-          >
-            {tabTitles[t]}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Разделы представления"
+        items={tabs.map((t) => ({ id: t, label: tabTitles[t] }))}
+        active={tab}
+        onChange={setTab}
+      />
       <div className="object-body">
         {error && <div className="tree-error">{error}</div>}
         {details && tab === 'fields' && (

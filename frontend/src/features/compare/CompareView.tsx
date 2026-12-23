@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/EmptyState';
 import { useState } from 'react';
 
 import { OpenScriptFile } from '../../wailsjs/go/api/App';
@@ -218,7 +219,7 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
               )}
             </div>
           ))}
-          {c.report && visible.length === 0 && <div className="empty muted">Нет объектов</div>}
+          {c.report && visible.length === 0 && <EmptyState>Нет объектов</EmptyState>}
         </div>
         <div className="compare-diff">
           {current && current.status !== 'same' ? (
@@ -232,9 +233,9 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
               </div>
             </>
           ) : (
-            <div className="empty muted">
+            <EmptyState>
               {current ? 'Объект в обеих базах одинаковый' : 'Выберите объект из списка'}
-            </div>
+            </EmptyState>
           )}
         </div>
       </div>

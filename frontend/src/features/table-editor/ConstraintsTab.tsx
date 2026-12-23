@@ -1,3 +1,5 @@
+import { Icon } from '../../shared/Icon';
+import { Tabs } from '../../shared/Tabs';
 import { useState } from 'react';
 
 import type { api } from '../../wailsjs/go/models';
@@ -25,10 +27,10 @@ const titles: Record<Part, string> = {
 };
 
 const addTitles: Record<Part, string> = {
-  primary: '+ первичный ключ',
-  foreign: '+ внешний ключ',
-  checks: '+ CHECK',
-  uniques: '+ UNIQUE',
+  primary: 'Первичный ключ',
+  foreign: 'Внешний ключ',
+  checks: 'CHECK',
+  uniques: 'UNIQUE',
 };
 
 // withNew returns the table with an empty constraint added.
@@ -65,22 +67,13 @@ export function ConstraintsTab({ info, table, details, onChange }: ConstraintsTa
 
   return (
     <div className="te-list">
-      <div className="sub-tabs">
-        {parts.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className={p === part ? 'active' : ''}
-            onClick={() => {
-              setPart(p);
-            }}
-          >
-            {titles[p]}
-            {counts[p] > 0 && <span className="muted"> ({counts[p]})</span>}
-          </button>
-        ))}
-      </div>
-      <div className="te-actions">
+      <Tabs
+        label="Ограничения"
+        items={parts.map((p) => ({ id: p, label: titles[p], count: counts[p] }))}
+        active={part}
+        onChange={setPart}
+      />
+      <div className="toolbar te-actions">
         <button
           type="button"
           disabled={part === 'primary' && primary.length > 0}
@@ -88,6 +81,7 @@ export function ConstraintsTab({ info, table, details, onChange }: ConstraintsTa
             onChange(withNew(table, part));
           }}
         >
+          <Icon name="plus" />
           {addTitles[part]}
         </button>
       </div>

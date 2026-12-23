@@ -1,3 +1,4 @@
+import { TxState } from '../../shared/TxState';
 import { Icon } from '../../shared/Icon';
 import type { TxView } from './useSqlRunner';
 
@@ -14,17 +15,9 @@ interface TxControlProps {
 // control is filled.
 export function TxControl({ tx, queries, disabled, onCommit, onRollback }: TxControlProps) {
   const state = tx.dirty ? 'dirty' : tx.active ? 'open' : 'none';
-  const text = {
-    none: 'Нет транзакции',
-    open: 'Транзакция открыта',
-    dirty: 'Есть незакоммиченные изменения',
-  }[state];
   return (
     <div className={`tx-control ${state}`} role="group" aria-label="Транзакция">
-      <span className="tx-text" role="status" title={text}>
-        <span className="tx-dot" aria-hidden="true" />
-        <span>{text}</span>
-      </span>
+      <TxState state={state} />
       {tx.active && queries > 1 && (
         <span
           className="tx-shared"

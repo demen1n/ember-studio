@@ -42,7 +42,7 @@ export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
   };
   return (
     <div className="te-triggers">
-      <div className="te-actions">
+      <div className="toolbar te-actions">
         <button
           type="button"
           onClick={() => {
@@ -74,7 +74,7 @@ export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
         <>
           <Splitter size={height} onResize={setHeight} after horizontal />
           <div className="te-trigger-source" style={{ height, maxHeight: '70%' }}>
-            <div className="te-actions">
+            <div className="toolbar te-actions">
               <strong>{current.name}</strong>
               <span className="muted">{current.type}</span>
               <button

@@ -1,3 +1,5 @@
+import { Tabs } from '../../shared/Tabs';
+import { EmptyState } from '../../shared/EmptyState';
 import { useState } from 'react';
 
 import { useDateFormat } from '../../app/settings';
@@ -80,23 +82,16 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
 
   return (
     <div className="monitor-view">
-      <div className="sub-tabs">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            type="button"
-            className={t === tab ? 'active' : ''}
-            onClick={() => {
-              setTab(t);
-              setSelected(undefined);
-            }}
-          >
-            {titles[t]}
-            {snapshot && counts[t] !== undefined && <span className="muted"> ({counts[t]})</span>}
-          </button>
-        ))}
-      </div>
-      <div className="te-line">
+      <Tabs
+        label="Мониторинг"
+        items={tabs.map((t) => ({ id: t, label: titles[t], count: snapshot && counts[t] }))}
+        active={tab}
+        onChange={(t) => {
+          setTab(t);
+          setSelected(undefined);
+        }}
+      />
+      <div className="toolbar te-line">
         <button type="button" disabled={busy} onClick={() => void refresh()}>
           <Icon name="refresh" />
           Обновить
@@ -205,7 +200,7 @@ export function MonitorView({ connId, prod, readOnly, visible }: MonitorViewProp
         )}
       </div>
       {error && <div className="tree-error">{error}</div>}
-      {!snapshot && !error && <div className="empty muted">Загрузка…</div>}
+      {!snapshot && !error && <EmptyState />}
       {snapshot && tab === 'database' && <DatabaseInfo db={snapshot.database} />}
       {snapshot && tab !== 'database' && (
         <div className="monitor-grid">

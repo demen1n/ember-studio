@@ -1,3 +1,5 @@
+import { Tabs } from '../../shared/Tabs';
+import { EmptyState } from '../../shared/EmptyState';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ContextMenu } from '../../shared/ContextMenu';
@@ -61,7 +63,7 @@ export function TableEditor(props: TableEditorProps) {
   }, [e.dirty, dataDirty, onDirty]);
 
   if (e.loadError) return <div className="tree-error">{e.loadError}</div>;
-  if (!info || !table) return <div className="empty muted">Загрузка…</div>;
+  if (!info || !table) return <EmptyState />;
 
   const isNew = base === null;
   const tabs: Tab[] = isNew
@@ -70,7 +72,7 @@ export function TableEditor(props: TableEditorProps) {
 
   return (
     <div className="table-editor">
-      <div className="routine-toolbar te-head">
+      <div className="toolbar routine-toolbar te-head">
         {info.readOnly ? (
           <span className="muted">Только просмотр</span>
         ) : (
@@ -133,21 +135,15 @@ export function TableEditor(props: TableEditorProps) {
             </select>
           </>
         )}
-        <div className="sub-tabs">
-          {tabs.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={t === tab ? 'active' : ''}
-              onClick={() => {
-                setTab(t);
-                if (t === 'data') setDataOpened(true);
-              }}
-            >
-              {tabTitles[t]}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Разделы таблицы"
+          items={tabs.map((t) => ({ id: t, label: tabTitles[t] }))}
+          active={tab}
+          onChange={(t) => {
+            setTab(t);
+            if (t === 'data') setDataOpened(true);
+          }}
+        />
         {!isNew && table.temporary && (
           <span className="muted">GTT ON COMMIT {table.temporary} ROWS</span>
         )}

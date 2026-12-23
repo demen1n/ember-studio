@@ -10,28 +10,6 @@
   padding: var(--s-6) var(--s-12);
 }
 
-.sub-tabs {
-  display: flex;
-  gap: var(--s-2);
-  padding: 0 var(--s-6);
-  border-bottom: 1px solid var(--border);
-}
-
-.sub-tabs button {
-  min-height: var(--h-control);
-  padding: 0 var(--s-8);
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: var(--muted);
-}
-
-.sub-tabs button.active {
-  border-bottom-color: currentcolor;
-  color: var(--text);
-}
-
 .object-body {
   flex: 1;
   min-height: 0;

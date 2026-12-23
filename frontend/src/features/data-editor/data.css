@@ -44,17 +44,6 @@ input.mono::placeholder {
   min-height: 0;
 }
 
-.data-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s-4) var(--s-6);
-  box-sizing: border-box;
-  min-height: var(--h-bar);
-  padding: calc(var(--px) * 3) var(--s-6);
-  border-bottom: 1px solid var(--border);
-}
-
 .data-toolbar .status-ok {
   color: var(--ok);
 }

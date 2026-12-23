@@ -80,7 +80,7 @@ export function ScriptDocView(props: ScriptDocViewProps) {
 
   return (
     <div className="sql-doc">
-      <div className="sql-toolbar">
+      <div className="toolbar sql-toolbar">
         <button
           type="button"
           onClick={() => {

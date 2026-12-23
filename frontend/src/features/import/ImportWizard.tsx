@@ -1,3 +1,4 @@
+import { Tabs } from '../../shared/Tabs';
 import { FileStep } from './FileStep';
 import { LoadStep } from './LoadStep';
 import { MapStep } from './MapStep';
@@ -31,24 +32,21 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
 
   return (
     <div className="table-editor">
-      <div className="routine-toolbar">
+      <div className="toolbar routine-toolbar">
         <strong>Импорт в {table}</strong>
-        <div className="sub-tabs">
-          {steps.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={s === w.step && !run ? 'active' : ''}
-              disabled={!ready[s] || run?.running}
-              onClick={() => {
-                w.closeRun();
-                w.goto(s);
-              }}
-            >
-              {stepTitles[s]}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Шаги импорта"
+          items={steps.map((s) => ({
+            id: s,
+            label: stepTitles[s],
+            disabled: !ready[s] || run?.running,
+          }))}
+          active={run ? undefined : w.step}
+          onChange={(s) => {
+            w.closeRun();
+            w.goto(s);
+          }}
+        />
         <span className="grow" />
         {!run && next && (
           <button

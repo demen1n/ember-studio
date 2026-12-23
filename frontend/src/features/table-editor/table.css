@@ -235,8 +235,6 @@ body.dragging {
   opacity: 0.4;
 }
 
-.te-actions,
-.te-def,
 .te-line {
   display: flex;
   flex-wrap: wrap;
@@ -252,7 +250,6 @@ body.dragging {
 /* The definition of the selected column, as in CREATE TABLE. */
 .te-def {
   flex-wrap: nowrap;
-  min-height: var(--h-control);
   border-bottom: 1px solid var(--border);
 }
 

@@ -1,3 +1,4 @@
+import { EmptyState } from '../../shared/EmptyState';
 import { useEffect, useMemo, useState } from 'react';
 
 import { TableEditorInfo } from '../../wailsjs/go/api/App';
@@ -32,7 +33,7 @@ export function ImportTarget({ connId, onPick }: ImportTargetProps) {
   }, [tables, filter]);
 
   if (error) return <div className="tree-error">{error}</div>;
-  if (!tables) return <div className="empty muted">Загрузка…</div>;
+  if (!tables) return <EmptyState />;
   return (
     <div className="import-target">
       <strong>В какую таблицу загрузить данные?</strong>
