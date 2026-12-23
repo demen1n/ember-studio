@@ -183,7 +183,14 @@ export function TableEditor(props: TableEditorProps) {
       )}
       <div className="te-body">
         {tab === 'columns' && (
-          <ColumnsTab info={info} base={base} table={table} setTable={e.setTable} />
+          <ColumnsTab
+            connId={connId}
+            info={info}
+            base={base}
+            table={table}
+            setTable={e.setTable}
+            onOpenObject={onOpenObject}
+          />
         )}
         {error && <div className="tree-error">{error}</div>}
         {tab === 'constraints' && (

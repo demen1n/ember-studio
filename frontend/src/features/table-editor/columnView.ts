@@ -71,3 +71,33 @@ export function columnDefinition(c: Column): string {
   }
   return parts.join(' ');
 }
+
+// mentions tells whether an SQL text has the name as a word. It may be a
+// word of a string or a comment: good enough for a hint.
+function mentions(sql: string, name: string): boolean {
+  return sql
+    .toUpperCase()
+    .split(/[^\p{L}\p{N}_$]+/u)
+    .includes(name.toUpperCase());
+}
+
+// columnParts lists what of the table itself has the column: keys, indices
+// and checks, with the edits not applied yet.
+export function columnParts(t: Table, name: string): string[] {
+  const keys = (keyMarks(t).get(name) ?? []).map((m) => m.hint);
+  const indices = (t.indices ?? [])
+    .filter(
+      (ix) =>
+        (ix.columns ?? []).includes(name) ||
+        mentions(ix.expression, name) ||
+        mentions(ix.condition, name),
+    )
+    .map((ix) => `Индекс ${ix.name}`);
+  const checks = (t.checks ?? [])
+    .filter((c) => mentions(c.condition, name))
+    .map((c) => `CHECK ${c.name}`);
+  const computed = t.columns
+    .filter((c) => c.name !== name && mentions(c.computed, name))
+    .map((c) => `Вычисляемый столбец ${c.name}`);
+  return [...keys, ...indices, ...checks, ...computed];
+}

@@ -2240,38 +2240,42 @@ body.dragging {
   cursor: col-resize;
 }
 
-.te-side {
+.te-columns.stacked {
+  flex-direction: column;
+}
+
+.te-columns.stacked > .te-list {
+  min-height: 0;
+}
+
+.te-props {
+  display: flex;
   flex: none;
-  min-width: 0;
-  overflow: auto;
+  max-height: 60%;
+  min-height: 0;
+  overflow: hidden;
   background: var(--panel);
 }
 
-.te-side h3 {
-  margin: 0;
-  padding: 8px 8px 0;
-  font-size: 13px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.te-side .te-details {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
+.te-props .te-details {
+  flex: 1;
+  align-content: flex-start;
+  min-width: 0;
+  overflow: auto;
   border-top: none;
 }
 
-.te-side .te-details label.wide {
-  min-width: 0;
-}
-
-.te-side .te-details input:not([type='checkbox']),
-.te-side .te-details select {
+.te-uses {
+  flex: none;
   box-sizing: border-box;
-  width: 100%;
+  width: 34%;
+  max-width: 420px;
+  overflow: auto;
+  padding: 8px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .te-grid th {
@@ -2829,7 +2833,7 @@ input.mono::placeholder {
   margin-left: 6px;
 }
 
-.te-side-toggle {
+.te-props-toggle {
   margin-left: auto;
 }
 

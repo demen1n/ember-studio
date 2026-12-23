@@ -1,7 +1,14 @@
 import { expect, test } from 'vitest';
 
-import { columnDefinition, keyMarks } from './columnView';
-import { blankColumn, blankType, type Column, type Table, type TypeSpec } from './model';
+import { columnDefinition, columnParts, keyMarks } from './columnView';
+import {
+  blankColumn,
+  blankType,
+  type Column,
+  type Index,
+  type Table,
+  type TypeSpec,
+} from './model';
 
 const column = (patch: Partial<Column> = {}, type: Partial<TypeSpec> = {}): Column => ({
   ...blankColumn('C'),
@@ -65,4 +72,45 @@ test('keyMarks: a column in several keys, primary first', () => {
   expect(m.get('CODE')?.map((k) => k.kind)).toEqual(['UQ']);
   expect(m.get('CUSTOMER_ID')?.[0]?.hint).toBe('Внешний ключ FK_T_C → CUSTOMER(ID)');
   expect(m.has('NAME')).toBe(false);
+});
+
+test('columnParts: keys, indices, checks and computed columns', () => {
+  const index = (name: string, patch: Partial<Index>): Index => ({
+    name,
+    unique: false,
+    descending: false,
+    active: true,
+    columns: null,
+    expression: '',
+    condition: '',
+    description: '',
+    ...patch,
+  });
+  const t: Table = {
+    name: 'T',
+    temporary: '',
+    columns: [column({ name: 'QTY' }), column({ name: 'TOTAL', computed: 'qty * PRICE' })],
+    primaryKey: { name: 'PK_T', columns: ['ID'] },
+    uniques: null,
+    foreignKeys: null,
+    checks: [
+      { name: 'CK_A', condition: 'QTY > 0' },
+      { name: 'CK_B', condition: 'QTY_OLD > 0' },
+    ],
+    indices: [
+      index('IX_A', { columns: ['QTY'] }),
+      index('IX_B', { expression: 'abs(QTY)' }),
+      index('IX_C', { columns: ['ID'] }),
+    ],
+    description: '',
+  };
+  expect(columnParts(t, 'QTY')).toEqual([
+    'Индекс IX_A',
+    'Индекс IX_B',
+    'CHECK CK_A',
+    'Вычисляемый столбец TOTAL',
+  ]);
+  expect(columnParts(t, 'ID')).toEqual(['Первичный ключ PK_T', 'Индекс IX_C']);
+  expect(columnParts(t, 'PRICE')).toEqual(['Вычисляемый столбец TOTAL']);
+  expect(columnParts(t, 'NOPE')).toEqual([]);
 });

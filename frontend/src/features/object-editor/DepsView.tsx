@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Dependencies } from '../../wailsjs/go/api/App';
 import type { meta } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { kindTitles } from './kindTitles';
 
 interface DepsViewProps {
   connId: string;
@@ -11,18 +12,6 @@ interface DepsViewProps {
   revision: string; // reload when it changes, e.g. after a compile
   onOpen: (kind: string, name: string) => void;
 }
-
-const kindTitles: Record<string, string> = {
-  table: 'таблица',
-  view: 'представление',
-  procedure: 'процедура',
-  function: 'функция',
-  package: 'пакет',
-  trigger: 'триггер',
-  generator: 'генератор',
-  exception: 'исключение',
-  domain: 'домен',
-};
 
 // DepsView lists what uses an object and what it uses (RDB$DEPENDENCIES).
 export function DepsView({ connId, kind, name, revision, onOpen }: DepsViewProps) {

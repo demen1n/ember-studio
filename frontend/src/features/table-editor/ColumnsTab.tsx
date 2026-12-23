@@ -6,6 +6,7 @@ import { Splitter } from '../../shared/Splitter';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import type { api } from '../../wailsjs/go/models';
 import { ColumnDetails } from './ColumnDetails';
+import { ColumnUses } from './ColumnUses';
 import { ColumnRow, type RowHandlers } from './ColumnRow';
 import { ColumnsBar } from './ColumnsBar';
 import { columnDefinition, keyMarks } from './columnView';
@@ -14,10 +15,12 @@ import { useColumnKeys } from './useColumnKeys';
 import { Icon } from '../../shared/Icon';
 
 interface ColumnsTabProps {
+  connId: string;
   info: api.TableEditorInfo;
   base: Table | null;
   table: Table;
   setTable: Dispatch<SetStateAction<Table | undefined>>;
+  onOpenObject: (kind: string, name: string) => void;
 }
 
 // renamed returns the table with column i renamed; the new name follows
@@ -36,8 +39,9 @@ function renamed(t: Table, i: number, name: string): Table {
 }
 
 // ColumnsTab lists the columns, with the properties of the selected one in
-// a panel on the right. Rows are dragged to change the order.
-export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
+// a panel below. Rows are dragged to change the order.
+export function ColumnsTab(props: ColumnsTabProps) {
+  const { connId, info, base, table, setTable, onOpenObject } = props;
   const [selected, setSelected] = useState(0);
   const [dragged, setDragged] = useState<number>();
   const dragFrom = useRef<number>(undefined);
@@ -48,8 +52,8 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
   const [typeW, setTypeW] = useStoredSize('te.type', 150, 80, 600);
   const [domainW, setDomainW] = useStoredSize('te.domain', 120, 60, 600);
   const [defW, setDefW] = useStoredSize('te.default', 110, 60, 600);
-  const [sideW, setSideW] = useStoredSize('te.side', 300, 240, 800);
-  const [sideOpen, setSideOpen] = useStoredFlag('te.side', true);
+  const [propsH, setPropsH] = useStoredSize('te.props', 130, 60, 800);
+  const [propsOpen, setPropsOpen] = useStoredFlag('te.props', true);
 
   const cols = table.columns;
   const sel = Math.min(selected, cols.length - 1);
@@ -179,7 +183,7 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
   );
 
   return (
-    <div className="te-columns">
+    <div className="te-columns stacked">
       <div className="te-list" tabIndex={-1} {...keys}>
         <ColumnsBar
           current={current}
@@ -189,9 +193,9 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
           total={cols.length}
           removed={removed}
           onRestore={restore}
-          sideOpen={sideOpen}
-          onSide={() => {
-            setSideOpen(!sideOpen);
+          propsOpen={propsOpen}
+          onProps={() => {
+            setPropsOpen(!propsOpen);
           }}
         />
         <div className="te-scroll">
@@ -265,13 +269,12 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
           }}
         />
       )}
-      {sideOpen && (
+      {propsOpen && (
         <>
-          <Splitter size={sideW} onResize={setSideW} after />
-          <aside className="te-side" style={{ width: sideW }}>
+          <Splitter size={propsH} onResize={setPropsH} after horizontal />
+          <section className="te-props" aria-label="Свойства столбца" style={{ height: propsH }}>
             {current ? (
               <>
-                <h3 title={current.name}>{current.name}</h3>
                 <ColumnDetails
                   key={sel}
                   info={info}
@@ -281,11 +284,18 @@ export function ColumnsTab({ info, base, table, setTable }: ColumnsTabProps) {
                     h.patch(sel, c);
                   }}
                 />
+                <ColumnUses
+                  connId={connId}
+                  base={base}
+                  table={table}
+                  column={current}
+                  onOpen={onOpenObject}
+                />
               </>
             ) : (
               <div className="muted">Нет столбцов</div>
             )}
-          </aside>
+          </section>
         </>
       )}
     </div>
