@@ -1,0 +1,92 @@
+/* data editor */
+
+.te-data-host,
+.te-data {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.te-data-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.te-data-rows {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.te-data-host[hidden] {
+  display: none;
+}
+
+.te-data .te-line input.grow {
+  flex: 1;
+}
+
+input.mono {
+  font-family: var(--mono, monospace);
+}
+
+/* What is typed is code, the hint is a sentence: it keeps the interface font. */
+input.mono::placeholder {
+  font-family: var(--font-ui);
+}
+
+.data-grid {
+  flex: 1;
+  min-height: 0;
+}
+
+.data-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-toolbar .status-ok {
+  color: var(--ok);
+}
+
+.data-toolbar .status-error {
+  color: var(--error);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 50%;
+}
+
+.data-grid .cell-changed {
+  background: color-mix(in srgb, var(--changed) 25%, transparent);
+}
+
+.data-grid .row-new {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+.data-grid .row-deleted {
+  text-decoration: line-through;
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 10%, transparent);
+}
+
+.data-grid .row-failed {
+  outline: 1px solid var(--error);
+  outline-offset: -1px;
+}
+
+.editable-result {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}

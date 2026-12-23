@@ -1,0 +1,39 @@
+.context-menu {
+  z-index: 110;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  color: var(--text);
+}
+
+.context-menu .divider {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--overlay-border);
+}
+
+.context-menu button {
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+  width: 100%;
+  padding: 5px 14px;
+  text-align: left;
+  white-space: nowrap;
+  background: none;
+  border: none;
+}
+
+.context-menu button:hover:not(:disabled),
+.context-menu button:hover:not(:disabled) kbd {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.context-menu kbd {
+  font-family: inherit;
+  color: var(--muted);
+}
+
+.context-menu .menu-danger {
+  color: var(--error);
+}

@@ -1,0 +1,112 @@
+/* status bar of the window */
+
+.app-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 26px;
+  padding: 0 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+
+.app-status > button {
+  flex: none;
+  align-self: stretch;
+  padding: 0 8px;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: 0;
+}
+
+.app-status > button:hover {
+  background: var(--hover);
+}
+
+.app-status .app-status-conn {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.app-status .app-status-offline {
+  flex: none;
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--error);
+  background: var(--bg);
+  border-radius: 3px;
+}
+
+.app-status-info {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-status.env-prod,
+.app-status.env-prod > button {
+  color: var(--on-solid);
+}
+
+.app-status.env-prod {
+  background: var(--prod);
+}
+
+.app-status.env-prod > button:hover {
+  background: rgb(0 0 0 / 20%);
+}
+
+.app-status > button.app-status-tx,
+.app-status > button.app-status-tx:hover,
+.app-status.env-prod > button.app-status-tx,
+.app-status.env-prod > button.app-status-tx:hover {
+  flex: 0 1 auto;
+  min-width: 120px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  color: var(--on-pending);
+  background: var(--pending);
+}
+
+.app-status {
+  --mark-gap: var(--chrome);
+
+  font-size: 12px;
+  background: var(--chrome);
+  user-select: none;
+}
+
+.app-status > button {
+  border-color: transparent;
+}
+
+.app-status.env-prod {
+  --mark-gap: var(--prod);
+  --accent: #fff;
+
+  background: var(--prod);
+}
+
+.app-status-tx .tx-dot {
+  background: var(--on-pending);
+}
+
+@media (max-width: 1000px) {
+  .app-status-info,
+  .app-status-prod {
+    display: none;
+  }
+
+  .app-status .app-status-conn {
+    flex-shrink: 0.2;
+  }
+}

@@ -1,0 +1,103 @@
+/* start screen and the dialog of one more connection */
+
+.start {
+  flex: 1;
+  box-sizing: border-box;
+  width: min(760px, 100%);
+  min-height: 0;
+  margin: 0 auto;
+  padding: clamp(20px, 12vh, 110px) 20px 20px;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  max-height: 100%;
+}
+
+.picker h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.picker input[type='search'] {
+  flex: none;
+  padding: 7px 10px;
+}
+
+.picker ul {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.picker li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  cursor: default;
+}
+
+.picker li:hover {
+  background: var(--hover);
+}
+
+.picker li.selected {
+  background: var(--selected);
+}
+
+.picker-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.picker-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.picker-actions button {
+  opacity: 0;
+}
+
+.picker li:hover .picker-actions button,
+.picker li.selected .picker-actions button,
+.picker-actions button:focus-visible {
+  opacity: 1;
+}
+
+.picker-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.modal.picker-modal {
+  width: min(720px, 94vw);
+  max-height: 84vh;
+}

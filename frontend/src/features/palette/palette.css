@@ -1,0 +1,40 @@
+.modal-backdrop.palette-backdrop {
+  align-items: flex-start;
+}
+
+.modal.palette {
+  width: min(640px, 92vw);
+  max-height: 70vh;
+  margin-top: 10vh;
+  padding: 8px;
+}
+
+.palette ul {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.palette li:hover {
+  background: var(--hover);
+}
+
+.palette li.selected {
+  background: var(--selected);
+}
+
+.palette-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

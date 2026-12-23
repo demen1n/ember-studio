@@ -1,0 +1,87 @@
+/* Names of database objects in SQL editors: Ctrl+click opens them. */
+.sql-object {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* toolbar of an SQL editor: what acts on the text, then the transaction */
+.sql-run {
+  container-type: inline-size;
+  gap: 4px 6px;
+}
+
+.sql-run.uncommitted {
+  border-bottom: 2px solid var(--pending);
+}
+
+.sql-toolbar .stop.running {
+  color: var(--on-solid);
+  background-color: var(--danger);
+}
+
+.tx-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border-radius: 4px;
+}
+
+.tx-control .tx-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tx-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--faint);
+  border-radius: 50%;
+}
+
+.tx-shared {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tx-control.dirty .tx-shared {
+  color: var(--on-pending);
+}
+
+.tx-control.open .tx-text {
+  color: var(--text);
+}
+
+.tx-control.open .tx-dot {
+  background: var(--focus);
+}
+
+/* there is something to lose: the whole control is filled */
+.tx-control.dirty {
+  background: var(--pending);
+  outline: 2px solid var(--pending);
+}
+
+.tx-control.dirty .tx-text {
+  font-weight: 600;
+  color: var(--on-pending);
+}
+
+.tx-control.dirty .tx-dot {
+  background: var(--on-pending);
+}
+
+.tx-control.dirty button:not(:disabled) {
+  color: var(--text);
+  background-color: var(--bg);
+}

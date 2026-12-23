@@ -1,5 +1,5 @@
 // Monaco themes of the app. Monaco takes only hex, so the surfaces repeat
-// the tokens of App.css: keep both in step.
+// the tokens of app/styles/tokens.css: keep both in step.
 import * as monaco from 'monaco-editor/editor';
 
 interface Palette {

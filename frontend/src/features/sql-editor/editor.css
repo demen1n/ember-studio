@@ -1,0 +1,225 @@
+/* SQL tab */
+
+.doc-body[hidden] {
+  display: none;
+}
+
+/* what a tab loses when closed: edits are a ring, uncommitted changes a
+   square, running work a triangle */
+.doc-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+}
+
+.doc-mark.edits {
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.doc-mark.tx {
+  background: var(--pending);
+  border-radius: 1px;
+}
+
+.doc-mark.running {
+  background: var(--link);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.sql-doc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  outline: none;
+}
+
+/* query tabs: inside the group of their SQL editor */
+
+.sql-editor-doc {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.query-slot {
+  display: flex;
+}
+
+.query-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.query-tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 24px;
+  max-width: 180px;
+  padding: 0 4px 0 8px;
+  color: var(--muted);
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.query-tab:hover {
+  background: var(--hover);
+}
+
+.query-tab.active {
+  color: var(--text);
+  background: var(--chip);
+}
+
+@media (max-width: 1000px) {
+  .query-tabs .doc-new span {
+    display: none;
+  }
+}
+
+/* beside the cross of the editor: shown only where the mouse already is */
+.query-tab:not(.active, :hover) button:not(:focus-visible) {
+  opacity: 0;
+}
+
+.query-tab-title {
+  width: 120px;
+  height: 18px;
+  font: inherit;
+}
+
+.tab-running {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: 1.5px solid var(--focus);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: tab-running 1s linear infinite;
+}
+
+@keyframes tab-running {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.query-tab-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.query-tab-body[hidden] {
+  display: none;
+}
+
+.sql-toolbar {
+  flex-wrap: wrap;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sql-toolbar button,
+.sql-toolbar .tx-state {
+  white-space: nowrap;
+}
+
+.sql-toolbar .sep {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: var(--control-border);
+}
+
+.sql-toolbar button.active {
+  background-color: var(--chip);
+}
+
+.tx-state {
+  margin-left: 4px;
+  padding: 2px 0;
+  border-radius: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.tx-state.dirty {
+  padding: 2px 8px;
+  color: var(--warn);
+  background: var(--warn-bg);
+  font-weight: 600;
+}
+
+.sql-doc-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sql-doc-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sql-doc-editor {
+  flex: 1 0 120px;
+  min-height: 120px;
+}
+
+.result-panel {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 80px;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 23px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.status-line .message {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sql-error {
+  flex: 1;
+  overflow: auto;
+  padding: 8px 12px;
+  color: var(--error);
+}
+
+.sql-error .codes {
+  color: var(--muted);
+}
+
+.sql-error pre {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}

@@ -1,0 +1,109 @@
+/* script runner */
+
+.sql-toolbar .grow {
+  flex: 1;
+}
+
+.sql-toolbar label.check {
+  margin: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.script-progress {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.script-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.script-progress-head .status-ok {
+  color: var(--ok);
+}
+
+.script-progress-head .status-error {
+  color: var(--error);
+}
+
+.script-items {
+  flex: 1;
+  overflow: auto;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+}
+
+.script-item {
+  display: flex;
+  gap: 8px;
+  padding: 1px 8px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.script-item:hover {
+  background: var(--hover);
+}
+
+.script-item .num {
+  width: 40px;
+  text-align: right;
+  color: var(--muted);
+}
+
+.script-item .st {
+  width: 14px;
+  text-align: center;
+}
+
+.script-item .time {
+  width: 70px;
+  text-align: right;
+  color: var(--muted);
+}
+
+.script-item .sql {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 50%;
+}
+
+.script-item .note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+.script-item.st-ok .st {
+  color: var(--ok);
+}
+
+.script-item.st-error .st,
+.script-item.st-error .note {
+  color: var(--error);
+}
+
+.script-item.st-rolled-back .st {
+  color: var(--rolled);
+}
+
+.script-item.st-skipped,
+.script-item.st-pending {
+  opacity: 0.6;
+}
+
+.summary-table td {
+  padding: 2px 10px 2px 0;
+}
+
+.summary-table .danger-row td {
+  color: var(--error);
+}

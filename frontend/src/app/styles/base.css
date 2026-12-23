@@ -1,0 +1,253 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  --font-ui: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  scrollbar-color: var(--faint) transparent;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+input,
+select {
+  box-sizing: border-box;
+  height: 26px;
+  background: var(--input-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  padding: 2px 7px;
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+select:not([multiple]) {
+  padding-right: 22px;
+  appearance: none;
+  background-image: var(--chevron);
+  background-position: right 4px center;
+  background-repeat: no-repeat;
+}
+
+select[multiple] {
+  height: auto;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  box-sizing: border-box;
+  min-height: 26px;
+  background: var(--button-bg);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  padding: 2px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background-image: linear-gradient(var(--hover), var(--hover));
+}
+
+.icon-svg {
+  flex: none;
+}
+
+/* In a bar the actions are plain until pointed at: only button.primary has
+   weight there. In a form or a dialog a button keeps its outline. */
+
+:where(
+    .doc-tabs,
+    .query-tabs,
+    .sql-toolbar,
+    .data-toolbar,
+    .routine-toolbar,
+    .te-actions,
+    .te-def,
+    .te-add,
+    .monitor-view > .te-line,
+    .query-grid-footer,
+    .history-actions
+  )
+  button:not(.primary, .danger, .link) {
+  padding: 2px 7px;
+  background-color: transparent;
+  border-color: transparent;
+}
+
+:where(.sql-toolbar, .data-toolbar, .routine-toolbar, .te-line, .te-actions, .te-def, .te-add)
+  button
+  > .icon-svg {
+  margin-left: -2px;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+button.primary:disabled {
+  background: var(--chip);
+  border-color: var(--chip);
+  color: var(--muted);
+  opacity: 1;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.grow {
+  flex: 1;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.mark-flame {
+  fill: var(--accent);
+}
+
+.mark-gap {
+  fill: none;
+  stroke: var(--mark-gap, var(--chrome));
+  stroke-width: 1.6;
+}
+
+/* Labels and bars are not text to select: a double click works in them. */
+
+.conn-list,
+.doc-tabs,
+.query-tabs,
+.sub-tabs,
+.sql-toolbar,
+.te-grid th,
+label,
+button {
+  user-select: none;
+}
+
+.error-banner {
+  padding: 6px 12px;
+  background: var(--error-bg);
+  color: var(--error);
+  cursor: pointer;
+  white-space: pre-wrap;
+}
+
+.app-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.empty {
+  margin: auto;
+}
+
+/* a view that failed to render */
+
+.crashed {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 720px;
+  max-height: 100%;
+  padding: 24px;
+  overflow: auto;
+}
+
+.crashed[hidden] {
+  display: none;
+}
+
+.crashed-text {
+  padding: 6px 12px;
+  background: var(--error-bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* environment marks: dev and test are told by a word and its colour, only
+   PROD is a solid plate */
+
+.env-badge {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 40px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
+.env-badge.env-dev {
+  color: var(--dev);
+  background: color-mix(in srgb, var(--dev) 12%, transparent);
+}
+
+.env-badge.env-test {
+  color: var(--test);
+  background: color-mix(in srgb, var(--test) 14%, transparent);
+}
+
+.env-badge.env-prod {
+  color: var(--on-solid);
+  background: var(--prod);
+  font-weight: 700;
+}
+
+/* The cross of a tab: quiet, a target of its own when pointed at. */
+
+.doc-tab button:hover:not(:disabled),
+.query-tab button:hover:not(:disabled) {
+  background: var(--chip);
+  color: var(--text);
+}

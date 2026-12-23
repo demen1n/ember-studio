@@ -1,0 +1,117 @@
+/*
+ * Cold steel, one ember. Surfaces, lines and states are a blue-grey scale;
+ * the ember is only for what runs or applies (button.primary) and for the
+ * open document (its tab, the text cursor). Meanings never share a colour:
+ *   ember  - the main action and "you are here"; light fill, dark text
+ *   steel  - selection, focus, links
+ *   yellow - not committed, not saved, warnings
+ *   red    - errors and destructive actions
+ *   PROD   - solid crimson with white text, used for nothing else
+ * The editor repeats some of these in monaco/themes.ts.
+ */
+:root,
+:root[data-theme='dark'] {
+  /* kinds of work in the query analysis, checked for color blindness */
+  --work-idx: #338ced;
+  --work-seq: #e76624;
+  --work-ins: #00a888;
+  --work-upd: #d28e05;
+  --work-del: #e24d8b;
+  color-scheme: dark;
+  /* surfaces, from the frame to what is being worked on */
+  --chrome: #13161b;
+  --panel: #181b21;
+  --bg: #1d2129;
+  --raised: #272d37;
+  --border: #2c323c;
+  --row-border: #282d36;
+  --overlay-border: #3b4451;
+  --text: #dbe0e8;
+  --muted: #98a2b1;
+  --faint: #4d5665;
+  --accent: #f2803f;
+  --accent-hover: #ff9657;
+  --accent-line: #f2803f;
+  --on-accent: #1d0f06;
+  --on-solid: #fff;
+  --focus: #6f9fd8;
+  --link: #8ab4f8;
+  --input-bg: #14171d;
+  --control-border: #3d4654;
+  --button-bg: #272d37;
+  --hover: #ffffff0f;
+  --selected: #293a52;
+  --chip: #303844;
+  --shadow: rgb(0 0 0 / 55%);
+  --backdrop: rgb(8 10 14 / 55%);
+  --error: #ff8f9a;
+  --error-bg: #40212a;
+  --danger: #b3304b;
+  --danger-bg: #40212a;
+  --ok: #7cc79a;
+  --ok-bg: #1e3a2c;
+  --warn: #e6c455;
+  --warn-bg: #3d3620;
+  --changed: #e6c455;
+  --pending: #f0cf4e;
+  --on-pending: #221b00;
+  --rolled: #cdb678;
+  --system: #9db4d0;
+  --null: #808b9b;
+  --dev: #7dbba0;
+  --test: #b3a2ee;
+  --prod: #cc1f41;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2398a2b1' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4.8 6.3 8 9.5l3.2-3.2'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='light'] {
+  --work-idx: #257de0;
+  --work-seq: #f47230;
+  --work-ins: #00b894;
+  --work-upd: #f2a600;
+  --work-del: #ee7fac;
+  color-scheme: light;
+  --chrome: #e5e9ef;
+  --panel: #f1f4f7;
+  --bg: #fff;
+  --raised: #fff;
+  --border: #d6dce4;
+  --row-border: #e9edf2;
+  --overlay-border: #c3cad4;
+  --text: #1b2029;
+  --muted: #566070;
+  --faint: #b2bac6;
+  --accent: #f2803f;
+  --accent-hover: #f89156;
+  --accent-line: #d4550c;
+  --on-accent: #1d0f06;
+  --on-solid: #fff;
+  --focus: #2c6cb8;
+  --link: #1d5fae;
+  --input-bg: #fff;
+  --control-border: #bcc5d1;
+  --button-bg: #fff;
+  --hover: #1b304d12;
+  --selected: #d9e6f6;
+  --chip: #e3e8ef;
+  --shadow: rgb(27 38 56 / 28%);
+  --backdrop: rgb(27 38 56 / 35%);
+  --error: #b81e3a;
+  --error-bg: #fbe6ea;
+  --danger: #b3304b;
+  --danger-bg: #fbe6ea;
+  --ok: #1e7a4a;
+  --ok-bg: #e1f3e8;
+  --warn: #7a5900;
+  --warn-bg: #fdf1c5;
+  --changed: #8f6a00;
+  --pending: #f0cf4e;
+  --on-pending: #221b00;
+  --rolled: #7a5900;
+  --system: #3c5f8c;
+  --null: #6a7585;
+  --dev: #1b6346;
+  --test: #6544b5;
+  --prod: #c41a3b;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23566070' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4.8 6.3 8 9.5l3.2-3.2'/%3E%3C/svg%3E");
+}
