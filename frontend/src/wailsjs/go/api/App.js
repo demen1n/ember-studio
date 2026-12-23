@@ -226,6 +226,10 @@ export function PlanTable(arg1, arg2, arg3) {
   return window['go']['api']['App']['PlanTable'](arg1, arg2, arg3);
 }
 
+export function PlanTableAction(arg1, arg2, arg3) {
+  return window['go']['api']['App']['PlanTableAction'](arg1, arg2, arg3);
+}
+
 export function PrepareScript(arg1) {
   return window['go']['api']['App']['PrepareScript'](arg1);
 }

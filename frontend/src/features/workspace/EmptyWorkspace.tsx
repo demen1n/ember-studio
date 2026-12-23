@@ -2,6 +2,7 @@ interface EmptyWorkspaceProps {
   onNewSql: () => void;
   onNewScript: () => void;
   onOpenScript: () => void;
+  onImport: () => void;
   onSearch: () => void;
 }
 
@@ -17,6 +18,9 @@ export function EmptyWorkspace(p: EmptyWorkspaceProps) {
       </button>
       <button type="button" onClick={p.onOpenScript}>
         Открыть скрипт из файла…
+      </button>
+      <button type="button" onClick={p.onImport}>
+        Импорт данных в таблицу…
       </button>
       <button type="button" onClick={p.onSearch}>
         Поиск в метаданных <kbd>Ctrl+Shift+F</kbd>

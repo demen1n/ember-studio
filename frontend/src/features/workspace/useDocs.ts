@@ -40,7 +40,8 @@ export type ScriptDoc = {
   text: string;
   saved: string;
 };
-// ImportDoc is the wizard that loads a file into a table.
+// ImportDoc is the wizard that loads a file into a table; it asks for the
+// table when there is none yet.
 export type ImportDoc = { id: string; type: 'import'; table: string };
 // SingleDoc is a tool with one tab per connection: the metadata search, the
 // comparison with another database, the monitoring.
@@ -68,7 +69,7 @@ const singleTitles: Record<SingleDoc['type'], string> = {
 
 export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
-  if (d.type === 'import') return d.table;
+  if (d.type === 'import') return d.table || 'Импорт';
   if (d.type !== 'object') return singleTitles[d.type];
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
@@ -147,6 +148,23 @@ export function useDocs(profileId: string) {
     [docs],
   );
 
+  // setImportTable gives an import tab its table; a tab that this table has
+  // already is shown instead.
+  const setImportTable = useCallback(
+    (id: string, table: string) => {
+      const found = docs.find((d) => d.type === 'import' && d.table === table);
+      if (found) {
+        setDocs((list) => list.filter((d) => d.id !== id));
+        setActiveId(found.id);
+        return;
+      }
+      setDocs((list) =>
+        list.map((d) => (d.id === id && d.type === 'import' ? { ...d, table } : d)),
+      );
+    },
+    [docs],
+  );
+
   // openSingle opens a tab that is one per connection.
   const openSingle = useCallback(
     (type: SingleDoc['type']) => {
@@ -221,6 +239,7 @@ export function useDocs(profileId: string) {
     openObject,
     openSql,
     openImport,
+    setImportTable,
     openSearch,
     openCompare,
     openMonitor,

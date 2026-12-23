@@ -5,12 +5,14 @@ import {
   OpenTable,
   PlanDropTable,
   PlanTable,
+  PlanTableAction,
   TableEditorInfo,
 } from '../../wailsjs/go/api/App';
 import type { api, ddl } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { useScriptRun } from '../script-runner/useScriptRun';
 import type { ScriptDone, ScriptEvent } from '../script-runner/events';
+import { type TableAction, titles } from './actions';
 import { fromGo, sameTable, type Table, toGo } from './model';
 
 export interface TableEvents {
@@ -21,7 +23,7 @@ export interface TableEvents {
 // Review is a plan waiting for the person to accept it.
 export interface Review {
   plan: api.TablePlan;
-  drop: boolean;
+  action: 'alter' | 'drop' | TableAction;
 }
 
 interface Status {
@@ -42,7 +44,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
   const [status, setStatus] = useState<Status>();
   const [busy, setBusy] = useState(false);
   const eventsRef = useRef(events);
-  const dropping = useRef(false);
+  const running = useRef<Review['action']>('alter');
   useEffect(() => {
     eventsRef.current = events;
   });
@@ -101,15 +103,14 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     (done: ScriptDone, firstError?: ScriptEvent) => {
       setBusy(false);
       const ok = done.failed === 0 && !done.canceled && !done.error;
-      if (dropping.current) {
-        dropping.current = false;
+      if (running.current === 'drop') {
         if (ok) eventsRef.current.onDropped();
         else setStatus({ ok: false, text: firstError?.error?.message ?? done.error });
         return;
       }
       setStatus(
         ok
-          ? { ok: true, text: 'изменения применены' }
+          ? { ok: true, text: titles[running.current].done }
           : {
               ok: false,
               text: `ошибка: ${firstError?.error?.message ?? (done.error || 'прервано')} — выполненные до неё операции остались`,
@@ -129,7 +130,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     PlanTable(connId, (base ? toGo(base) : null) as ddl.Table, toGo(table)).then(
       (p) => {
         setBusy(false);
-        setReview({ plan: p, drop: false });
+        setReview({ plan: p, action: 'alter' });
       },
       (e: unknown) => {
         setBusy(false);
@@ -142,7 +143,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     if (!base) return;
     PlanDropTable(connId, base.name).then(
       (p) => {
-        setReview({ plan: p, drop: true });
+        setReview({ plan: p, action: 'drop' });
       },
       (e: unknown) => {
         setStatus({ ok: false, text: errorText(e) });
@@ -150,13 +151,39 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     );
   }, [base, connId]);
 
-  const apply = useCallback(() => {
-    if (!review) return;
-    dropping.current = review.drop;
-    setReview(undefined);
-    setBusy(true);
-    runner.run(review.plan.script, { continueOnError: false, autoDDL: true });
-  }, [review, runner]);
+  // planAction is for a table without edits: the run takes the server
+  // version again.
+  const planAction = useCallback(
+    (action: TableAction) => {
+      if (!base) return;
+      setStatus(undefined);
+      setBusy(true);
+      PlanTableAction(connId, base.name, action)
+        .then(
+          (p) => {
+            setReview({ plan: p, action });
+          },
+          (e: unknown) => {
+            setStatus({ ok: false, text: errorText(e) });
+          },
+        )
+        .finally(() => {
+          setBusy(false);
+        });
+    },
+    [base, connId],
+  );
+
+  const apply = useCallback(
+    (script: string) => {
+      if (!review) return;
+      running.current = review.action;
+      setReview(undefined);
+      setBusy(true);
+      runner.run(script, { continueOnError: false, autoDDL: true });
+    },
+    [review, runner],
+  );
 
   // takeServer drops the edits for the version somebody else made.
   const takeServer = useCallback((server: ddl.Table) => {
@@ -186,6 +213,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     dirty,
     plan,
     planDrop,
+    planAction,
     apply,
     takeServer,
     revert,

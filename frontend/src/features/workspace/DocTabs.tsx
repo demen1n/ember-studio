@@ -20,6 +20,7 @@ interface DocTabsProps {
   onNewSql: () => void;
   onNewScript: () => void;
   onOpenScript: () => void;
+  onImport: () => void;
 }
 
 const icons = {
@@ -136,7 +137,7 @@ export function DocTabs(props: DocTabsProps) {
       <button
         type="button"
         className="doc-new"
-        title="Новый скрипт, открыть скрипт из файла"
+        title="Новый скрипт, скрипт из файла, импорт данных"
         onClick={(e) => {
           setMenu(menuAt(e.currentTarget));
         }}
@@ -150,6 +151,7 @@ export function DocTabs(props: DocTabsProps) {
             { label: 'Новый SQL-редактор', onClick: props.onNewSql },
             { label: 'Новый скрипт', onClick: props.onNewScript },
             { label: 'Открыть скрипт из файла…', onClick: props.onOpenScript },
+            { label: 'Импорт данных в таблицу…', divider: true, onClick: props.onImport },
           ]}
           onClose={() => {
             setMenu(undefined);

@@ -124,6 +124,8 @@ export function PlanRun(arg1:string,arg2:number,arg3:number,arg4:number):Promise
 
 export function PlanTable(arg1:string,arg2:ddl.Table,arg3:ddl.Table):Promise<api.TablePlan>;
 
+export function PlanTableAction(arg1:string,arg2:string,arg3:string):Promise<api.TablePlan>;
+
 export function PrepareScript(arg1:string):Promise<api.ScriptPlan>;
 
 export function PreviewImport(arg1:importer.FileOptions):Promise<importer.Preview>;
