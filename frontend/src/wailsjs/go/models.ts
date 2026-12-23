@@ -1446,6 +1446,22 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class TextEdit {
+	    start: number;
+	    end: number;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TextEdit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.start = source["start"];
+	        this.end = source["end"];
+	        this.text = source["text"];
+	    }
+	}
 	export class TotalsResult {
 	    columns: ColumnTotals[];
 	    error?: SQLError;

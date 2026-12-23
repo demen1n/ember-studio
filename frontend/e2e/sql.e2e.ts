@@ -81,3 +81,16 @@ test('a lost connection tells that the changes are gone', async ({ studio }) => 
     'Нет транзакции',
   );
 });
+
+test('Alt+Shift+F formats the text, Ctrl+Z takes it back', async ({ studio }) => {
+  await studio.typeSql('select 1 from goods');
+  const lines = studio.page.locator('.monaco-editor:visible .view-line');
+
+  await studio.page.keyboard.press('Alt+Shift+KeyF');
+  await expect(lines).toHaveCount(2);
+  await studio.page.keyboard.press('Alt+Shift+KeyF');
+  await expect(studio.page.locator('.message', { hasText: /^Менять нечего/ })).toBeVisible();
+
+  await studio.page.keyboard.press('Control+KeyZ');
+  await expect(lines).toHaveCount(1);
+});

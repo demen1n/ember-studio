@@ -216,6 +216,11 @@ export function installBackend(options: BackendOptions) {
     Hover: () => '',
     Definition: () => null,
     History: () => [],
+    // Only a FROM gets a line of its own.
+    FormatSQL: (text: string) => {
+      const out = text.replace(/ from /g, '\nfrom ');
+      return out === text ? [] : [{ start: 0, end: text.length, text: out }];
+    },
     // The whole text is the statement.
     PlanRun: (text: string) => ({
       sql: text,

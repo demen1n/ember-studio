@@ -74,6 +74,8 @@ export function FilterSQL(arg1:Array<api.FilterCond>):Promise<string>;
 
 export function ForgetImport(arg1:string,arg2:string):Promise<void>;
 
+export function FormatSQL(arg1:string,arg2:number,arg3:number):Promise<Array<api.TextEdit>>;
+
 export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEntry>>;
 
 export function HistoryPlan(arg1:string):Promise<api.HistoryPlan>;
