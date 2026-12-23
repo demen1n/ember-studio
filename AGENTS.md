@@ -33,7 +33,7 @@ Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...
 ## Архитектура
 
 - Ядро — `internal/`, по пакету на подсистему. Wails знает только `internal/api`.
-- Зависимости: `api` → любые; `script`, `complete`, `ddl` → `sqlparse`, `meta`, `fbtypes`; `compare` → `meta`, `ddl`, `fbtypes`; `search` → `meta`, `sqlparse`; `history` → `meta`, `fb`, `sqlparse`; `monitor` → `meta`, `fb`; `query` → `sqlparse`, `fb`; `export` → `query`; `meta` → `fb`, `fbtypes`; `config`, `sqlparse` и `diag` ни от чего внутреннего, `diag` доступен всем, кроме `fb`; `fb` ни от чего внутреннего. Циклы запрещены.
+- Зависимости: `api` → любые; `script`, `complete`, `ddl` → `sqlparse`, `meta`, `fbtypes`; `sqlformat` → `sqlparse`; `compare` → `meta`, `ddl`, `fbtypes`; `search` → `meta`, `sqlparse`; `history` → `meta`, `fb`, `sqlparse`; `monitor` → `meta`, `fb`; `query` → `sqlparse`, `fb`; `export` → `query`; `meta` → `fb`, `fbtypes`; `config`, `sqlparse` и `diag` ни от чего внутреннего, `diag` доступен всем, кроме `fb`; `fb` ни от чего внутреннего. Циклы запрещены.
 - Каждая операция с базой принимает `context.Context`. Длинные операции — в горутинах, прогресс — событиями Wails.
 - Драйвер `nakagami/firebirdsql` подключён через `replace` на форк `github.com/demen1n/firebirdsql`, тег `v0.9.26-ember.N` с master форка (план запроса — `Conn.Plan` через `sql.Conn.Raw`). Форк постоянный: upstream не принимает возможности, без которых драйвер обходится (nakagami/firebirdsql#344 закрыт). Исправления ошибок драйвера — в форк отдельной веткой с тестами и PR в upstream; новые возможности — только в форк, изменения держать в отдельных файлах, чтобы переносить их на свежий upstream без конфликтов.
 - Горутина не должна ронять приложение: в начале `defer diag.Recover(&err)`, если результата ждут, иначе `defer a.logPanic("...")`.
@@ -60,7 +60,7 @@ Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...
 
 ## Тесты
 
-- Юнит-тесты `sqlparse`, `script`, `complete`, `ddl`, `fbtypes`, `importer` — без базы.
+- Юнит-тесты `sqlparse`, `sqlformat`, `script`, `complete`, `ddl`, `fbtypes`, `importer` — без базы.
 - Интеграционные — тег `integration`, обязательно проходят на FB 5.0; на 3.0/4.0 — где возможность есть.
 - Каждый тест создаёт свою базу. Фикстуры — в `testdata/`.
 

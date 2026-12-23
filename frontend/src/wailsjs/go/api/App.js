@@ -126,6 +126,10 @@ export function ForgetImport(arg1, arg2) {
   return window['go']['api']['App']['ForgetImport'](arg1, arg2);
 }
 
+export function FormatSQL(arg1, arg2, arg3) {
+  return window['go']['api']['App']['FormatSQL'](arg1, arg2, arg3);
+}
+
 export function History(arg1, arg2) {
   return window['go']['api']['App']['History'](arg1, arg2);
 }

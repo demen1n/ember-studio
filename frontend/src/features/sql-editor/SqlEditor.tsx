@@ -3,6 +3,7 @@ import * as monaco from 'monaco-editor/editor';
 import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 
+import { addFormatAction } from './formatAction';
 import { changeCase } from './letterCase';
 import { joinLines, splitIndent, splitList } from './lists';
 import { markObjects } from './objectMarks';
@@ -113,6 +114,7 @@ export function SqlEditor(props: SqlEditorProps) {
         }
         addListActions(ed);
         addCaseActions(ed);
+        addFormatAction(ed);
         const model = ed.getModel();
         if (model && connId) {
           const unbindModel = bindModel(model, connId);

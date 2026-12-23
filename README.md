@@ -85,6 +85,7 @@ and wire encryption.
 | Ctrl+F9 | Prepare it: check and show the plan without running |
 | Ctrl+Alt+C, Ctrl+Alt+R | Commit, Rollback |
 | Ctrl+P, Ctrl+Shift+P | Jump to an object, command palette |
+| Alt+Shift+F | Format the queries of the text or of the selection |
 | Alt+←, Alt+→ | Back and forward over the tabs and objects shown before |
 | Ctrl+Shift+F | Search in metadata |
 | Ctrl+T, Ctrl+W | New query tab, close it |
