@@ -13,6 +13,7 @@ import { asEnv } from '../connections/env';
 import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
 import { MonitorView } from '../monitoring/MonitorView';
+import { ImportTarget } from '../import/ImportTarget';
 import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
@@ -130,6 +131,9 @@ export function Workspace(props: WorkspaceProps) {
   const newScript = () => {
     docs.openScript();
   };
+  const newImport = () => {
+    docs.openImport('');
+  };
   const openScriptFile = () => {
     OpenScriptFile().then(
       (f: api.ScriptFile | null) => {
@@ -193,6 +197,7 @@ export function Workspace(props: WorkspaceProps) {
             onNewSql={newSql}
             onNewScript={newScript}
             onOpenScript={openScriptFile}
+            onImport={newImport}
           />
           {docs.docs.map((d) => (
             <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
@@ -234,7 +239,15 @@ export function Workspace(props: WorkspaceProps) {
                           onOpenObject={docs.openObject}
                         />
                       )}
-                      {d.type === 'import' && (
+                      {d.type === 'import' && d.table === '' && (
+                        <ImportTarget
+                          connId={connection.id}
+                          onPick={(table) => {
+                            docs.setImportTable(d.id, table);
+                          }}
+                        />
+                      )}
+                      {d.type === 'import' && d.table !== '' && (
                         <ImportWizard
                           connId={connection.id}
                           table={d.table}
@@ -288,6 +301,7 @@ export function Workspace(props: WorkspaceProps) {
                           goto={d.goto}
                           prod={env === 'prod'}
                           onOpenObject={docs.openObject}
+                          onImport={docs.openImport}
                           onRenamed={docs.renameObject}
                           onDirty={closing.onEdited}
                           onClose={docs.close}
@@ -304,6 +318,7 @@ export function Workspace(props: WorkspaceProps) {
               onNewSql={newSql}
               onNewScript={newScript}
               onOpenScript={openScriptFile}
+              onImport={newImport}
               onSearch={openSearch}
             />
           )}
@@ -338,6 +353,7 @@ export function Workspace(props: WorkspaceProps) {
               newSql,
               newScript,
               openScript: openScriptFile,
+              importData: newImport,
               settings: props.onSettings,
               logs: props.onLogs,
               showTab,

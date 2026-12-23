@@ -3,11 +3,12 @@ import { useState } from 'react';
 import type { ddl } from '../../wailsjs/go/models';
 import type { Review } from './useTableEditor';
 import { Icon } from '../../shared/Icon';
+import { scriptOf, selectable, titles } from './actions';
 
 interface ApplyDialogProps {
   review: Review;
   prod: boolean;
-  onApply: () => void;
+  onApply: (script: string) => void;
   onTakeServer: (server: ddl.Table) => void;
   onCancel: () => void;
 }
@@ -16,18 +17,27 @@ interface ApplyDialogProps {
 // statements that may lose data are marked and need a confirmation of
 // their own; what the server cannot do keeps the script from running.
 export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: ApplyDialogProps) {
-  const { plan: tp, drop } = review;
+  const { plan: tp, action } = review;
+  const title = titles[action];
   const plan = tp.plan;
   const [accepted, setAccepted] = useState(false);
+  const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
+  const choice = selectable(action);
+  const toggle = (i: number) => {
+    const next = new Set(skipped);
+    if (!next.delete(i)) next.add(i);
+    setSkipped(next);
+  };
   const dangers = plan.statements.filter((s) => s.danger !== '');
   const blocked = plan.blocked.length > 0;
   const empty = plan.statements.length === 0;
-  const canApply = !tp.changed && !blocked && !empty && (dangers.length === 0 || accepted);
+  const script = choice ? scriptOf(plan.statements, skipped) : tp.script;
+  const canApply = !tp.changed && !blocked && script !== '' && (dangers.length === 0 || accepted);
 
   return (
     <div className="modal-backdrop">
       <div className="modal modal-wide">
-        <h2>{drop ? 'Удалить таблицу?' : 'Применить изменения?'}</h2>
+        <h2>{title.question}</h2>
         {tp.changed && (
           <div className="warn-banner">
             {tp.server
@@ -52,12 +62,25 @@ export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: A
             ))}
           </ul>
         )}
-        {!tp.changed && empty && !blocked && <div className="muted">Изменений нет.</div>}
+        {!tp.changed && empty && !blocked && <div className="muted">{title.empty}</div>}
         {!tp.changed && !empty && (
           <div className="te-script">
             {plan.statements.map((s, i) => (
               <div key={i} className={s.danger ? 'stmt danger' : 'stmt'}>
-                <pre>{s.sql};</pre>
+                {choice ? (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={!skipped.has(i)}
+                      onChange={() => {
+                        toggle(i);
+                      }}
+                    />
+                    <pre>{s.sql};</pre>
+                  </label>
+                ) : (
+                  <pre>{s.sql};</pre>
+                )}
                 {s.danger && (
                   <div className="why">
                     <Icon name="exception" size={14} /> {s.danger}
@@ -102,9 +125,11 @@ export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: A
             type="button"
             className={dangers.length > 0 ? 'danger' : 'primary'}
             disabled={!canApply}
-            onClick={onApply}
+            onClick={() => {
+              onApply(script);
+            }}
           >
-            {drop ? 'Удалить' : 'Применить'}
+            {title.run}
           </button>
           <button type="button" onClick={onCancel} autoFocus>
             Отмена

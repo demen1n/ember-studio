@@ -7,6 +7,7 @@ export interface WorkspaceCommands {
   newSql: () => void;
   newScript: () => void;
   openScript: () => void;
+  importData: () => void;
   settings: () => void;
   logs: () => void;
   showTab: (id: string) => void;
@@ -33,6 +34,7 @@ export function commandEntries(
     c('Новый SQL-редактор', cmd.newSql),
     c('Новый скрипт', cmd.newScript),
     c('Открыть скрипт из файла…', cmd.openScript),
+    c('Импорт данных в таблицу…', cmd.importData),
     ...connectionItems(conn, busy, conns)
       .filter((i) => !i.disabled)
       .map((i) => c(i.label, i.onClick, conn.name, i.hint)),

@@ -12,6 +12,7 @@ interface ObjectViewProps {
   goto?: Goto;
   prod: boolean;
   onOpenObject: (kind: string, name: string) => void;
+  onImport: (table: string) => void;
   onRenamed: (docId: string, name: string) => void;
   onDirty: (docId: string, dirty: boolean) => void;
   onClose: (docId: string) => void;
@@ -20,8 +21,19 @@ interface ObjectViewProps {
 const routineKinds = new Set(['procedure', 'function', 'package', 'trigger']);
 
 export function ObjectView(props: ObjectViewProps) {
-  const { connId, docId, kind, name, goto, prod, onOpenObject, onRenamed, onDirty, onClose } =
-    props;
+  const {
+    connId,
+    docId,
+    kind,
+    name,
+    goto,
+    prod,
+    onOpenObject,
+    onImport,
+    onRenamed,
+    onDirty,
+    onClose,
+  } = props;
   if (kind === 'table') {
     return (
       <TableEditor
@@ -30,6 +42,7 @@ export function ObjectView(props: ObjectViewProps) {
         name={name}
         prod={prod}
         onOpenObject={onOpenObject}
+        onImport={onImport}
         onRenamed={(n) => {
           onRenamed(docId, n);
         }}

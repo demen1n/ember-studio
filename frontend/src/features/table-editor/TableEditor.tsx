@@ -12,6 +12,7 @@ import { ConstraintsTab } from './ConstraintsTab';
 import { DataTab } from './DataTab';
 import { IndicesTab } from './IndicesTab';
 import { TriggersTab } from './TriggersTab';
+import { tableMenu } from './tableMenu';
 import { type TableEvents, useTableEditor } from './useTableEditor';
 
 type Tab = 'columns' | 'constraints' | 'indices' | 'triggers' | 'data' | 'deps' | 'ddl';
@@ -32,6 +33,7 @@ interface TableEditorProps {
   name: string; // '' for a new table
   prod: boolean;
   onOpenObject: (kind: string, name: string) => void;
+  onImport: (table: string) => void;
   onRenamed: (name: string) => void;
   onDropped: () => void;
   onDirty: (dirty: boolean) => void;
@@ -40,7 +42,8 @@ interface TableEditorProps {
 // TableEditor edits a table, or creates one: changes pile up here and
 // «Применить» shows the ALTER script before it runs.
 export function TableEditor(props: TableEditorProps) {
-  const { connId, docId, name, prod, onOpenObject, onRenamed, onDropped, onDirty } = props;
+  const { connId, docId, name, prod, onOpenObject, onImport, onRenamed, onDropped, onDirty } =
+    props;
   const [tab, setTab] = useState<Tab>('columns');
   const [menu, setMenu] = useState<MenuPlace>();
   const [dataOpened, setDataOpened] = useState(false);
@@ -83,6 +86,31 @@ export function TableEditor(props: TableEditorProps) {
         <button type="button" disabled={!e.dirty || e.busy} onClick={e.revert}>
           Отменить правки
         </button>
+        {!isNew && !info.readOnly && (
+          <>
+            <button
+              type="button"
+              title="Триггеры, индексы, очистка и удаление таблицы"
+              aria-haspopup="menu"
+              onClick={(ev) => {
+                setMenu(menuAt(ev.currentTarget));
+              }}
+            >
+              Таблица
+              <Icon name="down" size={14} />
+            </button>
+            <button
+              type="button"
+              title="Загрузить в таблицу строки из файла или буфера обмена"
+              onClick={() => {
+                onImport(base.name);
+              }}
+            >
+              <Icon name="download" />
+              Импорт…
+            </button>
+          </>
+        )}
         {isNew && (
           <>
             <input
@@ -137,30 +165,17 @@ export function TableEditor(props: TableEditorProps) {
             {e.status.text}
           </span>
         )}
-        {!isNew && !info.readOnly && (
-          <button
-            type="button"
-            className="quiet"
-            title="Другие действия с таблицей"
-            onClick={(ev) => {
-              setMenu(menuAt(ev.currentTarget));
-            }}
-          >
-            <Icon name="more" />
-          </button>
-        )}
       </div>
       {menu && (
         <ContextMenu
           {...menu}
-          items={[
-            {
-              label: `Удалить таблицу ${table.name}…`,
-              danger: true,
-              disabled: e.busy,
-              onClick: e.planDrop,
-            },
-          ]}
+          items={tableMenu({
+            name: table.name,
+            busy: e.busy,
+            edited: e.dirty || dataDirty,
+            onAction: e.planAction,
+            onDrop: e.planDrop,
+          })}
           onClose={() => {
             setMenu(undefined);
           }}
