@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { asDateFormat, type DateFormat } from '../features/results/dates';
+import type { Snippet } from '../features/snippets/model';
 import { report } from '../shared/report';
 import { SaveSettings, Settings } from '../wailsjs/go/api/App';
 import { config } from '../wailsjs/go/models';
@@ -40,6 +41,7 @@ export interface AppSettings {
   endIdleTx: boolean; // roll back transactions without changes when unused
   panels: Record<string, number>;
   favorites: Favorite[];
+  snippets: Snippet[];
 }
 
 export const codeFontSize = { min: 8, max: 40, initial: 14 };
@@ -58,6 +60,7 @@ let current: AppSettings = {
   endIdleTx: false,
   panels: {},
   favorites: [],
+  snippets: [],
 };
 const listeners = new Set<() => void>();
 
@@ -132,6 +135,7 @@ export async function initSettings() {
       triggerView: s.triggerView === 'form' ? 'form' : 'text',
       panels: { ...old.panels, ...s.panels },
       favorites: s.favorites,
+      snippets: s.snippets,
     };
     if (old.keys.length === 0) return;
     await SaveSettings(config.Settings.createFrom(current));

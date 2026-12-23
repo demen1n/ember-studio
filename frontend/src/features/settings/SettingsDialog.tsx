@@ -53,7 +53,12 @@ function SizeSelect({ value, range, onChange }: SizeSelectProps) {
 
 // SettingsDialog changes the settings of the program; a change shows at once
 // everywhere.
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+interface SettingsDialogProps {
+  onSnippets: () => void;
+  onClose: () => void;
+}
+
+export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
   const theme = useThemeChoice();
   const code = useCodeFont();
   const grid = useGridFont();
@@ -205,6 +210,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             }}
           >
             По умолчанию
+          </button>
+          <button type="button" onClick={onSnippets}>
+            Сниппеты…
           </button>
           <span className="grow" />
           <button type="button" className="primary" onClick={onClose}>

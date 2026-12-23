@@ -9,6 +9,7 @@ export interface WorkspaceCommands {
   openScript: () => void;
   importData: () => void;
   go: (by: -1 | 1) => void; // over the tabs shown before
+  snippets: () => void;
   settings: () => void;
   logs: () => void;
   showTab: (id: string) => void;
@@ -56,6 +57,7 @@ export function commandEntries(
       .filter((i) => !i.disabled)
       .map((i) => c(i.label, i.onClick, conn.name, i.hint)),
     c('Подключиться к базе…', conns.connectNew),
+    c('Сниппеты…', cmd.snippets),
     c('Настройки', cmd.settings),
     c('Открыть папку с логами', cmd.logs),
     ...docs.map((d) => ({

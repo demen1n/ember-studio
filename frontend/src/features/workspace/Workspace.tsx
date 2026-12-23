@@ -52,6 +52,7 @@ interface WorkspaceProps {
   hidden: boolean;
   uncommitted: (connId: string) => boolean;
   commands: ConnectionCommands;
+  onSnippets: () => void;
   onSettings: () => void;
   onLogs: () => void;
   onTabState: (connId: string, lost: LostTab[]) => void;
@@ -368,6 +369,7 @@ export function Workspace(props: WorkspaceProps) {
               openScript: openScriptFile,
               importData: newImport,
               go,
+              snippets: props.onSnippets,
               settings: props.onSettings,
               logs: props.onLogs,
               showTab,

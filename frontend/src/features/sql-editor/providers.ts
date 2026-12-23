@@ -4,7 +4,9 @@ import * as monaco from 'monaco-editor/editor';
 
 import { Complete, Definition, Hover } from '../../wailsjs/go/api/App';
 import type { complete } from '../../wailsjs/go/models';
+import { getSettings } from '../../app/settings';
 import { report } from '../../shared/report';
+import { fitting, toMonaco } from '../snippets/model';
 
 const connOf = new Map<string, string>();
 
@@ -36,6 +38,26 @@ const kinds: Record<string, monaco.languages.CompletionItemKind> = {
 };
 
 const maxItems = 300; // the Go side caps its answer
+
+// ownSnippets are the snippets of the user that fit the word before the
+// cursor. They go first: their names are chosen to be typed.
+function ownSnippets(
+  model: monaco.editor.ITextModel,
+  position: monaco.Position,
+): monaco.languages.CompletionItem[] {
+  const { word, startColumn } = model.getWordUntilPosition(position);
+  const before = model.getLineContent(position.lineNumber).charAt(startColumn - 2);
+  return fitting(getSettings().snippets, word, before).map((s) => ({
+    label: { label: s.name, description: 'сниппет' },
+    kind: monaco.languages.CompletionItemKind.Snippet,
+    detail: 'сниппет',
+    documentation: s.text,
+    insertText: toMonaco(s.text),
+    insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+    sortText: ` ${s.name}`,
+    range: new monaco.Range(position.lineNumber, startColumn, position.lineNumber, position.column),
+  }));
+}
 
 let registered = false;
 
@@ -75,18 +97,21 @@ export function registerSqlProviders() {
         // While the metadata load, the next letter asks again. So it does after
         // a space: more fits there than what is worth opening the list for.
         incomplete: res.loading || trigger === ' ' || res.items.length >= maxItems,
-        suggestions: res.items.map((it, i) => ({
-          label: { label: it.label, description: it.detail },
-          kind: kinds[it.kind] ?? monaco.languages.CompletionItemKind.Text,
-          detail: it.detail,
-          insertText: it.insert,
-          insertTextRules: it.snippet
-            ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
-            : undefined,
-          filterText: it.label,
-          sortText: String(i).padStart(4, '0'),
-          range,
-        })),
+        suggestions: [
+          ...ownSnippets(model, position),
+          ...res.items.map((it, i) => ({
+            label: { label: it.label, description: it.detail },
+            kind: kinds[it.kind] ?? monaco.languages.CompletionItemKind.Text,
+            detail: it.detail,
+            insertText: it.insert,
+            insertTextRules: it.snippet
+              ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet
+              : undefined,
+            filterText: it.label,
+            sortText: String(i).padStart(4, '0'),
+            range,
+          })),
+        ],
       };
     },
   });

@@ -1784,6 +1784,20 @@ export namespace config {
 		}
 	}
 	
+	export class Snippet {
+	    name: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Snippet(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.text = source["text"];
+	    }
+	}
 	export class Settings {
 	    theme: string;
 	    codeFont: CodeFont;
@@ -1793,6 +1807,7 @@ export namespace config {
 	    endIdleTx: boolean;
 	    panels: Record<string, number>;
 	    favorites: Favorite[];
+	    snippets: Snippet[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -1808,6 +1823,7 @@ export namespace config {
 	        this.endIdleTx = source["endIdleTx"];
 	        this.panels = source["panels"];
 	        this.favorites = this.convertValues(source["favorites"], Favorite);
+	        this.snippets = this.convertValues(source["snippets"], Snippet);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1828,6 +1844,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 	export class Tx {
 	    isolation?: string;
 	    noWait?: boolean;
