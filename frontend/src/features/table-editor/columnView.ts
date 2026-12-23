@@ -1,6 +1,6 @@
 // What the grid of columns shows besides the editable fields: the marks of
 // keys and the definition of the selected column.
-import { type Column, type Table, type TypeSpec } from './model';
+import { type Column, type ForeignKey, type Table, type TypeSpec } from './model';
 
 export type KeyKind = 'PK' | 'FK' | 'UQ';
 
@@ -100,4 +100,28 @@ export function columnParts(t: Table, name: string): string[] {
     .filter((c) => c.name !== name && mentions(c.computed, name))
     .map((c) => `Вычисляемый столбец ${c.name}`);
   return [...keys, ...indices, ...checks, ...computed];
+}
+
+export interface Target {
+  key: string; // the name of the foreign key
+  table: string;
+  column: string;
+}
+
+// targetOf is what a foreign key gives a column for.
+const targetOf = (k: ForeignKey, at: number): Target => ({
+  key: k.name,
+  table: k.refTable,
+  column: k.refColumns?.[at] ?? '',
+});
+
+// targets gives, by column name, what the foreign keys lead to.
+export function targets(t: Table): Map<string, Target[]> {
+  const out = new Map<string, Target[]>();
+  for (const k of t.foreignKeys ?? []) {
+    (k.columns ?? []).forEach((c, i) => {
+      out.set(c, [...(out.get(c) ?? []), targetOf(k, i)]);
+    });
+  }
+  return out;
 }

@@ -1,7 +1,13 @@
 import { memo } from 'react';
 
-import type { KeyMark } from './columnView';
-import { type Column, typeText } from './model';
+import type { KeyMark, Target } from './columnView';
+import type { api } from '../../wailsjs/go/models';
+import { ExtraCell } from './ExtraCell';
+import type { ExtraColumn } from './extraColumns';
+import type { Column } from './model';
+import { PickCell } from './PickCell';
+import { TypeCell } from './TypeCell';
+import { onDomain } from './typeInput';
 import { Icon } from '../../shared/Icon';
 
 // RowHandlers are stable across renders, so that editing one row does not
@@ -23,6 +29,10 @@ interface ColumnRowProps {
   i: number; // index in the table, not in the filtered list
   state: string; // new, changed or ""
   keys: KeyMark[] | undefined;
+  extra: readonly ExtraColumn[];
+  targets: Target[] | undefined;
+  info: api.TableEditorInfo;
+  onOpenTable: (name: string) => void;
   selected: boolean;
   dragged: boolean;
   draggable: boolean;
@@ -34,12 +44,18 @@ export const ColumnRow = memo(function ColumnRow({
   i,
   state,
   keys,
+  extra,
+  targets,
+  info,
+  onOpenTable,
   selected,
   dragged,
   draggable,
   h,
 }: ColumnRowProps) {
-  const type = typeText(c);
+  const patch = (change: Partial<Column>) => {
+    h.patch(i, change);
+  };
   return (
     <tr
       data-column={i}
@@ -88,11 +104,19 @@ export const ColumnRow = memo(function ColumnRow({
           }}
         />
       </td>
-      <td className="type" title={type}>
-        {type}
+      <td className="type">
+        <TypeCell c={c} info={info} onChange={patch} />
       </td>
       <td className="type" title={c.domain}>
-        {c.domain}
+        <PickCell
+          open={selected && c.computed === '' && info.domains.length > 0}
+          label="Домен"
+          value={c.domain}
+          options={info.domains.map((d) => d.name)}
+          onChange={(name) => {
+            patch(onDomain(name, info));
+          }}
+        />
       </td>
       <td className="center">
         <input
@@ -114,7 +138,19 @@ export const ColumnRow = memo(function ColumnRow({
           }}
         />
       </td>
-      <td>
+      {extra.map((id) => (
+        <ExtraCell
+          key={id}
+          id={id}
+          c={c}
+          info={info}
+          targets={targets}
+          selected={selected}
+          onChange={patch}
+          onOpenTable={onOpenTable}
+        />
+      ))}
+      <td data-field="description">
         <input
           value={c.description}
           title={c.description}

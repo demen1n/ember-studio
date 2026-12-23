@@ -1,5 +1,6 @@
 import type { api } from '../../wailsjs/go/models';
-import { collations, type Column, type Identity, type TypeSpec } from './model';
+import { collations, type Column, type Identity } from './model';
+import { onDomain } from './typeInput';
 import { TypeEditor } from './TypeEditor';
 
 interface ColumnDetailsProps {
@@ -23,11 +24,8 @@ export function ColumnDetails({ info, column: c, existing, onChange }: ColumnDet
     }
     set({ identity: { always: false, start: 1, increment: 1, ...c.identity, ...patch } });
   };
-  // A column on a domain takes the domain's type: the grid shows it, and
-  // the same domain chosen again changes nothing.
   const setDomain = (name: string) => {
-    const d = info.domains.find((x) => x.name === name);
-    set({ computed: '', domain: name, ...(d && { type: structuredClone<TypeSpec>(d.type) }) });
+    set(onDomain(name, info));
   };
   const computed = c.computed !== '';
   const textType =

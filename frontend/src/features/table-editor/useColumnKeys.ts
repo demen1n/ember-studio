@@ -6,6 +6,7 @@ import { type Column, stepIn } from './model';
 interface Place {
   row: number; // among the shown rows
   cell: number;
+  field?: string; // of a cell whose place depends on the shown columns
 }
 
 interface ColumnKeysProps {
@@ -60,7 +61,8 @@ export function useColumnKeys(p: ColumnKeysProps) {
   const onCell = (e: KeyboardEvent<HTMLElement>): boolean => {
     if (e.ctrlKey || e.metaKey || e.shiftKey || e.nativeEvent.isComposing) return false;
     const place = placeOf(e.target as Element);
-    if (!place) return false;
+    // The arrows choose in a list.
+    if (!place || e.target instanceof HTMLSelectElement) return false;
     const grid = e.currentTarget;
     const step = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' || e.key === 'Enter' ? 1 : 0;
     if (step !== 0) {
@@ -92,7 +94,7 @@ export function useColumnKeys(p: ColumnKeysProps) {
     if (place.cell === cells.name) p.h.rename(b.i, name);
     else if (place.cell === cells.notNull) p.h.patch(b.i, { notNull });
     else if (place.cell === cells.default) p.h.patch(b.i, { default: def });
-    else if (place.cell === cells.description) p.h.patch(b.i, { description });
+    else if (place.field === 'description') p.h.patch(b.i, { description });
     else return false;
     return true;
   };
@@ -101,13 +103,13 @@ export function useColumnKeys(p: ColumnKeysProps) {
 }
 
 // cells are the places of the editable cells in ColumnRow.
-const cells = { name: 3, notNull: 6, default: 7, description: 8 };
+const cells = { name: 3, notNull: 6, default: 7 };
 
 function placeOf(el: Element): Place | undefined {
   const td = el.closest('td');
   const tr = td?.closest<HTMLTableRowElement>('tr[data-column]');
   if (!td || !tr) return undefined;
-  return { row: tr.sectionRowIndex, cell: td.cellIndex };
+  return { row: tr.sectionRowIndex, cell: td.cellIndex, field: td.dataset.field };
 }
 
 // focusLater goes to a cell once the changed rows are drawn.

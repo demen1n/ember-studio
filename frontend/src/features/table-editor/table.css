@@ -196,6 +196,24 @@ body.dragging {
   font-family: var(--mono, monospace);
 }
 
+.te-grid td.type :is(input, select) {
+  font-family: inherit;
+}
+
+.te-grid td input.bad:not(:disabled) {
+  color: var(--error);
+  border-color: var(--error);
+}
+
+.te-grid td input:disabled {
+  color: inherit;
+  opacity: 1;
+}
+
+.cell-text {
+  padding: 0 var(--s-8);
+}
+
 .te-grid td.num {
   text-align: right;
 }

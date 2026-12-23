@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { columnDefinition, columnParts, keyMarks } from './columnView';
+import { columnDefinition, columnParts, keyMarks, targets } from './columnView';
 import {
   blankColumn,
   blankType,
@@ -113,4 +113,25 @@ test('columnParts: keys, indices, checks and computed columns', () => {
   expect(columnParts(t, 'ID')).toEqual(['Первичный ключ PK_T', 'Индекс IX_C']);
   expect(columnParts(t, 'PRICE')).toEqual(['Вычисляемый столбец TOTAL']);
   expect(columnParts(t, 'NOPE')).toEqual([]);
+});
+
+test('targets of foreign keys, a composite one by its parts', () => {
+  const key = (name: string, columns: string[], refTable: string, refColumns: string[] | null) => ({
+    name,
+    columns,
+    refTable,
+    refColumns,
+    onUpdate: '',
+    onDelete: '',
+  });
+  const t = {
+    foreignKeys: [key('FK_1', ['A', 'B'], 'T', ['X', 'Y']), key('FK_2', ['B'], 'U', null)],
+  } as unknown as Table;
+  const got = targets(t);
+  expect(got.get('A')).toEqual([{ key: 'FK_1', table: 'T', column: 'X' }]);
+  expect(got.get('B')).toEqual([
+    { key: 'FK_1', table: 'T', column: 'Y' },
+    { key: 'FK_2', table: 'U', column: '' },
+  ]);
+  expect(got.get('C')).toBeUndefined();
 });
