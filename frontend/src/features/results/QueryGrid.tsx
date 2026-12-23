@@ -7,6 +7,7 @@ import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
 import { CellView } from './CellView';
+import { CompareButtons } from './CompareButtons';
 import { copyCell } from './copy';
 import { dateColumn } from './dates';
 import { type Condition, newCondition } from './filter';
@@ -26,6 +27,7 @@ interface QueryGridProps {
   fetch: (n: number) => Promise<Page>;
   onBlob: (row: number, col: number, ref: BlobRef) => void;
   onError: (message: string) => void;
+  source: string; // the connection and the query, for a comparison
   status?: ReactNode; // of the statement, at the left of the footer
 }
 
@@ -33,12 +35,11 @@ const blockSize = 200;
 
 // QueryGrid shows a result with virtual scrolling; rows are read from the
 // cursor only as the user scrolls.
-export function QueryGrid({ columns, first, fetch, onBlob, onError, status }: QueryGridProps) {
+export function QueryGrid(props: QueryGridProps) {
+  const { columns, first, fetch, onBlob, onError, source, status } = props;
   const gridTheme = useGridTheme();
-  const { buf, ensure, readAll, stop, rows, done, reading, paused, failed } = useResultBuffer(
-    first,
-    fetch,
-  );
+  const { buf, ensure, readAll, allRows, stop, rows, done, reading, paused, failed } =
+    useResultBuffer(first, fetch);
   const gridApi = useRef<GridApi<Row>>(undefined);
   const [withTotals, setWithTotals] = useState(false);
   const [fns, setFns] = useState<ChosenFns>({});
@@ -200,6 +201,7 @@ export function QueryGrid({ columns, first, fetch, onBlob, onError, status }: Qu
         >
           Σ Итоги
         </button>
+        <CompareButtons columns={columns} source={source} readAll={allRows} onError={onError} />
         <GridFontControl />
       </div>
     </div>

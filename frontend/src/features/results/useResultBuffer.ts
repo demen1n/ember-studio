@@ -75,6 +75,13 @@ export function useResultBuffer(first: Page, fetch: (n: number) => Promise<Page>
     }
   }, [ensure]);
 
+  // allRows reads the rest and returns every row; undefined when the reading
+  // ended before the result did.
+  const allRows = useCallback(async () => {
+    await readAll();
+    return buf.current.done ? buf.current.rows : undefined;
+  }, [readAll]);
+
   // stop ends readAll after the chunk being read. Cancelling the read on
   // the server would roll back the transaction of the editor.
   const stop = useCallback(() => {
@@ -82,5 +89,5 @@ export function useResultBuffer(first: Page, fetch: (n: number) => Promise<Page>
     setPaused(false);
   }, []);
 
-  return { buf, ensure, readAll, stop, rows, done, reading, paused, failed };
+  return { buf, ensure, readAll, allRows, stop, rows, done, reading, paused, failed };
 }

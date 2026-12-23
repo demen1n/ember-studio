@@ -231,6 +231,11 @@ export function installBackend(options: BackendOptions) {
     }),
     Execute: (_conn: string, docId: string, sql: string) => {
       const verb = sql.trim().split(/\s/)[0]?.toUpperCase() ?? '';
+      if (sql.includes('changed')) {
+        const [first = [], second = []] = goods;
+        const rows = [[...first.slice(0, 2), '11.00'], second, ['4', 'Шплинт', '0.90']];
+        return result(docId, verb, rows, -1);
+      }
       if (verb === 'SELECT') return result(docId, verb, goods, -1);
       if (verb === 'UPDATE') return result(docId, verb, [], goods.length);
       return {
