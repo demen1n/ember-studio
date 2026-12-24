@@ -211,13 +211,10 @@ func (a *App) Commit(connID, docID string) (_ query.TxState, err error) {
 	}
 	d, _ := s.doc(docID)
 	ddl, err := d.Commit()
-	if err != nil {
-		return d.State(), err
-	}
 	if ddl {
 		a.reloadMeta(s)
 	}
-	return d.State(), nil
+	return d.State(), err
 }
 
 // Rollback rolls back the transaction of an editor.
@@ -277,16 +274,15 @@ func (a *App) CloseDoc(connID, docID string, commit bool) (err error) {
 	}
 	if commit {
 		ddl, err := d.Commit()
+		if ddl {
+			a.reloadMeta(s)
+		}
 		if err != nil {
 			s.mu.Lock()
 			s.docs[docID] = d // keep it: the user decides again
 			s.mu.Unlock()
-			return err
 		}
-		if ddl {
-			a.reloadMeta(s)
-		}
-		return nil
+		return err
 	}
 	return d.Close()
 }

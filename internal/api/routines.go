@@ -121,7 +121,7 @@ func (a *App) CompileRoutine(connID string, r meta.Routine, createHistory bool) 
 	v := newVersionWriter(sess, r.Kind, name, stmts)
 	v.prepare(ctx, att, createHistory)
 	if part, err := runCompile(ctx, att, stmts, v.write); err != nil {
-		if v.created {
+		if v.created || commitUnknown(err) {
 			a.reloadMeta(sess)
 		}
 		return CompileResult{Error: partError(err, stmts[part], heads[part], isUTF8(sess.conn.Charset())), Part: part}, nil
@@ -163,7 +163,7 @@ func runCompile(ctx context.Context, att *fb.Attachment, stmts []string, record 
 		}
 	}
 	record(ctx, tx)
-	if err := tx.Commit(); err != nil {
+	if err := fb.Commit(tx); err != nil {
 		return len(stmts) - 1, err
 	}
 	return 0, nil

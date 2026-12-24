@@ -3,13 +3,15 @@ import { useEffect, useRef } from 'react';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 
 // TxEnd is why a transaction ended by itself: the connection was lost, with
-// changes or without, or nobody used it (a setting).
-export type TxEnd = 'changes' | 'clean' | 'idle';
+// changes or without, or during its COMMIT (the changes may be saved), or
+// nobody used it (a setting).
+export type TxEnd = 'changes' | 'clean' | 'unknown' | 'idle';
 
 interface TxEvent {
   connId: string;
   docId: string;
   dirty?: boolean; // of tx:lost
+  unknown?: boolean; // of tx:lost
 }
 
 // useTxLost calls onEnd when the transaction of an editor ended without a
@@ -22,7 +24,7 @@ export function useTxLost(connId: string, docId: string, onEnd: (why: TxEnd) => 
   useEffect(() => {
     const own = (e: TxEvent) => e.connId === connId && e.docId === docId;
     const offLost = EventsOn('tx:lost', (e: TxEvent) => {
-      if (own(e)) handler.current(e.dirty ? 'changes' : 'clean');
+      if (own(e)) handler.current(e.unknown ? 'unknown' : e.dirty ? 'changes' : 'clean');
     });
     const offIdle = EventsOn('tx:idle', (e: TxEvent) => {
       if (own(e)) handler.current('idle');

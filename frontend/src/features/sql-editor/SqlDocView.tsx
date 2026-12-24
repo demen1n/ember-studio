@@ -17,6 +17,8 @@ import { type TxEnd, useTxChanged, useTxLost } from '../../shared/useTxLost';
 const endText: Record<TxEnd, string> = {
   changes:
     'Связь с сервером прервалась. Незакоммиченные изменения этого редактора потеряны: сервер их откатил.',
+  unknown:
+    'Связь с сервером прервалась во время COMMIT. Неизвестно, сохранились ли изменения: проверьте данные, прежде чем повторять.',
   clean: 'Связь с сервером прервалась, транзакция закрыта. Изменений в ней не было.',
   idle: 'Транзакция без изменений завершена после 10 минут простоя.',
 };
@@ -79,7 +81,7 @@ export function SqlDocView({
 
   useTxLost(connId, doc.id, (why) => {
     setLost(why);
-    setTxState({ ...noTx, keepRows: why !== 'changes' });
+    setTxState({ ...noTx, keepRows: why === 'clean' || why === 'idle' });
     setUsed({});
     onTx(doc.id, noTx);
   });

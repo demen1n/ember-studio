@@ -66,6 +66,7 @@ type ScriptDone struct {
 	Failed     int     `json:"failed"`
 	Skipped    int     `json:"skipped"`
 	RolledBack int     `json:"rolledBack"`
+	Unknown    int     `json:"unknown"` // their COMMIT got no answer
 	Canceled   bool    `json:"canceled"`
 	Error      string  `json:"error"`
 	ElapsedMs  float64 `json:"elapsedMs"`
@@ -127,7 +128,7 @@ func (a *App) RunScript(connID, runID, text string, continueOnError, autoDDL boo
 		}()
 		defer a.logPanic("script.run")
 		res := r.run(ctx, script.Options{ContinueOnError: continueOnError, AutoDDL: autoDDL})
-		sp.Add("ok", res.OK, "failed", res.Failed, "skipped", res.Skipped, "rolledBack", res.RolledBack,
+		sp.Add("ok", res.OK, "failed", res.Failed, "skipped", res.Skipped, "rolledBack", res.RolledBack, "unknown", res.Unknown,
 			"canceled", res.Canceled)
 		sp.End(res.Err, errAttrs)
 	}()
@@ -189,7 +190,7 @@ func (r *scriptRun) run(ctx context.Context, opt script.Options) script.Result {
 		r.a.reloadMeta(r.sess)
 	}
 	done := ScriptDone{
-		RunID: r.runID, OK: res.OK, Failed: res.Failed, Skipped: res.Skipped, RolledBack: res.RolledBack,
+		RunID: r.runID, OK: res.OK, Failed: res.Failed, Skipped: res.Skipped, RolledBack: res.RolledBack, Unknown: res.Unknown,
 		Canceled: res.Canceled, ElapsedMs: ms(res.Elapsed),
 	}
 	if res.Err != nil {
@@ -248,5 +249,5 @@ func (b attBeginner) BeginTx(ctx context.Context) (script.Tx, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tx, nil
+	return runTx{tx}, nil
 }

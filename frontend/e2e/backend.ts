@@ -14,6 +14,8 @@ export interface BackendOptions {
   changedByOthers?: Record<string, string>;
   // How many of the first calls of a method fail: the connection is lost.
   failures?: Record<string, number>;
+  // The connection is lost while the server runs a COMMIT.
+  commitUnknown?: boolean;
 }
 
 export interface Call {
@@ -159,6 +161,17 @@ export function installBackend(options: BackendOptions) {
           conflicts: [{ edit: i, now: [{ column: 'PRICE', value: now }] }],
         };
       }
+    }
+    if (commit && options.commitUnknown) {
+      end(docId);
+      const error = {
+        message: 'Связь прервалась во время COMMIT',
+        sqlCode: 0,
+        gdsCode: 0,
+        sqlState: '',
+        offset: -1,
+      };
+      return { ...none, failed: edits.length, error, unknown: true, tx: noTx() };
     }
     for (const e of edits) {
       const row = goods.find((r) => r[0] === e.key[0]?.value);

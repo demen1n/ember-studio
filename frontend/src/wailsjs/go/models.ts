@@ -1270,6 +1270,7 @@ export namespace api {
 	    failed: number;
 	    error?: SQLError;
 	    conflicts: RowConflict[];
+	    unknown: boolean;
 	    tx: query.TxState;
 	
 	    static createFrom(source: any = {}) {
@@ -1282,6 +1283,7 @@ export namespace api {
 	        this.failed = source["failed"];
 	        this.error = this.convertValues(source["error"], SQLError);
 	        this.conflicts = this.convertValues(source["conflicts"], RowConflict);
+	        this.unknown = source["unknown"];
 	        this.tx = this.convertValues(source["tx"], query.TxState);
 	    }
 	

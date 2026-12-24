@@ -45,12 +45,14 @@ type RowConflict struct {
 
 // SaveResult is the outcome of SaveRows. On a failure nothing of the
 // edits is kept; Failed is the index of the edit that failed. Conflicts are
-// a failure too, without an Error.
+// a failure too, without an Error. With Unknown the connection was lost
+// during the COMMIT, and the edits may be in the database.
 type SaveResult struct {
 	Applied   int           `json:"applied"`
 	Failed    int           `json:"failed"`
 	Error     *SQLError     `json:"error"`
 	Conflicts []RowConflict `json:"conflicts"`
+	Unknown   bool          `json:"unknown"`
 	Tx        query.TxState `json:"tx"`
 }
 
@@ -152,7 +154,7 @@ func (s saver) save(edits []RowEdit, stmts []editStmt) (SaveResult, error) {
 	res := SaveResult{Failed: -1, Applied: len(edits)}
 	if s.commit {
 		if _, err := s.d.Commit(); err != nil {
-			res = SaveResult{Failed: len(edits), Error: sqlError(err, "COMMIT", isUTF8(s.charset))}
+			res = SaveResult{Failed: len(edits), Error: sqlError(err, "COMMIT", isUTF8(s.charset)), Unknown: commitUnknown(err)}
 		}
 	}
 	res.Tx = s.d.State()
