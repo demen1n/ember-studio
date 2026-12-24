@@ -2,7 +2,7 @@
 // only, these follow internal/api/scripts.go.
 import type { api } from '../../wailsjs/go/models';
 
-export type ItemStatus = 'pending' | 'ok' | 'error' | 'skipped' | 'rolled-back';
+export type ItemStatus = 'pending' | 'ok' | 'error' | 'skipped' | 'rolled-back' | 'unknown';
 
 export interface ScriptEvent {
   index: number;
@@ -24,6 +24,7 @@ export interface ScriptDone {
   failed: number;
   skipped: number;
   rolledBack: number;
+  unknown: number; // their COMMIT got no answer
   canceled: boolean;
   error: string;
   elapsedMs: number;

@@ -159,6 +159,10 @@ export function useDataEditor(
               });
               return;
             }
+            if (res.unknown) {
+              setStatus({ ok: false, text: res.error?.message ?? '' });
+              return;
+            }
             const found = conflictsOf(res.conflicts, index, rows, src);
             if (res.error || found.length > 0) setFailed(rows[index[res.failed] ?? -1]?.id);
             if (found.length > 0) {

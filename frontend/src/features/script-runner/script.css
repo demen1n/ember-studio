@@ -87,6 +87,8 @@
 }
 
 .script-item.st-error .st,
+.script-item.st-unknown .st,
+.script-item.st-unknown .note,
 .script-item.st-error .note {
   color: var(--error);
 }

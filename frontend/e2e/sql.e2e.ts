@@ -82,6 +82,19 @@ test('a lost connection tells that the changes are gone', async ({ studio }) => 
   );
 });
 
+test('a connection lost during a commit does not tell that the changes are gone', async ({
+  studio,
+}) => {
+  await studio.run('update goods set price = 1');
+  const [call] = await studio.calls('Execute');
+  const docId = String(call?.args[1]).split('/')[0];
+
+  await studio.emit('tx:lost', { connId: 'c-dev', docId, dirty: true, unknown: true });
+
+  await expect(studio.page.getByText('Неизвестно, сохранились ли изменения')).toBeVisible();
+  await expect(studio.page.getByText('сервер их откатил')).toBeHidden();
+});
+
 test('Alt+Shift+F formats the text, Ctrl+Z takes it back', async ({ studio }) => {
   await studio.typeSql('select 1 from goods');
   const lines = studio.page.locator('.monaco-editor:visible .view-line');

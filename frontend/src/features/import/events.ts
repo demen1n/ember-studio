@@ -21,6 +21,8 @@ export interface ImportDone extends ImportCounts {
   runId: string;
   committed: number;
   cleared: number; // rows deleted for good (dry run: would be), -1 without clearing
+  unknown: boolean; // the connection was lost during a COMMIT
+  unknownRows: number; // rows it was to save
   dryRun: boolean;
   canceled: boolean;
   error: string;

@@ -69,6 +69,16 @@ test('a row changed by somebody else is not overwritten silently', async ({ stud
   expect(saves[1]?.args[3]).toMatchObject([{ was: [{ column: 'PRICE', value: '11.00' }] }]);
 });
 
+test('edits whose commit got no answer are not called unsaved', async ({ studio }) => {
+  await studio.open({ commitUnknown: true });
+  await openData(studio, 'Склад');
+  await studio.editCell(0, price, '12.50');
+  await studio.button('Сохранить (1)').click();
+  await expect(studio.page.getByText('Связь прервалась во время COMMIT')).toBeVisible();
+  await expect(studio.page.getByText('не сохранено')).toBeHidden();
+  await expect(studio.cell(0, price)).toHaveText('12.50'); // the edit is still there to compare
+});
+
 test('closing a table with unsaved edits asks', async ({ studio }) => {
   await studio.open();
   await openData(studio, 'Склад');

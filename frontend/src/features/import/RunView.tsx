@@ -79,7 +79,10 @@ function Summary({ run }: { run: Run }) {
   const d = run.done;
   if (!d) return null;
   let text: string;
-  if (d.canceled) {
+  if (d.unknown) {
+    text = `Загрузка прервана. ${d.error}. Точно зафиксировано строк: ${String(d.committed)}, под вопросом: ${String(d.unknownRows)}.`;
+    if (d.cleared === 0) text += ' Очищена ли таблица перед загрузкой, тоже неизвестно.';
+  } else if (d.canceled) {
     text = `Остановлено. Зафиксировано строк: ${String(d.committed)}, незафиксированная пачка отменена.`;
   } else if (d.error !== '') {
     text = `Загрузка прервана: ${d.error}. Зафиксировано строк: ${String(d.committed)}.`;
@@ -90,7 +93,12 @@ function Summary({ run }: { run: Run }) {
     text = `Готово: загружено и зафиксировано ${String(d.committed)} строк.`;
     if (d.cleared >= 0) text += ` Перед загрузкой удалено строк: ${String(d.cleared)}.`;
   }
-  if (!d.dryRun && (d.canceled || d.error !== '') && d.cleared >= 0) {
+  if (
+    !d.dryRun &&
+    !(d.unknown && d.cleared === 0) &&
+    (d.canceled || d.error !== '') &&
+    d.cleared >= 0
+  ) {
     text +=
       d.cleared > 0
         ? ` Очистка таблицы зафиксирована: удалено строк ${String(d.cleared)}.`

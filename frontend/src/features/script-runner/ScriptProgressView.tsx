@@ -20,6 +20,7 @@ const statusText: Record<ItemStatus, string> = {
   error: 'ошибка',
   skipped: 'пропущен',
   'rolled-back': 'откачен',
+  unknown: 'неизвестно, сохранён ли',
 };
 
 const statusIcon: Record<ItemStatus, ReactNode> = {
@@ -28,14 +29,20 @@ const statusIcon: Record<ItemStatus, ReactNode> = {
   error: <Icon name="close" size={14} />,
   skipped: '–',
   'rolled-back': <Icon name="rollback" size={14} />,
+  unknown: '?',
 };
 
 function doneText(d: ScriptDone): string {
   const parts = [`ок ${String(d.ok)}`];
   if (d.failed) parts.push(`ошибок ${String(d.failed)}`);
   if (d.rolledBack) parts.push(`откачено ${String(d.rolledBack)}`);
+  if (d.unknown) parts.push(`неизвестно, сохранено ли, ${String(d.unknown)}`);
   if (d.skipped) parts.push(`пропущено ${String(d.skipped)}`);
-  const head = d.canceled ? 'Отменено' : d.failed ? 'Завершено с ошибками' : 'Выполнено';
+  const head = d.canceled
+    ? 'Отменено'
+    : d.failed || d.unknown
+      ? 'Завершено с ошибками'
+      : 'Выполнено';
   return `${head}: ${parts.join(', ')} · ${(d.elapsedMs / 1000).toFixed(2)} с`;
 }
 
@@ -59,7 +66,9 @@ export function ScriptProgressView(props: ScriptProgressViewProps) {
           </>
         )}
         {!running && done && (
-          <span className={done.failed || done.canceled ? 'status-error' : 'status-ok'}>
+          <span
+            className={done.failed || done.unknown || done.canceled ? 'status-error' : 'status-ok'}
+          >
             {doneText(done)}
           </span>
         )}
