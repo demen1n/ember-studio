@@ -72,8 +72,15 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 // canceled read waits that long for the server, then loses its socket.
 const backgroundCancelDrop = time.Second
 
+// backgroundFetchSize is the FetchSize of background connections. Metadata
+// are tens of thousands of rows, all of them needed: over a slow network the
+// load waits mostly for round trips. The server sends fewer rows at a time
+// if it likes, so more than this gains nothing.
+const backgroundFetchSize = 5000
+
 // Background returns a connection to the same database with a pool of its
-// own, for reads in the background such as metadata loads. A canceled read
+// own, for reads in the background such as metadata loads. It asks for many
+// rows at a time, see backgroundFetchSize. A canceled read
 // there does not wait for the server longer than backgroundCancelDrop: the
 // server ignores a cancel in a lock wait, and the read would otherwise keep
 // the attachment after its connection is closed. It attaches on the first
@@ -81,6 +88,7 @@ const backgroundCancelDrop = time.Second
 func (c *Conn) Background() (*Conn, error) {
 	p := c.params
 	p.CancelDrop = backgroundCancelDrop
+	p.FetchSize = backgroundFetchSize
 	db, err := sql.Open("firebirdsql", p.dsn())
 	if err != nil {
 		return nil, fmt.Errorf("open %s: %w", c.target, err)

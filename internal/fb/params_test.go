@@ -47,6 +47,12 @@ func TestParamsDSN(t *testing.T) {
 			wantPath:  "/x",
 			wantQuery: url.Values{"cancel_hard_drop": {"true"}, "cancel_hard_drop_grace": {"1500"}},
 		},
+		{
+			name:      "rows at a time",
+			params:    Params{Host: "db", Port: 3050, Database: "x", User: "u", Password: "p", FetchSize: 5000},
+			wantPath:  "/x",
+			wantQuery: url.Values{"fetch_size": {"5000"}},
+		},
 	}
 
 	for _, tt := range tests {

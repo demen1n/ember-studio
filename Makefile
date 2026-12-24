@@ -9,6 +9,10 @@ TAGS    ?=
 comma   := ,
 tagList = $(subst $() ,$(comma),$(strip $(1)))
 
+# Tests of time limits on a server: alone, without -race and other packages.
+SPEED_TESTS = go test -p 1 -tags '$(call tagList,integration $(TAGS))' -count=1 -v \
+	-run '^(TestLoad100k|TestLoadThousandTables)$$' ./internal/importer ./internal/meta
+
 .PHONY: check test test-int test-int-docker lint fmt frontend-deps frontend-check e2e build build-windows dev generate notices
 
 ## check: everything CI runs: lint, unit tests, frontend typecheck, lint and tests
@@ -25,12 +29,14 @@ test-int:
 	FB_HOME=$(FB_HOME) scripts/fb-local.sh start
 	EMBER_TEST_SERVERS=fb5=localhost:3050 EMBER_TEST_DBDIR=$(TEST_DBDIR) \
 		go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; \
+		EMBER_TEST_SERVERS=fb5=localhost:3050 EMBER_TEST_DBDIR=$(TEST_DBDIR) $(SPEED_TESTS) || status=1; \
 		FB_HOME=$(FB_HOME) scripts/fb-local.sh stop; rm -rf $(TEST_DBDIR); exit $$status
 
 ## test-int-docker: the full stand (FB 5.0, 4.0, 3.0) from docker-compose.test.yml
 test-int-docker:
 	$(COMPOSE) up -d --wait
-	go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; $(COMPOSE) down -v; exit $$status
+	go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; \
+		$(SPEED_TESTS) || status=1; $(COMPOSE) down -v; exit $$status
 
 lint:
 	golangci-lint run $(if $(TAGS),--build-tags $(call tagList,$(TAGS))) $(PKGS)
