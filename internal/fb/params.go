@@ -31,6 +31,9 @@ type Params struct {
 	// lock wait. The attachment and its transaction are lost then, so it is
 	// for background reads only (see Conn.Background).
 	CancelDrop time.Duration
+	// FetchSize is how many rows are asked for at a time; 0 for the
+	// default of the driver, 400.
+	FetchSize int
 }
 
 // Addr returns host:port.
@@ -72,6 +75,9 @@ func (p Params) dsn() string {
 	if p.CancelDrop > 0 {
 		q.Set("cancel_hard_drop", "true")
 		q.Set("cancel_hard_drop_grace", strconv.FormatInt(p.CancelDrop.Milliseconds(), 10))
+	}
+	if p.FetchSize > 0 {
+		q.Set("fetch_size", strconv.Itoa(p.FetchSize))
 	}
 	if p.PageSize != 0 {
 		q.Set("page_size", strconv.Itoa(p.PageSize))

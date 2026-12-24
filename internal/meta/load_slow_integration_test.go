@@ -56,9 +56,13 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 	p.Port, err = strconv.Atoi(port)
 	require.NoError(t, err)
 
-	slow, err := fb.Open(ctx, p)
+	first, err := fb.Open(ctx, p)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = first.Close() })
+	slow, err := first.Background() // as the application loads
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = slow.Close() })
+	require.NoError(t, slow.Ping(ctx))
 
 	var bodiesBytes int64
 	for _, mode := range []struct {
@@ -101,13 +105,59 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 	assert.Less(t, got*50, bodiesBytes, "a search without matches reads no bodies")
 }
 
-// largeSchema returns DDL for 100*scale tables of 20 commented columns with
-// a trigger each, 500*scale procedures, 200*scale packages (every tenth of
+// TestLoadRoundTrips: a background connection asks for many rows at a time,
+// so the number of round trips hardly grows with the schema.
+func TestLoadRoundTrips(t *testing.T) {
+	t.Parallel()
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		ctx := t.Context()
+		proxy := fbtest.NewSlowProxy(t, srv.Addr, 0)
+		p := fbtest.CreateDB(ctx, t, srv, "UTF8")
+		host, port, err := net.SplitHostPort(proxy.Addr)
+		require.NoError(t, err)
+		p.Host = host
+		p.Port, err = strconv.Atoi(port)
+		require.NoError(t, err)
+		conn, err := fb.Open(ctx, p)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conn.Close() })
+		bg, err := conn.Background()
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = bg.Close() })
+
+		trips := func(c *fb.Conn) (int64, *Schema) {
+			require.NoError(t, c.Ping(ctx))
+			before := proxy.Requests.Load()
+			s := load(ctx, t, c)
+			return proxy.Requests.Load() - before, s
+		}
+		empty, _ := trips(bg)
+
+		cols := make([]string, 100)
+		for i := range cols {
+			cols[i] = fmt.Sprintf("C%d VARCHAR(%d)", i, i+1)
+		}
+		ddl := make([]string, 60)
+		for i := range ddl {
+			ddl[i] = fmt.Sprintf("CREATE TABLE T%d (%s)", i, strings.Join(cols, ", "))
+		}
+		fbtest.ExecBatch(ctx, t, conn, ddl)
+
+		plain, want := trips(conn)
+		many, got := trips(bg)
+		t.Logf("round trips: %d for an empty schema, %d by 400 rows, %d in the background", empty, plain, many)
+		assert.Equal(t, want, got)
+		assert.Less(t, 2*(many-empty), plain-empty)
+	})
+}
+
+// largeSchema returns DDL for 400*scale tables of 20 commented columns with
+// three indices and a trigger each, 500*scale procedures, 200*scale packages (every tenth of
 // 3000 lines, over the 64 KB of an inline BLOB) and 300*scale more triggers.
 func largeSchema(scale int) []string {
 	body := strings.Repeat("  x = x + 1; -- some business logic\n", 30)
-	out := make([]string, 0, 23*100*scale+2*500*scale+2*200*scale+300*scale)
-	for i := range 100 * scale {
+	out := make([]string, 0, 26*400*scale+2*500*scale+2*200*scale+300*scale)
+	for i := range 400 * scale {
 		cols := make([]string, 20)
 		for c := range cols {
 			cols[c] = fmt.Sprintf("C%d INTEGER DEFAULT %d", c, c)
@@ -115,6 +165,9 @@ func largeSchema(scale int) []string {
 		out = append(out, fmt.Sprintf("CREATE TABLE T%d (ID INTEGER NOT NULL PRIMARY KEY, %s)", i, strings.Join(cols, ", ")))
 		for c := range 20 {
 			out = append(out, fmt.Sprintf("COMMENT ON COLUMN T%d.C%d IS 'column %d of table %d'", i, c, c, i))
+		}
+		for c := range 3 {
+			out = append(out, fmt.Sprintf("CREATE INDEX T%d_C%d ON T%d (C%d)", i, c, i, c))
 		}
 		out = append(out, fmt.Sprintf("COMMENT ON TABLE T%d IS 'table %d'", i, i))
 		out = append(out, fmt.Sprintf("CREATE TRIGGER T%d_BI FOR T%d BEFORE INSERT AS\nDECLARE x INTEGER = 0;\nBEGIN\n%s  NEW.C0 = x;\nEND", i, i, body))
@@ -132,7 +185,7 @@ func largeSchema(scale int) []string {
 		out = append(out, fmt.Sprintf("CREATE PACKAGE BODY PK%d AS BEGIN\nPROCEDURE A(P INTEGER) AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND\nFUNCTION B(P INTEGER) RETURNS INTEGER AS\nBEGIN RETURN P; END\nEND", i, pkgBody))
 	}
 	for i := range 300 * scale {
-		out = append(out, fmt.Sprintf("CREATE TRIGGER TX%d FOR T%d AFTER UPDATE AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND", i, i%(100*scale), body))
+		out = append(out, fmt.Sprintf("CREATE TRIGGER TX%d FOR T%d AFTER UPDATE AS\nDECLARE x INTEGER = 0;\nBEGIN\n%sEND", i, i%(400*scale), body))
 	}
 	return out
 }
