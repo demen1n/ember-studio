@@ -36,6 +36,7 @@ const (
 	Failed     Status = "error"
 	Skipped    Status = "skipped"     // not run: ignored, or the script stopped before it
 	RolledBack Status = "rolled-back" // ran, but its transaction was rolled back
+	Unknown    Status = "unknown"     // ran, but the connection was lost during its COMMIT
 )
 
 // Event reports the new state of an item.
@@ -45,7 +46,7 @@ type Event struct {
 	Elapsed  time.Duration
 	Affected int64
 	Err      error  // for Failed
-	Note     string // for Skipped and RolledBack; a hint for Failed
+	Note     string // for Skipped, RolledBack and Unknown; a hint for Failed
 }
 
 // Options of a run.
@@ -62,9 +63,11 @@ type Options struct {
 
 // Result sums up a run.
 type Result struct {
-	OK, Failed, Skipped, RolledBack int
-	Canceled                        bool
-	// DDLCommitted is set when committed statements changed metadata.
+	OK, Failed, Skipped, RolledBack, Unknown int
+
+	Canceled bool
+	// DDLCommitted is set when committed statements changed metadata, or may
+	// have: see Unknown.
 	DDLCommitted bool
 	// Err is an error outside the statements: begin or final commit.
 	Err     error
@@ -203,8 +206,14 @@ func (r *runner) commit() error {
 	}
 	err := r.tx.Commit()
 	r.tx = nil
+	if commitUnknown(err) {
+		r.mark(Unknown, "неизвестно, сохранён ли: связь прервалась во время COMMIT")
+		r.res.DDLCommitted = r.res.DDLCommitted || r.pendingDDL
+		r.pendingDDL = false
+		return err
+	}
 	if err != nil {
-		r.markRolledBack("откачен: COMMIT не прошёл")
+		r.mark(RolledBack, "откачен: COMMIT не прошёл")
 		return err
 	}
 	r.inTx = nil
@@ -219,15 +228,22 @@ func (r *runner) rollback(note string) error {
 	}
 	err := r.tx.Rollback()
 	r.tx = nil
-	r.markRolledBack(note)
+	r.mark(RolledBack, note)
 	r.pendingDDL = false
 	return err
 }
 
-// markRolledBack re-reports the statements of the lost transaction.
-func (r *runner) markRolledBack(note string) {
+// commitUnknown reports a connection lost during a COMMIT, as fb.Commit does.
+func commitUnknown(err error) bool {
+	var u interface{ CommitUnknown() bool }
+	return errors.As(err, &u) && u.CommitUnknown()
+}
+
+// mark re-reports the statements of a transaction that ended otherwise than
+// by a commit.
+func (r *runner) mark(s Status, note string) {
 	for _, i := range r.inTx {
-		r.emit(Event{Index: i, Status: RolledBack, Note: note})
+		r.emit(Event{Index: i, Status: s, Note: note})
 	}
 	r.inTx = nil
 }
@@ -253,6 +269,9 @@ func (r *runner) emit(e Event) {
 	case RolledBack:
 		r.res.OK--
 		r.res.RolledBack++
+	case Unknown:
+		r.res.OK--
+		r.res.Unknown++
 	}
 	if r.report != nil {
 		r.report(e)

@@ -62,7 +62,7 @@ func Run(ctx context.Context, db Beginner, job Job, src Source, report func(Prog
 	}
 	l.args = make([]any, len(l.params))
 	l.res.Err = l.run(ctx)
-	if errors.Is(l.res.Err, context.Canceled) {
+	if errors.Is(l.res.Err, context.Canceled) && !l.res.Unknown {
 		l.res.Canceled, l.res.Err = true, nil
 	}
 	slices.SortStableFunc(l.res.Errors, func(a, b RowError) int { return a.Line - b.Line })
@@ -244,6 +244,10 @@ func (l *loader) commit(ctx context.Context, next bool) error {
 	l.release()
 	err := l.tx.Commit()
 	l.tx = nil
+	if commitUnknown(err) {
+		l.res.Unknown, l.res.UnknownRows = true, l.loaded
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
@@ -255,6 +259,12 @@ func (l *loader) commit(ctx context.Context, next bool) error {
 		return nil
 	}
 	return l.begin(ctx)
+}
+
+// commitUnknown reports a connection lost during a COMMIT, as fb.Commit does.
+func commitUnknown(err error) bool {
+	var u interface{ CommitUnknown() bool }
+	return errors.As(err, &u) && u.CommitUnknown()
 }
 
 func (l *loader) rollback() {

@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/query"
 )
 
@@ -20,6 +21,7 @@ type fakeDoc struct {
 	state      query.TxState
 	ran        []string
 	committed  bool
+	commitErr  error
 }
 
 func (d *fakeDoc) Execute(_, stmt string, _ map[string]*string, _ int) (query.Result, error) {
@@ -43,8 +45,8 @@ func (d *fakeDoc) CloseTab(string) {}
 func (d *fakeDoc) State() query.TxState { return d.state }
 
 func (d *fakeDoc) Commit() (bool, error) {
-	d.committed, d.state = true, query.TxState{}
-	return false, nil
+	d.committed, d.state = d.commitErr == nil, query.TxState{}
+	return false, d.commitErr
 }
 
 func (d *fakeDoc) Rollback() error {
@@ -72,6 +74,7 @@ func TestSaverUndo(t *testing.T) {
 		conflicts int
 		active    bool
 		broken    bool
+		unknown   bool
 		errHas    string
 	}{
 		{name: "saved", edits: []RowEdit{upd("1", "now"), ins}, commit: true, failed: -1},
@@ -97,6 +100,14 @@ func TestSaverUndo(t *testing.T) {
 			name: "connection is lost", edits: []RowEdit{ins},
 			doc: fakeDoc{fail: []string{"INSERT"}, lostOnFail: true}, errHas: "says no",
 		},
+		{
+			name: "commit fails", edits: []RowEdit{ins},
+			doc: fakeDoc{commitErr: errServer}, commit: true, failed: 1, errHas: "says no",
+		},
+		{
+			name: "no answer to the commit", edits: []RowEdit{ins},
+			doc: fakeDoc{commitErr: &fb.CommitUnknownError{Err: errServer}}, commit: true, failed: 1, unknown: true, errHas: "неизвестно",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -114,6 +125,7 @@ func TestSaverUndo(t *testing.T) {
 			assert.Len(t, res.Conflicts, tt.conflicts)
 			assert.Equal(t, tt.active, res.Tx.Active)
 			assert.Equal(t, tt.broken, res.Tx.Broken)
+			assert.Equal(t, tt.unknown, res.Unknown)
 			assert.Equal(t, tt.failed == -1 && tt.commit, d.committed, "a failure is never committed")
 			if tt.errHas == "" {
 				assert.Nil(t, res.Error)

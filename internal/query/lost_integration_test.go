@@ -204,3 +204,50 @@ func TestKeepAlive(t *testing.T) {
 		})
 	}
 }
+
+// TestCommitUnknown: the server commits, but its answer is lost. The editor
+// must not say that the changes are gone.
+func TestCommitUnknown(t *testing.T) {
+	t.Parallel()
+	modes(t, func(t *testing.T, reset bool) {
+		d, proxy := openCut(t)
+		proxy.Reset.Store(reset)
+		var lost []query.Lost
+		d.OnLost(func(l query.Lost) { lost = append(lost, l) })
+		run := func(stmt string) query.Result {
+			res, err := d.Execute("", stmt, nil, 200)
+			require.NoError(t, err)
+			return res
+		}
+		run("create table t (id int)")
+		_, err := d.Commit()
+		require.NoError(t, err)
+
+		run("insert into t values (1)")
+		proxy.CutAfter(1)
+		soon(t, "commit", func() { _, err = d.Commit() })
+		var unknown *fb.CommitUnknownError
+		require.ErrorAs(t, err, &unknown)
+		assert.False(t, d.State().Active)
+		require.Len(t, lost, 1)
+		assert.True(t, lost[0].Unknown)
+		require.Len(t, run("select id from t").Rows, 1, "the changes are there")
+
+		// Nothing was changed: nothing to be unsure about.
+		proxy.CutAfter(1)
+		soon(t, "commit of a select", func() { _, err = d.Commit() })
+		require.Error(t, err)
+		require.NotErrorAs(t, err, &unknown)
+		require.Len(t, lost, 2)
+		assert.False(t, lost[1].Unknown)
+
+		// Lost before the commit: they are gone.
+		run("insert into t values (2)")
+		proxy.Cut()
+		soon(t, "a statement", func() { _, err = d.Execute("", "select 1 from rdb$database", nil, 1) })
+		require.Error(t, err)
+		require.Len(t, lost, 3)
+		assert.False(t, lost[2].Unknown)
+		require.Len(t, run("select id from t").Rows, 1)
+	})
+}

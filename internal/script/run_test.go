@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -18,10 +19,16 @@ import (
 type fakeDB struct {
 	log        []string
 	failCommit bool
+	loseCommit bool // no answer to a COMMIT
 	failBegin  bool
 }
 
 type fakeTx struct{ db *fakeDB }
+
+type lostCommit struct{}
+
+func (lostCommit) Error() string       { return "no answer" }
+func (lostCommit) CommitUnknown() bool { return true }
 
 type rowsAffected int64
 
@@ -49,6 +56,9 @@ func (t fakeTx) ExecContext(_ context.Context, q string, _ ...any) (sql.Result, 
 
 func (t fakeTx) Commit() error {
 	t.db.log = append(t.db.log, "commit")
+	if t.db.loseCommit {
+		return fmt.Errorf("commit: %w", lostCommit{})
+	}
 	if t.db.failCommit {
 		return errors.New("commit failed")
 	}
@@ -153,6 +163,22 @@ func TestRun(t *testing.T) {
 			statuses: []Status{RolledBack},
 			log:      []string{"begin", "create table a (x int)", "commit"},
 			hasErr:   true,
+		},
+		{
+			name:     "no answer to the final commit",
+			src:      "create table a (x int)",
+			db:       fakeDB{loseCommit: true},
+			statuses: []Status{Unknown},
+			log:      []string{"begin", "create table a (x int)", "commit"},
+			hasErr:   true,
+			ddl:      true,
+		},
+		{
+			name:     "no answer to a commit in the script",
+			src:      "insert into a values (1); commit; insert into a values (2)",
+			db:       fakeDB{loseCommit: true},
+			statuses: []Status{Unknown, Failed, Skipped},
+			log:      []string{"begin", "insert into a values (1)", "commit"},
 		},
 		{
 			name:     "begin fails",

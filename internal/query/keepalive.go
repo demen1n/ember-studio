@@ -4,13 +4,18 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/demen1n/ember-studio/internal/fb"
 )
 
 // Lost describes a transaction that ended because its connection was lost.
 type Lost struct {
 	Dirty bool          // it had changes
 	Idle  time.Duration // since the last call of the editor
-	Err   error
+	// Unknown is set when it was lost during a COMMIT: the changes may be in
+	// the database.
+	Unknown bool
+	Err     error
 }
 
 // pingLimit is long: giving up on a slow server loses the transaction. A
@@ -44,7 +49,8 @@ func (d *Doc) reportLost(state TxState, err error) {
 	d.runMu.Lock()
 	used := d.used
 	d.runMu.Unlock()
-	d.onLost(Lost{Dirty: state.Dirty, Idle: time.Since(used), Err: err})
+	_, unknown := errors.AsType[*fb.CommitUnknownError](err)
+	d.onLost(Lost{Dirty: state.Dirty, Idle: time.Since(used), Unknown: unknown, Err: err})
 }
 
 // EndIdle rolls back a transaction without changes that no call has used

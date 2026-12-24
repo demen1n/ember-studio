@@ -29,6 +29,9 @@ type TxLost struct {
 	ConnID string `json:"connId"`
 	DocID  string `json:"docId"`
 	Dirty  bool   `json:"dirty"` // it had changes, and they are gone
+	// Unknown is set when the changes may be in the database after all: the
+	// connection was lost during the COMMIT.
+	Unknown bool `json:"unknown"`
 }
 
 // TxChanged tells that a query of an editor changed data: until then its
@@ -125,8 +128,8 @@ func (a *App) probe(s *session, down time.Time) time.Time {
 // the server checked.
 func (a *App) txLost(s *session, editor string, l query.Lost) {
 	a.log.Warn("connection lost", "conn", s.view.ID, "where", "editor",
-		"idle", l.Idle.Round(time.Second), "dirty", l.Dirty, "kind", fb.LostKind(l.Err))
-	a.ui.Emit(EventTxLost, TxLost{ConnID: s.view.ID, DocID: editor, Dirty: l.Dirty})
+		"idle", l.Idle.Round(time.Second), "dirty", l.Dirty, "commitUnknown", l.Unknown, "kind", fb.LostKind(l.Err))
+	a.ui.Emit(EventTxLost, TxLost{ConnID: s.view.ID, DocID: editor, Dirty: l.Dirty, Unknown: l.Unknown})
 	select {
 	case s.check <- struct{}{}:
 	default: // asked already

@@ -64,7 +64,12 @@ type Result struct {
 	Committed int `json:"committed"`
 	// Cleared is the number of rows Clear deleted for good (for a dry run:
 	// would delete); 0 when it was rolled back, -1 without Clear.
-	Cleared  int64         `json:"cleared"`
+	Cleared int64 `json:"cleared"`
+	// Unknown is set when the connection was lost during a COMMIT: the last
+	// UnknownRows rows, and Clear if Cleared is 0, may be in the database.
+	Unknown     bool `json:"unknown"`
+	UnknownRows int  `json:"unknownRows"`
+
 	DryRun   bool          `json:"dryRun"`
 	Canceled bool          `json:"canceled"`
 	Err      error         `json:"-"`

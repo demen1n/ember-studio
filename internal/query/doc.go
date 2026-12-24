@@ -139,7 +139,8 @@ func (d *Doc) begin() error {
 	return nil
 }
 
-// Commit commits the transaction and reports whether it ran DDL.
+// Commit commits the transaction and reports whether it ran DDL, also with
+// a *fb.CommitUnknownError: the DDL may be in the database then.
 func (d *Doc) Commit() (ddl bool, err error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -182,21 +183,29 @@ func (d *Doc) end(commit bool) (ddl bool, err error) {
 	defer d.release()
 	defer att.Close() //nolint:errcheck // returning a connection to the pool
 
-	if commit {
-		err = tx.Commit()
-	} else {
+	if !commit {
 		err = tx.Rollback()
 		if fb.ConnLost(err) { // the server has rolled it back
 			return false, nil
 		}
-	}
-	if commit && fb.ConnLost(err) {
+	} else if err = commitTx(tx, state.Dirty); fb.ConnLost(err) {
 		d.reportLost(state, err)
+	}
+	if _, unknown := errors.AsType[*fb.CommitUnknownError](err); unknown {
+		return state.DDL, err
 	}
 	if err != nil && !errors.Is(err, sql.ErrTxDone) {
 		return false, fmt.Errorf("end transaction: %w", err)
 	}
 	return commit && state.DDL, nil
+}
+
+// commitTx commits; without changes there is nothing to be unsure about.
+func commitTx(tx *sql.Tx, dirty bool) error {
+	if dirty {
+		return fb.Commit(tx)
+	}
+	return tx.Commit()
 }
 
 // closeCursor closes the result of a tab. Callers hold d.mu.

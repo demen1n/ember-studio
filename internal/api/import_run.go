@@ -35,14 +35,17 @@ type ImportProgress struct {
 type ImportDone struct {
 	RunID string `json:"runId"`
 	importer.Progress
-	Committed int                 `json:"committed"`
-	Cleared   int64               `json:"cleared"` // rows deleted before the load, -1 without it
-	DryRun    bool                `json:"dryRun"`
-	Canceled  bool                `json:"canceled"`
-	Error     string              `json:"error"`
-	ElapsedMs float64             `json:"elapsedMs"`
-	Errors    []importer.RowError `json:"errors"` // the first failed rows
-	Kept      int                 `json:"kept"`   // failed rows in the report
+	Committed int   `json:"committed"`
+	Cleared   int64 `json:"cleared"` // rows deleted before the load, -1 without it
+	// Unknown and UnknownRows are as in importer.Result.
+	Unknown     bool                `json:"unknown"`
+	UnknownRows int                 `json:"unknownRows"`
+	DryRun      bool                `json:"dryRun"`
+	Canceled    bool                `json:"canceled"`
+	Error       string              `json:"error"`
+	ElapsedMs   float64             `json:"elapsedMs"`
+	Errors      []importer.RowError `json:"errors"` // the first failed rows
+	Kept        int                 `json:"kept"`   // failed rows in the report
 }
 
 // importReport keeps the failed rows of a finished load for its report.
@@ -109,7 +112,7 @@ func (a *App) runImport(ctx context.Context, sess *session, runID string, job im
 	res := a.load(ctx, sess, runID, job, src)
 	defer func() {
 		sp.Add("read", res.Read, "loaded", res.Loaded, "failed", res.Failed, "committed", res.Committed,
-			"dryRun", res.DryRun, "canceled", res.Canceled)
+			"dryRun", res.DryRun, "canceled", res.Canceled, "commitUnknown", res.Unknown)
 		sp.End(res.Err, errAttrs)
 	}()
 	sess.mu.Lock()
@@ -121,6 +124,7 @@ func (a *App) runImport(ctx context.Context, sess *session, runID string, job im
 
 	done := ImportDone{
 		RunID: runID, Progress: res.Progress, Committed: res.Committed, Cleared: res.Cleared, DryRun: res.DryRun,
+		Unknown: res.Unknown, UnknownRows: res.UnknownRows,
 		Canceled: res.Canceled, ElapsedMs: ms(res.Elapsed), Kept: len(res.Errors),
 		Errors: append([]importer.RowError{}, res.Errors[:min(len(res.Errors), doneErrors)]...),
 	}
@@ -220,7 +224,7 @@ func (b attBatcher) BeginTx(ctx context.Context) (importer.Tx, error) {
 	if err != nil {
 		return nil, err
 	}
-	return tx, nil
+	return runTx{tx}, nil
 }
 
 func (b attBatcher) PrepareBatch(ctx context.Context, query string, continueOnError bool) (importer.Batch, error) {
