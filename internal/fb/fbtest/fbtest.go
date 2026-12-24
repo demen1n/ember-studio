@@ -52,6 +52,17 @@ func Servers(t testing.TB) []Server {
 	return servers
 }
 
+// Each runs the test on every server of the stand, in parallel.
+func Each(t *testing.T, test func(t *testing.T, srv Server)) {
+	t.Helper()
+	for _, srv := range Servers(t) {
+		t.Run(srv.Name, func(t *testing.T) {
+			t.Parallel()
+			test(t, srv)
+		})
+	}
+}
+
 // CreateDB creates a fresh database with the given default charset on srv
 // and returns its params. The database is dropped at the end of the test:
 // connections to it must be closed by then.
