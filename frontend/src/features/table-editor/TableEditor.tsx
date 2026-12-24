@@ -1,3 +1,4 @@
+import { LoadError } from '../../shared/LoadError';
 import { Tabs } from '../../shared/Tabs';
 import { EmptyState } from '../../shared/EmptyState';
 import { useEffect, useMemo, useState } from 'react';
@@ -58,13 +59,13 @@ export function TableEditor(props: TableEditorProps) {
   // Read again with the server version and on a tab change: triggers are
   // edited in documents of their own.
   const revision = useMemo(() => ({ base, tab }), [base, tab]);
-  const { details, error } = useRelationDetails(connId, 'table', base?.name ?? '', revision);
+  const { details, error, retry } = useRelationDetails(connId, 'table', base?.name ?? '', revision);
 
   useEffect(() => {
     onDirty(e.dirty || dataDirty);
   }, [e.dirty, dataDirty, onDirty]);
 
-  if (e.loadError) return <div className="tree-error">{e.loadError}</div>;
+  if (e.loadError) return <LoadError error={e.loadError} onRetry={e.retry} />;
   if (!info || !table) return <EmptyState />;
 
   const isNew = base === null;
@@ -191,7 +192,7 @@ export function TableEditor(props: TableEditorProps) {
             onOpenObject={onOpenObject}
           />
         )}
-        {error && <div className="tree-error">{error}</div>}
+        {error && <LoadError error={error} onRetry={retry} />}
         {tab === 'constraints' && (
           <ConstraintsTab info={info} table={table} details={details} onChange={e.setTable} />
         )}

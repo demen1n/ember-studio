@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
-
 import { EmptyState } from '../../shared/EmptyState';
-import { errorText } from '../../shared/errors';
+import { LoadError } from '../../shared/LoadError';
+import { useLoaded } from '../../shared/useLoaded';
 import { Grants } from '../../wailsjs/go/api/App';
-import type { api } from '../../wailsjs/go/models';
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 
 interface GrantsViewProps {
@@ -23,37 +21,15 @@ const granteeTitles: Record<string, string> = {
   'system privilege': 'системная привилегия',
 };
 
-interface Loaded {
-  of: string;
-  grants?: api.ObjectGrants;
-  error?: string;
-}
-
 // GrantsView lists who may do what with an object. Read only.
 export function GrantsView({ connId, kind, name }: GrantsViewProps) {
-  const of = `${connId}/${kind}/${name}`;
-  const [loaded, setLoaded] = useState<Loaded>();
-
-  useEffect(() => {
-    if (!name) return;
-    let current = true; // a late answer must not replace the next object
-    Grants(connId, kind, name).then(
-      (grants) => {
-        if (current) setLoaded({ of, grants });
-      },
-      (e: unknown) => {
-        if (current) setLoaded({ of, error: errorText(e) });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [connId, kind, name, of]);
+  const key = name && [connId, kind, name].join('\n');
+  const { value, error, busy, retry } = useLoaded(connId, key, () => Grants(connId, kind, name));
 
   if (!name) return <EmptyState>Объект ещё не создан</EmptyState>;
-  if (loaded?.of !== of) return <EmptyState />;
-  if (loaded.error) return <div className="tree-error">{loaded.error}</div>;
-  const { rows, script } = loaded.grants ?? { rows: [], script: '' };
+  if (error) return <LoadError error={error} busy={busy} onRetry={retry} />;
+  if (!value) return <EmptyState />;
+  const { rows, script } = value;
   if (rows.length === 0) {
     return (
       <EmptyState>Права никому не выданы: доступ есть у владельца и администратора</EmptyState>

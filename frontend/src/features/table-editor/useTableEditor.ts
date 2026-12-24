@@ -10,6 +10,7 @@ import {
 } from '../../wailsjs/go/api/App';
 import type { api, ddl } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { useRefresh } from '../../shared/useRefresh';
 import { useScriptRun } from '../script-runner/useScriptRun';
 import type { ScriptDone, ScriptEvent } from '../script-runner/events';
 import { type TableAction, titles } from './actions';
@@ -40,6 +41,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
   const [initial, setInitial] = useState<Table>();
   const [table, setTable] = useState<Table>();
   const [loadError, setLoadError] = useState('');
+  const { round, retry } = useRefresh(connId, loadError !== ''); // only until it is open
   const [review, setReview] = useState<Review>();
   const [status, setStatus] = useState<Status>();
   const [busy, setBusy] = useState(false);
@@ -61,6 +63,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
       : NewTable();
     Promise.all([TableEditorInfo(connId), open]).then(
       ([i, t]) => {
+        setLoadError('');
         setInfo(i);
         setInitial(fromGo(t));
         setTable(fromGo(t));
@@ -69,7 +72,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
         setLoadError(errorText(e));
       },
     );
-  }, [connId]);
+  }, [connId, round]);
 
   // reload takes the server version after a run: on success it replaces
   // the edits, after a failure the edits stay and the next plan is built
@@ -89,7 +92,11 @@ export function useTableEditor(connId: string, docId: string, name: string, even
             eventsRef.current.onRenamed(tableName);
           }
         },
-        () => undefined, // a new table that was not created
+        (e: unknown) => {
+          if (!ok && !openedAs.current) return; // a new table that was not created
+          const now = ok ? 'изменения применены, но таблица' : 'таблица';
+          setStatus({ ok: false, text: `${now} не перечитана: ${errorText(e)}` });
+        },
       );
     },
     [connId],
@@ -206,6 +213,7 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     table,
     setTable,
     loadError,
+    retry,
     review,
     status,
     busy: busy || runner.running,

@@ -254,3 +254,14 @@ button {
   background: var(--chip);
   color: var(--text);
 }
+
+/* what could not be read, with a button to try again */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-8);
+  padding: var(--s-4) var(--s-8);
+  color: var(--error);
+  white-space: pre-wrap;
+}

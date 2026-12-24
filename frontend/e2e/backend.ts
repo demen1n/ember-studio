@@ -12,6 +12,8 @@ export interface BackendOptions {
   // Rows of GOODS that somebody else changed after the page read them:
   // ID to the price in the database.
   changedByOthers?: Record<string, string>;
+  // How many of the first calls of a method fail: the connection is lost.
+  failures?: Record<string, number>;
 }
 
 export interface Call {
@@ -296,7 +298,14 @@ export function installBackend(options: BackendOptions) {
       indices: [],
       triggers: [],
     }),
-    Dependencies: (): Plain<meta.Dependencies> => ({ uses: [], usedBy: [] }),
+    Dependencies: (): Plain<meta.Dependencies> => ({
+      uses: [],
+      usedBy: [{ kind: 'procedure', name: 'P_RECALC', fields: ['ID', 'PRICE'] }],
+    }),
+    RefreshMetadata: (connId: string) => {
+      emit('meta:changed', connId);
+      return null;
+    },
     TableData: (_conn: string, name: string) => ({
       table: name,
       sql: `SELECT ID, NAME, PRICE FROM ${name}`,
@@ -324,7 +333,13 @@ export function installBackend(options: BackendOptions) {
   const calls: Call[] = [];
   const missing: string[] = [];
   const clipboard: string[] = [];
+  const failures = { ...options.failures };
   const listeners = new Map<string, Set<(data: unknown) => void>>();
+  const emit = (event: string, data?: unknown) => {
+    listeners.get(event)?.forEach((f) => {
+      f(data);
+    });
+  };
   const app = new Proxy(
     {},
     {
@@ -333,6 +348,13 @@ export function installBackend(options: BackendOptions) {
         (...args: unknown[]) => {
           // As it was at the call: the page may change its objects later.
           calls.push({ name, args: JSON.parse(JSON.stringify(args)) as unknown[] });
+          const left = failures[name] ?? 0;
+          if (left > 0) {
+            failures[name] = left - 1;
+            // Wails rejects with the text of the error.
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+            return Promise.reject('Соединение с сервером потеряно');
+          }
           const f = backend[name] as ((...a: unknown[]) => unknown) | undefined;
           if (!f) {
             missing.push(name);
@@ -361,11 +383,7 @@ export function installBackend(options: BackendOptions) {
       calls,
       missing,
       clipboard,
-      emit: (event: string, data?: unknown) => {
-        listeners.get(event)?.forEach((f) => {
-          f(data);
-        });
-      },
+      emit,
     } satisfies E2E,
   });
 }

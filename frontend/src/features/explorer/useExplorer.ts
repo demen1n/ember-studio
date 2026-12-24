@@ -4,12 +4,14 @@ import { Explorer, RefreshMetadata } from '../../wailsjs/go/api/App';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { useRefresh } from '../../shared/useRefresh';
 import { type ObjectRef, type VisibleGroup, visibleGroups } from './favorites';
 
 export function useExplorer(connId: string, favorites: ObjectRef[]) {
   const [tree, setTree] = useState<api.Explorer>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const { round } = useRefresh(connId, error !== '');
   const [filter, setFilter] = useState('');
   const [showSystem, setShowSystem] = useState(false);
   // revision grows with every metadata load: cached details reload after it.
@@ -19,6 +21,7 @@ export function useExplorer(connId: string, favorites: ObjectRef[]) {
     Explorer(connId).then(
       (t) => {
         setTree(t);
+        setError('');
         setLoading(false);
       },
       (e: unknown) => {
@@ -26,9 +29,10 @@ export function useExplorer(connId: string, favorites: ObjectRef[]) {
         setLoading(false);
       },
     );
-  }, [connId]);
+  }, [connId, round]);
 
-  // Committed DDL reloads the cache on the Go side; pick up the new tree.
+  // Committed DDL and refresh reload the cache on the Go side; pick up the
+  // new tree.
   useEffect(
     () =>
       EventsOn('meta:changed', (id: string) => {
@@ -38,6 +42,7 @@ export function useExplorer(connId: string, favorites: ObjectRef[]) {
         Explorer(connId).then(
           (t) => {
             setTree(t);
+            setError('');
             setRevision((r) => r + 1);
           },
           (e: unknown) => {
@@ -52,8 +57,7 @@ export function useExplorer(connId: string, favorites: ObjectRef[]) {
     setLoading(true);
     setError('');
     try {
-      setTree(await RefreshMetadata(connId));
-      setRevision((r) => r + 1);
+      await RefreshMetadata(connId);
     } catch (e) {
       setError(errorText(e));
     } finally {

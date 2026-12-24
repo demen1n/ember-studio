@@ -1,8 +1,8 @@
 import Editor from '@monaco-editor/react';
-import { useEffect, useState } from 'react';
 
 import { ObjectDDL } from '../../wailsjs/go/api/App';
-import { errorText } from '../../shared/errors';
+import { LoadError } from '../../shared/LoadError';
+import { useLoaded } from '../../shared/useLoaded';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 
@@ -15,26 +15,16 @@ interface DdlViewProps {
 export function DdlView({ connId, kind, name }: DdlViewProps) {
   const monacoTheme = useMonacoTheme();
   const font = useCodeFontOptions();
-  const [ddl, setDdl] = useState('');
+  const { value, error, busy, retry } = useLoaded(connId, [connId, kind, name].join('\n'), () =>
+    ObjectDDL(connId, kind, name),
+  );
 
-  useEffect(() => {
-    let current = true; // a late answer must not replace the next object
-    const show = (text: string) => {
-      if (current) setDdl(text);
-    };
-    ObjectDDL(connId, kind, name).then(show, (e: unknown) => {
-      show(`-- ${errorText(e)}`);
-    });
-    return () => {
-      current = false;
-    };
-  }, [connId, kind, name]);
-
+  if (error) return <LoadError error={error} busy={busy} onRetry={retry} />;
   return (
     <Editor
       language="sql"
       theme={monacoTheme}
-      value={ddl}
+      value={value ?? ''}
       options={{ readOnly: true, minimap: { enabled: false }, ...font, automaticLayout: true }}
     />
   );
