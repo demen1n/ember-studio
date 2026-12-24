@@ -54,15 +54,11 @@ func (a *App) CheckRoutine(connID, kind, name, stamp string) (_ RoutineCheck, er
 	if err != nil {
 		return RoutineCheck{}, err
 	}
-	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
-	defer cancel()
-
-	tx, err := sess.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return RoutineCheck{}, err
-	}
-	now, err := meta.Stamp(ctx, tx, meta.Kind(kind), name)
-	_ = tx.Rollback()
+	var now string
+	err = a.readOnly(connID, func(ctx context.Context, tx *sql.Tx, _ *session) (err error) {
+		now, err = meta.Stamp(ctx, tx, meta.Kind(kind), name)
+		return err
+	})
 	if err != nil {
 		return RoutineCheck{}, fmt.Errorf("read the server version: %w", err)
 	}
@@ -136,7 +132,7 @@ func (a *App) CompileRoutine(connID string, r meta.Routine, createHistory bool) 
 	a.reloadMeta(sess)
 	fresh, err := a.OpenRoutine(connID, string(r.Kind), name)
 	if err != nil {
-		return CompileResult{}, fmt.Errorf("reopen %s: %w", name, err)
+		return CompileResult{}, fmt.Errorf("изменения сохранены в базе, но перечитать %s не удалось: %w", name, err)
 	}
 	return CompileResult{Routine: fresh, History: saved}, nil
 }
@@ -235,23 +231,16 @@ func partError(err error, stmt, head string, utf8Conn bool) *SQLError {
 }
 
 // Dependencies tells what uses an object and what it uses.
-func (a *App) Dependencies(connID, kind, name string) (_ meta.Dependencies, err error) {
+func (a *App) Dependencies(connID, kind, name string) (out meta.Dependencies, err error) {
 	sp := a.op("meta.deps", connID, "kind", kind)
 	defer func() { sp.End(err, errAttrs) }()
-	sess, err := a.session(connID)
-	if err != nil {
-		return meta.Dependencies{}, err
-	}
 	s, err := a.schema(connID, false)
 	if err != nil {
 		return meta.Dependencies{}, err
 	}
-	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
-	defer cancel()
-	tx, err := sess.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return meta.Dependencies{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	return s.Dependencies(ctx, tx, meta.Kind(kind), name)
+	err = a.readOnly(connID, func(ctx context.Context, tx *sql.Tx, _ *session) (err error) {
+		out, err = s.Dependencies(ctx, tx, meta.Kind(kind), name)
+		return err
+	})
+	return out, err
 }

@@ -82,6 +82,5 @@ func TestExplorerFlow(t *testing.T) {
 	_, err = app.ObjectDDL(conn.ID, "table", "MISSING")
 	require.Error(t, err)
 
-	_, err = app.RefreshMetadata(conn.ID)
-	require.NoError(t, err)
+	require.NoError(t, app.RefreshMetadata(conn.ID))
 }

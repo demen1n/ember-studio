@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 
 	"github.com/demen1n/ember-studio/internal/meta"
@@ -27,22 +28,15 @@ type ObjectGrants struct {
 func (a *App) Grants(connID, kind, name string) (_ ObjectGrants, err error) {
 	sp := a.op("meta.grants", connID, "kind", kind)
 	defer func() { sp.End(err, errAttrs) }()
-	sess, err := a.session(connID)
-	if err != nil {
-		return ObjectGrants{}, err
-	}
 	s, err := a.schema(connID, false)
 	if err != nil {
 		return ObjectGrants{}, err
 	}
-	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
-	defer cancel()
-	tx, err := sess.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return ObjectGrants{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	grants, err := s.GrantsOn(ctx, tx, meta.Kind(kind), name)
+	var grants []meta.Grant
+	err = a.readOnly(connID, func(ctx context.Context, tx *sql.Tx, _ *session) (err error) {
+		grants, err = s.GrantsOn(ctx, tx, meta.Kind(kind), name)
+		return err
+	})
 	if err != nil {
 		return ObjectGrants{}, err
 	}

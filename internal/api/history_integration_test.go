@@ -19,8 +19,7 @@ func TestObjectHistory(t *testing.T) {
 
 	// Without the table of IBExpert there is no history, and no error.
 	execCommit(t, app, conn.ID, "create procedure plain as begin end")
-	_, err := app.RefreshMetadata(conn.ID)
-	require.NoError(t, err)
+	require.NoError(t, app.RefreshMetadata(conn.ID))
 	h, err := app.ObjectHistory(conn.ID, "procedure", "PLAIN")
 	require.NoError(t, err)
 	assert.False(t, h.Available)
@@ -31,8 +30,7 @@ func TestObjectHistory(t *testing.T) {
 			execCommit(t, app, conn.ID, it.SQL)
 		}
 	}
-	_, err = app.RefreshMetadata(conn.ID)
-	require.NoError(t, err)
+	require.NoError(t, app.RefreshMetadata(conn.ID))
 
 	// The newest first, versions of other objects left out.
 	h, err = app.ObjectHistory(conn.ID, "procedure", "TEA")

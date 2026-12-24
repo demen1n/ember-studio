@@ -3,9 +3,13 @@ package api
 import (
 	"bytes"
 	"context"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"os"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,6 +73,14 @@ func TestErrAttrs(t *testing.T) {
 			err:  errors.New(`open /srv/fb/billing.fdb failed`),
 			has:  "<db>",
 			not:  []string{"/srv/fb", "billing"},
+		},
+		{
+			name: "lost connection",
+			err: fmt.Errorf("used by: %w", errors.Join(&net.OpError{
+				Op: "read", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(10, 1, 2, 3), Port: 3050}, Err: os.NewSyscallError("wsarecv", syscall.ECONNRESET),
+			}, driver.ErrBadConn)),
+			has: `err="connection lost" kind="read errno`,
+			not: []string{"10.1.2.3", "wsarecv"},
 		},
 		{name: "canceled", err: fmt.Errorf("execute: %w", context.Canceled), has: "err=canceled"},
 		{name: "timeout", err: fmt.Errorf("load: %w", context.DeadlineExceeded), has: "err=timeout"},

@@ -142,3 +142,39 @@ func TestPingAgainstIdleTimeout(t *testing.T) {
 		})
 	}
 }
+
+// TestReadAgain: a read that loses its connection runs once more, but not
+// for other errors and not a third time.
+func TestReadAgain(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	p, proxy := fbtest.Through(t, fbtest.CreateDB(ctx, t, fbtest.Servers(t)[0], "UTF8"))
+	conn, err := fb.Open(ctx, p)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	for _, tt := range []struct {
+		name  string
+		query string
+		cuts  int // runs that lose the connection
+		runs  int
+		fails bool
+	}{
+		{name: "no loss", query: "select 1 from rdb$database", runs: 1},
+		{name: "one loss", query: "select 1 from rdb$database", cuts: 1, runs: 2},
+		{name: "two losses", query: "select 1 from rdb$database", cuts: 2, runs: 2, fails: true},
+		{name: "a server error", query: "select nothing from rdb$database", runs: 1, fails: true},
+	} {
+		runs := 0
+		err := conn.Read(ctx, func(tx *sql.Tx) error {
+			runs++
+			if runs <= tt.cuts {
+				proxy.Cut()
+			}
+			var n int
+			return tx.QueryRowContext(ctx, tt.query).Scan(&n)
+		})
+		require.Equal(t, tt.fails, err != nil, "%s: %v", tt.name, err)
+		require.Equal(t, tt.runs, runs, tt.name)
+	}
+}

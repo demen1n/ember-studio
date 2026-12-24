@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/search"
 )
 
@@ -69,7 +70,11 @@ func (a *App) searchConn(ctx context.Context, connID string, o search.Options) (
 	if err != nil {
 		return nil, err
 	}
-	return search.Run(ctx, s, sess.meta, o)
+	rs, err := search.Run(ctx, s, sess.meta, o)
+	if err != nil && fb.ConnLost(err) && ctx.Err() == nil {
+		rs, err = search.Run(ctx, s, sess.meta, o)
+	}
+	return rs, userErr(err)
 }
 
 // CancelSearch stops a running search; SearchMetadata returns the error.

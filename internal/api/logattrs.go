@@ -75,6 +75,8 @@ func errAttrs(err error) []any {
 		return []any{slog.String("panic", pe.Kind), slog.String("stack", pe.Stack)}
 	}
 	switch {
+	case fb.ConnLost(err):
+		return []any{slog.String("err", "connection lost"), slog.String("kind", fb.LostKind(err))}
 	case errors.Is(err, context.Canceled):
 		return []any{slog.String("err", "canceled")}
 	case errors.Is(err, context.DeadlineExceeded):
