@@ -31,83 +31,87 @@ func (u *recordUI) has(event string, data any) bool {
 // ends; with it off, none does.
 func TestEndIdleTx(t *testing.T) {
 	t.Parallel()
-	for _, on := range []bool{false, true} {
-		t.Run(strconv.FormatBool(on), func(t *testing.T) {
-			t.Parallel()
-			p := fbtest.CreateDB(t.Context(), t, fbtest.Servers(t)[0], "UTF8")
-			app := newTestApp(t)
-			ui := &recordUI{}
-			app.ui, app.beat, app.endIdle = ui, 50*time.Millisecond, 300*time.Millisecond
-			require.NoError(t, app.SaveSettings(config.Settings{EndIdleTx: on}))
-			saved, err := app.SaveProfile(ProfileInput{
-				Profile: Profile{Name: "stand", Host: p.Host, Port: p.Port, Database: p.Database, User: p.User, Charset: "UTF8"}, Password: p.Password,
-			})
-			require.NoError(t, err)
-			conn, err := app.Connect(saved.ID, "")
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = app.Disconnect(conn.ID) })
-			for doc, sql := range map[string]string{"changed/1": "create table t (id int)", "read/1": "select 1 from rdb$database"} {
-				res, err := app.Execute(conn.ID, doc, sql, nil)
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		for _, on := range []bool{false, true} {
+			t.Run(strconv.FormatBool(on), func(t *testing.T) {
+				t.Parallel()
+				p := fbtest.CreateDB(t.Context(), t, srv, "UTF8")
+				app := newTestApp(t)
+				ui := &recordUI{}
+				app.ui, app.beat, app.endIdle = ui, 50*time.Millisecond, 300*time.Millisecond
+				require.NoError(t, app.SaveSettings(config.Settings{EndIdleTx: on}))
+				saved, err := app.SaveProfile(ProfileInput{
+					Profile: Profile{Name: "stand", Host: p.Host, Port: p.Port, Database: p.Database, User: p.User, Charset: "UTF8"}, Password: p.Password,
+				})
 				require.NoError(t, err)
-				require.Nil(t, res.Error)
-			}
+				conn, err := app.Connect(saved.ID, "")
+				require.NoError(t, err)
+				t.Cleanup(func() { _ = app.Disconnect(conn.ID) })
+				for doc, sql := range map[string]string{"changed/1": "create table t (id int)", "read/1": "select 1 from rdb$database"} {
+					res, err := app.Execute(conn.ID, doc, sql, nil)
+					require.NoError(t, err)
+					require.Nil(t, res.Error)
+				}
 
-			idle := TxIdle{ConnID: conn.ID, DocID: "read"}
-			if on {
-				require.Eventually(t, func() bool { return ui.has(EventTxIdle, idle) }, 10*time.Second, 10*time.Millisecond)
-			}
-			time.Sleep(3 * app.endIdle)
-			sess, err := app.session(conn.ID)
-			require.NoError(t, err)
-			read, _ := sess.doc("read")
-			changed, _ := sess.doc("changed")
-			assert.Equal(t, !on, read.State().Active)
-			assert.True(t, changed.State().Active, "changes are never dropped")
-			assert.Equal(t, on, len(ui.seen()) == 1)
-		})
-	}
+				idle := TxIdle{ConnID: conn.ID, DocID: "read"}
+				if on {
+					require.Eventually(t, func() bool { return ui.has(EventTxIdle, idle) }, 10*time.Second, 10*time.Millisecond)
+				}
+				time.Sleep(3 * app.endIdle)
+				sess, err := app.session(conn.ID)
+				require.NoError(t, err)
+				read, _ := sess.doc("read")
+				changed, _ := sess.doc("changed")
+				assert.Equal(t, !on, read.State().Active)
+				assert.True(t, changed.State().Active, "changes are never dropped")
+				assert.Equal(t, on, len(ui.seen()) == 1)
+			})
+		}
+	})
 }
 
 // TestKeepAliveSession: a loss is noticed without a call of the user, the
 // frontend hears of the lost changes, and the connection comes back.
 func TestKeepAliveSession(t *testing.T) {
 	t.Parallel()
-	p, proxy := fbtest.Through(t, fbtest.CreateDB(t.Context(), t, fbtest.Servers(t)[0], "UTF8"))
-	app := newTestApp(t)
-	ui := &recordUI{}
-	app.ui, app.beat, app.retry = ui, 50*time.Millisecond, 50*time.Millisecond
-	saved, err := app.SaveProfile(ProfileInput{
-		Profile: Profile{Name: "stand", Host: p.Host, Port: p.Port, Database: p.Database, User: p.User, Charset: "UTF8"}, Password: p.Password,
-	})
-	require.NoError(t, err)
-	conn, err := app.Connect(saved.ID, "")
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = app.Disconnect(conn.ID) })
-	came := func(event string, data any) {
-		t.Helper()
-		require.Eventually(t, func() bool { return ui.has(event, data) }, 15*time.Second, 10*time.Millisecond, "%s %v", event, data)
-	}
-	run := func(doc, sql string) {
-		t.Helper()
-		res, err := app.Execute(conn.ID, doc, sql, nil)
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		p, proxy := fbtest.Through(t, fbtest.CreateDB(t.Context(), t, srv, "UTF8"))
+		app := newTestApp(t)
+		ui := &recordUI{}
+		app.ui, app.beat, app.retry = ui, 50*time.Millisecond, 50*time.Millisecond
+		saved, err := app.SaveProfile(ProfileInput{
+			Profile: Profile{Name: "stand", Host: p.Host, Port: p.Port, Database: p.Database, User: p.User, Charset: "UTF8"}, Password: p.Password,
+		})
 		require.NoError(t, err)
-		require.Nil(t, res.Error)
-	}
+		conn, err := app.Connect(saved.ID, "")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = app.Disconnect(conn.ID) })
+		came := func(event string, data any) {
+			t.Helper()
+			require.Eventually(t, func() bool { return ui.has(event, data) }, 15*time.Second, 10*time.Millisecond, "%s %v", event, data)
+		}
+		run := func(doc, sql string) {
+			t.Helper()
+			res, err := app.Execute(conn.ID, doc, sql, nil)
+			require.NoError(t, err)
+			require.Nil(t, res.Error)
+		}
 
-	run("changed/1", "create table t (id int)")
-	run("read/1", "select 1 from rdb$database")
-	time.Sleep(10 * app.beat)
-	assert.Empty(t, ui.seen(), "beats alone change nothing")
+		run("changed/1", "create table t (id int)")
+		run("read/1", "select 1 from rdb$database")
+		time.Sleep(10 * app.beat)
+		assert.Empty(t, ui.seen(), "beats alone change nothing")
 
-	proxy.Refuse.Store(true)
-	proxy.Cut()
-	came(EventTxLost, TxLost{ConnID: conn.ID, DocID: "changed", Dirty: true})
-	came(EventTxLost, TxLost{ConnID: conn.ID, DocID: "read"})
-	came(EventConnState, ConnState{ConnID: conn.ID})
-	proxy.Refuse.Store(false)
-	came(EventConnState, ConnState{ConnID: conn.ID, Online: true})
-	run("read/1", "select 1 from rdb$database")
-	assert.Len(t, ui.seen(), 4, "each once")
+		proxy.Refuse.Store(true)
+		proxy.Cut()
+		came(EventTxLost, TxLost{ConnID: conn.ID, DocID: "changed", Dirty: true})
+		came(EventTxLost, TxLost{ConnID: conn.ID, DocID: "read"})
+		came(EventConnState, ConnState{ConnID: conn.ID})
+		proxy.Refuse.Store(false)
+		came(EventConnState, ConnState{ConnID: conn.ID, Online: true})
+		run("read/1", "select 1 from rdb$database")
+		assert.Len(t, ui.seen(), 4, "each once")
+	})
 }
 
 // TestTxChanged: the window learns that reading rows changed data.
