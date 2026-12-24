@@ -2,7 +2,10 @@ package meta
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"log/slog"
+	"net"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,6 +31,7 @@ type Cache struct {
 	mu      sync.Mutex
 	schema  *Schema
 	pending *pendingLoad // the load in progress, if any
+	stale   bool         // the last reload did not reach the server
 }
 
 // pendingLoad is a load that callers wait for; done closes when it ends.
@@ -144,11 +148,30 @@ func (c *Cache) start(ctx context.Context) *pendingLoad {
 			if p.err == nil {
 				c.schema = p.schema
 			}
+			c.stale = c.schema != nil && unreached(p.err)
 		}
 		c.mu.Unlock()
 		close(p.done)
 	}()
 	return p
+}
+
+// Stale tells that the schema may lack a change: its last reload failed
+// because the server was out of reach, and no other has begun since.
+func (c *Cache) Stale() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stale && c.pending == nil
+}
+
+// unreached reports errors that another try may not meet: those of the
+// connection, not of the server or of a caller who gave up.
+func unreached(err error) bool {
+	if err == nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	var ne net.Error
+	return fb.ConnLost(err) || errors.As(err, &ne)
 }
 
 // safeRead turns a panic of the load into its error: the callers wait for
@@ -165,24 +188,30 @@ func (c *Cache) WithBodies(ctx context.Context, kind Kind, name string) (*Schema
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
-
-	return s.WithBodies(ctx, tx, kind, name)
+	return c.readSchema(ctx, func(tx *sql.Tx) (*Schema, error) {
+		return s.WithBodies(ctx, tx, kind, name)
+	})
 }
 
 // load reads the schema without bodies: they are read per object.
 func (c *Cache) load(ctx context.Context) (*Schema, error) {
-	tx, err := c.conn.BeginReadOnly(ctx)
+	return c.readSchema(ctx, func(tx *sql.Tx) (*Schema, error) {
+		return LoadOutline(ctx, tx, c.conn.Info().Version, c.log)
+	})
+}
+
+// readSchema runs read in a read-only transaction, again if the connection
+// is lost.
+func (c *Cache) readSchema(ctx context.Context, read func(*sql.Tx) (*Schema, error)) (*Schema, error) {
+	var s *Schema
+	err := c.conn.Read(ctx, func(tx *sql.Tx) (err error) {
+		s, err = read(tx)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
-
-	return LoadOutline(ctx, tx, c.conn.Info().Version, c.log)
+	return s, nil
 }
 
 // logLoad reports a finished load: Info, as loads are rare and the first
@@ -215,11 +244,7 @@ func (p *pendingLoad) wait(ctx context.Context) (*Schema, error) {
 // Full reads the whole schema with the bodies of every object, past the
 // cache: for comparing databases. It is not kept.
 func (c *Cache) Full(ctx context.Context) (*Schema, error) {
-	tx, err := c.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
-
-	return loadSchema(ctx, tx, c.conn.Info().Version, true, c.log)
+	return c.readSchema(ctx, func(tx *sql.Tx) (*Schema, error) {
+		return loadSchema(ctx, tx, c.conn.Info().Version, true, c.log)
+	})
 }

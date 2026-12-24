@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { errorText } from '../../shared/errors';
+import { useRefresh } from '../../shared/useRefresh';
 import { RelationDetails } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 
@@ -10,6 +11,7 @@ import type { api } from '../../wailsjs/go/models';
 export function useRelationDetails(connId: string, kind: string, name: string, revision: unknown) {
   const [details, setDetails] = useState<api.RelationDetails>();
   const [error, setError] = useState('');
+  const { round, retry } = useRefresh(connId, error !== '', true);
 
   useEffect(() => {
     if (!name) return undefined;
@@ -27,7 +29,7 @@ export function useRelationDetails(connId: string, kind: string, name: string, r
     return () => {
       current = false;
     };
-  }, [connId, kind, name, revision]);
+  }, [connId, kind, name, revision, round]);
 
-  return { details, error };
+  return { details, error, retry };
 }

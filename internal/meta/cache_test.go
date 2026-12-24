@@ -2,7 +2,10 @@ package meta
 
 import (
 	"context"
+	"database/sql/driver"
 	"errors"
+	"fmt"
+	"net"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -184,4 +187,38 @@ func TestCacheCloseStopsLoads(t *testing.T) {
 	_, err = c.Schema(t.Context())
 	require.ErrorIs(t, err, context.Canceled, "no new load after Close")
 	assert.Nil(t, c.Current(t.Context()))
+}
+
+func TestCacheStale(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"reloaded", nil, false},
+		{"lost", fmt.Errorf("load: %w", driver.ErrBadConn), true},
+		{"unreachable", &net.OpError{Op: "dial", Err: errors.New("refused")}, true},
+		{"gave up", context.DeadlineExceeded, false},
+		{"another error", errors.New("no permission"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			var fail error
+			c := &Cache{read: func(context.Context) (*Schema, error) { return &Schema{}, fail }}
+			_, err := c.Schema(t.Context())
+			require.NoError(t, err)
+			fail = tt.err
+			_, err = c.Reload(t.Context())
+			require.ErrorIs(t, err, tt.err)
+			assert.Equal(t, tt.want, c.Stale())
+
+			fail = nil
+			_, err = c.Reload(t.Context())
+			require.NoError(t, err)
+			assert.False(t, c.Stale())
+		})
+	}
 }

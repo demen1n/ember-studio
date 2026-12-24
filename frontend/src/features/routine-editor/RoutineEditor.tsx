@@ -1,3 +1,4 @@
+import { LoadError } from '../../shared/LoadError';
 import { Tabs } from '../../shared/Tabs';
 import { EmptyState } from '../../shared/EmptyState';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -81,7 +82,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
     };
   }, [goto, loaded]);
 
-  if (r.loadError) return <div className="tree-error">{r.loadError}</div>;
+  if (r.loadError) return <LoadError error={r.loadError} onRetry={r.retry} />;
   const base = r.base;
   if (!base) return <EmptyState />;
 

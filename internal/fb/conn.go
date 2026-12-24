@@ -152,6 +152,26 @@ func (c *Conn) begin(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) 
 	return tx, nil
 }
 
+// Read runs read in a transaction of BeginReadOnly and ends it. When the
+// connection is lost on the way, read runs once more in a new one: it must
+// start from the beginning and keep nothing of the first run.
+func (c *Conn) Read(ctx context.Context, read func(*sql.Tx) error) error {
+	err := c.readOnce(ctx, read)
+	if err != nil && ConnLost(err) && ctx.Err() == nil {
+		err = c.readOnce(ctx, read)
+	}
+	return err
+}
+
+func (c *Conn) readOnce(ctx context.Context, read func(*sql.Tx) error) error {
+	tx, err := c.BeginReadOnly(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // read-only, nothing to keep
+	return read(tx)
+}
+
 // Close closes the connection.
 func (c *Conn) Close() error {
 	if err := c.db.Close(); err != nil {

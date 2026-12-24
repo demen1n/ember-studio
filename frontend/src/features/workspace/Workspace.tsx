@@ -6,6 +6,7 @@ import { errorText } from '../../shared/errors';
 import { ErrorBoundary } from '../../shared/ErrorBoundary';
 import { Lazy } from '../../shared/Lazy';
 import { Splitter } from '../../shared/Splitter';
+import { Visible } from '../../shared/visible';
 import { useStoredFlag, useStoredSize } from '../../shared/useStoredSize';
 import { ConnectionList } from '../connections/ConnectionList';
 import type { ConnectionCommands, Tool } from '../connections/connectionMenu';
@@ -224,7 +225,7 @@ export function Workspace(props: WorkspaceProps) {
                   }}
                 >
                   {(restarted) => (
-                    <>
+                    <Visible value={!hidden && d.id === active?.id}>
                       {d.type === 'sql' && (
                         <SqlDocView
                           connId={connection.id}
@@ -320,7 +321,7 @@ export function Workspace(props: WorkspaceProps) {
                           onClose={docs.close}
                         />
                       )}
-                    </>
+                    </Visible>
                   )}
                 </ErrorBoundary>
               </Lazy>

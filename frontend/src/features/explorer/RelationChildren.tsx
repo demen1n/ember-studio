@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { RelationDetails } from '../../wailsjs/go/api/App';
-import type { api } from '../../wailsjs/go/models';
-import { errorText } from '../../shared/errors';
 import { Icon } from '../../shared/Icon';
+import { LoadError } from '../../shared/LoadError';
+import { useRelationDetails } from '../object-editor/useRelationDetails';
 
 interface RelationChildrenProps {
   connId: string;
@@ -15,16 +14,9 @@ interface RelationChildrenProps {
 
 // RelationChildren lists fields, keys, indices and triggers of a table or view.
 export function RelationChildren({ connId, revision, kind, name, onOpen }: RelationChildrenProps) {
-  const [details, setDetails] = useState<api.RelationDetails>();
-  const [error, setError] = useState('');
+  const { details, error, retry } = useRelationDetails(connId, kind, name, revision);
 
-  useEffect(() => {
-    RelationDetails(connId, kind, name).then(setDetails, (e: unknown) => {
-      setError(errorText(e));
-    });
-  }, [connId, kind, name, revision]);
-
-  if (error) return <div className="tree-error">{error}</div>;
+  if (error) return <LoadError error={error} onRetry={retry} />;
   if (!details) return <div className="tree-leaf muted">Загрузка…</div>;
 
   return (

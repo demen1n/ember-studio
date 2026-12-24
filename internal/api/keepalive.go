@@ -81,6 +81,9 @@ func (a *App) beatOnce(s *session, down time.Time) time.Time {
 	if lost || !down.IsZero() {
 		down = a.probe(s, down)
 	}
+	if down.IsZero() && s.meta.Stale() {
+		a.reloadMeta(s) // the reload after a change did not reach the server
+	}
 	endIdle := a.endIdleTx()
 	for id, d := range s.openDocs() {
 		if endIdle && d.EndIdle(a.endIdle) {

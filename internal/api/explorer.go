@@ -47,22 +47,23 @@ type Explorer struct {
 func (a *App) Explorer(connID string) (_ Explorer, err error) {
 	sp := a.op("meta.explorer", connID)
 	defer func() { sp.End(err, errAttrs) }()
-	return a.explorer(connID, false)
-}
-
-// RefreshMetadata reloads metadata from the server and returns the new tree.
-func (a *App) RefreshMetadata(connID string) (_ Explorer, err error) {
-	sp := a.op("meta.refresh", connID)
-	defer func() { sp.End(err, errAttrs) }()
-	return a.explorer(connID, true)
-}
-
-func (a *App) explorer(connID string, reload bool) (Explorer, error) {
-	s, err := a.schema(connID, reload)
+	s, err := a.schema(connID, false)
 	if err != nil {
 		return Explorer{}, err
 	}
 	return buildExplorer(s), nil
+}
+
+// RefreshMetadata reloads metadata from the server. EventMetaChanged tells
+// everything that shows them.
+func (a *App) RefreshMetadata(connID string) (err error) {
+	sp := a.op("meta.refresh", connID)
+	defer func() { sp.End(err, errAttrs) }()
+	if _, err := a.schema(connID, true); err != nil {
+		return err
+	}
+	a.ui.Emit(EventMetaChanged, connID)
+	return nil
 }
 
 // withBodies returns the cached schema with the bodies of one object.
@@ -76,7 +77,8 @@ func (a *App) withBodies(connID, kind, name string) (_ *meta.Schema, err error) 
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
 	defer cancel()
-	return sess.meta.WithBodies(ctx, meta.Kind(kind), name)
+	s, err := sess.meta.WithBodies(ctx, meta.Kind(kind), name)
+	return s, userErr(err)
 }
 
 // schema returns the cached schema of a connection.
@@ -92,13 +94,16 @@ func (a *App) schema(connID string, reload bool) (_ *meta.Schema, err error) {
 	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
 	defer cancel()
 
+	read := sess.meta.Schema
 	if reload {
-		return sess.meta.Reload(ctx)
+		read = sess.meta.Reload
 	}
-	return sess.meta.Schema(ctx)
+	s, err := read(ctx)
+	return s, userErr(err)
 }
 
-// readOnly runs read in a read-only transaction of its own.
+// readOnly runs read in a read-only transaction of its own, again from the
+// beginning if the connection is lost on the way.
 func (a *App) readOnly(connID string, read func(context.Context, *sql.Tx, *session) error) error {
 	sess, err := a.session(connID)
 	if err != nil {
@@ -106,12 +111,15 @@ func (a *App) readOnly(connID string, read func(context.Context, *sql.Tx, *sessi
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, metaTimeout)
 	defer cancel()
-	tx, err := sess.conn.BeginReadOnly(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	return read(ctx, tx, sess)
+	again := false
+	err = sess.conn.Read(ctx, func(tx *sql.Tx) error {
+		if again {
+			a.log.Warn("connection lost", "conn", connID, "where", "read", "again", true)
+		}
+		again = true
+		return read(ctx, tx, sess)
+	})
+	return userErr(err)
 }
 
 func buildExplorer(s *meta.Schema) Explorer {

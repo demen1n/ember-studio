@@ -2,6 +2,7 @@ import { EmptyState } from '../../shared/EmptyState';
 import { useState } from 'react';
 
 import { Splitter } from '../../shared/Splitter';
+import { LoadError } from '../../shared/LoadError';
 import { useStoredSize } from '../../shared/useStoredSize';
 import { useHistory } from './useHistory';
 import type { history } from '../../wailsjs/go/models';
@@ -22,12 +23,12 @@ interface HistoryViewProps {
 // this computer, shows or compares them and gives one to the editor.
 export function HistoryView(props: HistoryViewProps) {
   const { connId, kind, name, revision, partTitles, readOnly, partDirty, onTake } = props;
-  const { value, error } = useHistory(connId, kind, name, revision);
+  const { value, error, busy, retry } = useHistory(connId, kind, name, revision);
   const [selectedId, setSelectedId] = useState<number>();
   const [width, setWidth] = useStoredSize('history.list', 420, 200, 900);
 
   if (!name) return <EmptyState>Объект ещё не создан</EmptyState>;
-  if (error) return <div className="tree-error">{error}</div>;
+  if (error) return <LoadError error={error} busy={busy} onRetry={retry} />;
   if (!value) return <EmptyState />;
   if (!value.available && value.versions.length === 0) {
     return (

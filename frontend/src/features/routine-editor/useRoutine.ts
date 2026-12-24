@@ -11,6 +11,7 @@ import {
 } from '../../wailsjs/go/api/App';
 import { type api, type history, meta } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { useRefresh } from '../../shared/useRefresh';
 import { getSettings, type TriggerView, updateSettings } from '../../app/settings';
 import { isDirty, viewOf } from './source';
 
@@ -56,6 +57,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
   const [parts, setParts] = useState<string[]>([]);
   const [form, setForm] = useState<meta.TriggerForm>();
   const [loadError, setLoadError] = useState('');
+  const { round, retry } = useRefresh(connId, loadError !== ''); // only until it is open
   const [status, setStatus] = useState<Status>();
   const [review, setReview] = useState<Review>();
   const [busy, setBusy] = useState(false);
@@ -76,6 +78,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
     load.then(
       (r) => {
         const as = getSettings().triggerView;
+        setLoadError('');
         setView(as);
         take(r, as);
       },
@@ -83,7 +86,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
         setLoadError(errorText(e));
       },
     );
-  }, [connId, kind, name, take]);
+  }, [connId, kind, name, take, round]);
 
   const saved = useMemo(() => base && viewOf(base, view), [base, view]);
   const dirty = useMemo(
@@ -200,6 +203,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
     setPart,
     dirty,
     loadError,
+    retry,
     status,
     review,
     busy,

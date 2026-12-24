@@ -110,7 +110,8 @@ func (sq sourceQuery) run(ctx context.Context, q Querier, needle string, fn func
 }
 
 // SearchSources runs SearchSources in a read-only transaction of the cache
-// connection.
+// connection. After a lost connection it does not start again: fn has seen a
+// part of the sources.
 func (c *Cache) SearchSources(ctx context.Context, kinds []Kind, needle string, fn func(Source) error) error {
 	tx, err := c.conn.BeginReadOnly(ctx)
 	if err != nil {

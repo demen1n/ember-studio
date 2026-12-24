@@ -1,9 +1,9 @@
 import { EmptyState } from '../../shared/EmptyState';
-import { useEffect, useState } from 'react';
 
 import { Dependencies } from '../../wailsjs/go/api/App';
 import type { meta } from '../../wailsjs/go/models';
-import { errorText } from '../../shared/errors';
+import { LoadError } from '../../shared/LoadError';
+import { useLoaded } from '../../shared/useLoaded';
 import { kindTitles } from './kindTitles';
 
 interface DepsViewProps {
@@ -16,24 +16,16 @@ interface DepsViewProps {
 
 // DepsView lists what uses an object and what it uses (RDB$DEPENDENCIES).
 export function DepsView({ connId, kind, name, revision, onOpen }: DepsViewProps) {
-  const [deps, setDeps] = useState<meta.Dependencies>();
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!name) return;
-    Dependencies(connId, kind, name).then(
-      (d) => {
-        setDeps(d);
-        setError('');
-      },
-      (e: unknown) => {
-        setError(errorText(e));
-      },
-    );
-  }, [connId, kind, name, revision]);
+  const key = name && [connId, kind, name, revision].join('\n');
+  const {
+    value: deps,
+    error,
+    busy,
+    retry,
+  } = useLoaded(connId, key, () => Dependencies(connId, kind, name));
 
   if (!name) return <EmptyState>Объект ещё не создан</EmptyState>;
-  if (error) return <div className="tree-error">{error}</div>;
+  if (error) return <LoadError error={error} busy={busy} onRetry={retry} />;
   if (!deps) return <EmptyState />;
 
   const list = (title: string, items: meta.Dependency[]) => (

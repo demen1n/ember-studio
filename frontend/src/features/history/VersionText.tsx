@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
+import { LoadError } from '../../shared/LoadError';
 import { DiffView } from '../../shared/DiffView';
 import type { history } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
@@ -137,7 +138,16 @@ export function VersionText(props: VersionTextProps) {
         </div>
       )}
       {takeError?.id === version.id && <div className="tree-error">{takeError.text}</div>}
-      {error && <div className="tree-error">{error}</div>}
+      {error && (
+        <LoadError
+          error={error}
+          busy={text.busy || otherText.busy}
+          onRetry={() => {
+            if (text.error) text.retry();
+            if (otherText.error) otherText.retry();
+          }}
+        />
+      )}
       {!error && !ready && <EmptyState />}
       {!error && ready && mode === 'none' && (
         <div className="text">

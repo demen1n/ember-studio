@@ -1,3 +1,4 @@
+import { LoadError } from '../../shared/LoadError';
 import { Tabs } from '../../shared/Tabs';
 import { useState } from 'react';
 
@@ -34,7 +35,7 @@ const rows = (list: object[]) => list as Row[];
 export function RelationCard({ connId, name, onOpenObject }: RelationCardProps) {
   const [tab, setTab] = useState<Tab>('fields');
 
-  const { details, error } = useRelationDetails(connId, 'view', name, tab);
+  const { details, error, retry } = useRelationDetails(connId, 'view', name, tab);
 
   return (
     <div className="object-card">
@@ -49,7 +50,7 @@ export function RelationCard({ connId, name, onOpenObject }: RelationCardProps) 
         onChange={setTab}
       />
       <div className="object-body">
-        {error && <div className="tree-error">{error}</div>}
+        {error && <LoadError error={error} onRetry={retry} />}
         {details && tab === 'fields' && (
           <ResultGrid columns={fieldColumns} rows={rows(details.fields)} />
         )}
