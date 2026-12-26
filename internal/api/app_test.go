@@ -3,6 +3,7 @@ package api
 import (
 	"log/slog"
 	"maps"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -110,7 +111,9 @@ func TestSaveProfileKeepsPasswordOutOfFile(t *testing.T) {
 	assert.NotContains(t, data, secret)
 
 	require.NoError(t, app.DeleteProfile(saved.ID))
-	assert.Empty(t, app.Profiles())
+	list, err := app.Profiles()
+	require.NoError(t, err)
+	assert.Empty(t, list)
 	assert.Empty(t, app.passwords.snapshot())
 }
 
@@ -150,4 +153,26 @@ func TestConnectFailureDoesNotLogPassword(t *testing.T) {
 
 	assert.Empty(t, app.Connections())
 	require.ErrorIs(t, app.Disconnect("c1"), ErrUnknownConnection)
+}
+
+// TestProfilesUnread: the user learns once why the list is empty, then the
+// program works on; the log has no path of the file.
+func TestProfilesUnread(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "connections.json")
+	require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
+	store, unread := config.Open(path)
+	require.Error(t, unread)
+
+	logs := &syncBuffer{}
+	app := New(Stores{Profiles: store, Unread: unread, Passwords: &memPasswords{m: map[string]string{}}},
+		slog.New(slog.NewTextHandler(logs, nil)))
+	_, err := app.Profiles()
+	require.ErrorContains(t, err, ".bad")
+	assert.Contains(t, logs.String(), "profiles not read")
+	assert.NotContains(t, logs.String(), "connections.json")
+
+	list, err := app.Profiles()
+	require.NoError(t, err)
+	assert.Empty(t, list)
 }

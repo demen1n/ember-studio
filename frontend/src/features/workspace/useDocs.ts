@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
 import type { config } from '../../wailsjs/go/models';
+import { errorText } from '../../shared/errors';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import { newTab, type QueryTabs } from '../sql-editor/queryTabs';
 import { nextId, restore, toDrafts } from './drafts';
@@ -82,6 +83,7 @@ export function useDocs(profileId: string) {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [activeId, setActiveId] = useState<string>();
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(''); // the tabs are not read or not saved
 
   const opened = useRef(docs); // while the drafts load
   useEffect(() => {
@@ -97,13 +99,30 @@ export function useDocs(profileId: string) {
       setActiveId((id) => id ?? got.activeId ?? list[0]?.id);
       setLoaded(true);
     };
-    Drafts(profileId).then(show, () => {
-      show([]);
-    });
+    // The last changes of a connection just closed may still wait.
+    draftSaver
+      .flush()
+      .then(() => Drafts(profileId))
+      .then(show, (e: unknown) => {
+        if (!closed) setError(errorText(e));
+        show([]);
+      });
     return () => {
       closed = true;
     };
   }, [profileId]);
+
+  useEffect(
+    () =>
+      draftSaver.subscribe((id, e) => {
+        if (id === profileId && e !== undefined)
+          setError(`Вкладки не сохранены на случай перезапуска: ${errorText(e)}`);
+      }),
+    [profileId],
+  );
+  const clearError = useCallback(() => {
+    setError('');
+  }, []);
 
   const active = docs.find((d) => d.id === activeId) ?? docs.at(-1);
 
@@ -234,6 +253,8 @@ export function useDocs(profileId: string) {
   return {
     docs,
     loaded,
+    error,
+    clearError,
     active,
     setActiveId,
     openObject,

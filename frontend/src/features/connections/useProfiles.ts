@@ -40,5 +40,9 @@ export function useProfiles() {
     [reload],
   );
 
-  return { profiles, loaded, error, save, remove };
+  const clearError = useCallback(() => {
+    setError('');
+  }, []);
+
+  return { profiles, loaded, error, clearError, save, remove };
 }

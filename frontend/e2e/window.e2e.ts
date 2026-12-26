@@ -57,6 +57,33 @@ test('tabs come back after a restart', async ({ studio }) => {
   );
 });
 
+test('tabs that were not read or saved are told about', async ({ studio }) => {
+  await studio.open({ failures: { Drafts: 1, SaveDrafts: 1 } });
+  await studio.connect('Склад');
+  const banner = studio.page.locator('.error-banner');
+  await expect(banner).toBeVisible();
+  await banner.click();
+  await expect(banner).toContainText('Вкладки не сохранены');
+  await banner.click();
+  await expect(banner).toBeHidden();
+
+  // The next change saves everything.
+  await studio.typeSql('select 42 from goods');
+  await expect
+    .poll(async () => JSON.stringify((await studio.calls('SaveDrafts')).at(-1)?.args ?? []))
+    .toContain('select 42');
+  await expect(banner).toBeHidden();
+});
+
+test('a list of connections that was not read is told about', async ({ studio }) => {
+  await studio.open({ failures: { Profiles: 1 } });
+  const banner = studio.page.locator('.error-banner');
+  await expect(banner).toBeVisible();
+  await banner.click();
+  await expect(banner).toBeHidden();
+  await expect(studio.button('Новое подключение')).toBeVisible();
+});
+
 test('Ctrl+P opens an object by a part of its name', async ({ studio }) => {
   await studio.open();
   await studio.connect('Склад');

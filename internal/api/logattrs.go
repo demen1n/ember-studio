@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"hash/fnv"
+	"io/fs"
 	"log/slog"
+	"os"
 	"regexp"
 	"runtime/debug"
 	"strings"
@@ -86,6 +88,18 @@ func errAttrs(err error) []any {
 	default:
 		return []any{slog.String("err", redact(err.Error()))}
 	}
+}
+
+// fileErrAttrs describe an error of a local file: its cause without the path,
+// which has the name of the user in it.
+func fileErrAttrs(err error) []any {
+	if pe, ok := errors.AsType[*fs.PathError](err); ok {
+		return []any{slog.String("op", pe.Op), slog.String("err", pe.Err.Error())}
+	}
+	if le, ok := errors.AsType[*os.LinkError](err); ok {
+		return []any{slog.String("op", le.Op), slog.String("err", le.Err.Error())}
+	}
+	return []any{slog.String("kind", fmt.Sprintf("%T", errors.Unwrap(err)))}
 }
 
 var (

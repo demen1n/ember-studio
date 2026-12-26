@@ -35,3 +35,44 @@ test('flush saves every profile at once, and only once', async () => {
     ['p2', 'b'],
   ]);
 });
+
+test('a save waits for the one before it, and flush for both', async () => {
+  const ends: (() => void)[] = [];
+  const save = vi.fn(() => new Promise<void>((resolve) => ends.push(resolve)));
+  const s = new DraftSaver<string>(save, 800);
+  s.schedule('p1', () => 'a');
+  await vi.advanceTimersByTimeAsync(800);
+  s.schedule('p1', () => 'b');
+  let flushed = false;
+  const flush = s.flush().then(() => {
+    flushed = true;
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(save.mock.calls).toEqual([['p1', 'a']]);
+
+  ends[0]?.();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(save.mock.calls).toEqual([
+    ['p1', 'a'],
+    ['p1', 'b'],
+  ]);
+  expect(flushed).toBe(false);
+  ends[1]?.();
+  await flush;
+});
+
+test('a failed save is told and goes again with the next flush', async () => {
+  const save = vi.fn(() => Promise.resolve()).mockRejectedValueOnce('disk full');
+  const s = new DraftSaver<string>(save, 800);
+  const told = vi.fn();
+  s.subscribe(told);
+  s.schedule('p1', () => 'a');
+  await vi.advanceTimersByTimeAsync(800);
+  await s.flush();
+  await s.flush();
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(told.mock.calls).toEqual([
+    ['p1', 'disk full'],
+    ['p1', undefined],
+  ]);
+});

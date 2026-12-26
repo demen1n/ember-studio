@@ -2,11 +2,12 @@ import { useEffect, useEffectEvent, useState } from 'react';
 
 import { draftSaver } from '../features/workspace/useDocs';
 import { report } from '../shared/report';
+import { flushSettings } from './settings';
 import { HoldClose, Quit } from '../wailsjs/go/api/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 
 async function quit() {
-  await draftSaver.flush();
+  await Promise.all([draftSaver.flush(), flushSettings()]);
   await Quit();
 }
 

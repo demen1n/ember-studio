@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/config"
@@ -16,14 +17,19 @@ const scriptWait = 3 * time.Second
 func (a *App) Drafts(profileID string) ([]config.Draft, error) {
 	drafts, err := a.drafts.Load(profileID)
 	if err != nil {
-		return nil, err
+		a.log.Error("drafts not read", fileErrAttrs(err)...)
+		return nil, fmt.Errorf("вкладки прошлого сеанса не прочитаны, их файл сохраняется с расширением .broken: %w", err)
 	}
 	return a.fillScripts(drafts, readScript, scriptWait), nil
 }
 
 // SaveDrafts keeps the tabs of a profile for the next start.
 func (a *App) SaveDrafts(profileID string, drafts []config.Draft) error {
-	return a.drafts.Save(profileID, drafts)
+	if err := a.drafts.Save(profileID, drafts); err != nil {
+		a.log.Error("drafts not saved", fileErrAttrs(err)...)
+		return err
+	}
+	return nil
 }
 
 // fillScripts reads the files of the script tabs, all at once and no longer
