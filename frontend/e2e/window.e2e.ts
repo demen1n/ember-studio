@@ -57,6 +57,28 @@ test('tabs come back after a restart', async ({ studio }) => {
   );
 });
 
+test('two connections to one database keep the tabs of both', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  await studio.typeSql('select 1 from goods');
+
+  await page.locator('.workspace:visible .conn-add').click();
+  await page.locator('.picker-modal .picker-name').filter({ hasText: 'Склад' }).dblclick();
+  await expect(page.locator('.picker-modal')).toBeHidden();
+  await expect(page.locator('.workspace')).toHaveCount(2);
+  const text = page.locator('.monaco-editor:visible .view-lines').first();
+  await expect(text).toHaveText('');
+  await studio.typeSql('select 2 from stock');
+
+  const saved = async () => JSON.stringify((await studio.calls('SaveDrafts')).at(-1)?.args ?? []);
+  await expect.poll(saved).toMatch(/select 1 from goods.*select 2 from stock/);
+
+  await page.reload();
+  await studio.connect('Склад');
+  await expect(studio.tab('SQL')).toHaveCount(2);
+});
+
 test('tabs that were not read or saved are told about', async ({ studio }) => {
   await studio.open({ failures: { Drafts: 1, SaveDrafts: 1 } });
   await studio.connect('Склад');

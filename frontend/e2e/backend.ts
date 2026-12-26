@@ -185,6 +185,8 @@ export function installBackend(options: BackendOptions) {
   const draftKey = (profileId: string) => `e2e:drafts:${profileId}`;
   const editor = { id: 'x', title: 'SQL', tabs: [{ title: 'Запрос 1', text: '' }], active: 0 };
 
+  const connected = new Map<string, number>(); // connections made, by profile
+
   const backend: Record<string, (...args: never[]) => unknown> = {
     Version: () => 'e2e',
     Cancel: () => null,
@@ -224,8 +226,10 @@ export function installBackend(options: BackendOptions) {
     Connect: (id: string) => {
       const p = profiles.find((x) => x.id === id);
       if (!p) throw new Error(`no profile ${id}`);
+      const n = (connected.get(id) ?? 0) + 1;
+      connected.set(id, n);
       return {
-        id: `c-${id}`,
+        id: n === 1 ? `c-${id}` : `c-${id}-${String(n)}`,
         profileId: id,
         name: p.name,
         env: p.env,
