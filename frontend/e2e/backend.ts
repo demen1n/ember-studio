@@ -14,6 +14,10 @@ export interface BackendOptions {
   changedByOthers?: Record<string, string>;
   // How many of the first calls of a method fail: the connection is lost.
   failures?: Record<string, number>;
+  moreGoods?: string[][]; // rows of GOODS after the usual ones
+  // The first page of a query is not all: Fetch gives one more row.
+  moreRows?: boolean;
+  delays?: Record<string, number>; // ms before a method answers
   // The connection is lost while the server runs a COMMIT.
   commitUnknown?: boolean;
 }
@@ -27,6 +31,7 @@ export interface Call {
 export interface E2E {
   calls: Call[];
   clipboard: string[]; // texts put on it
+  html?: string[]; // the same as HTML, where a test catches it
   missing: string[]; // methods called that the mock does not have
   emit: (event: string, data?: unknown) => void;
 }
@@ -61,6 +66,7 @@ export function installBackend(options: BackendOptions) {
     ['1', 'Болт М6', '10.00'],
     ['2', 'Гайка М6', '4.50'],
     ['3', 'Шайба', '1.20'],
+    ...(options.moreGoods ?? []),
   ];
   const changed = { ...options.changedByOthers };
 
@@ -210,6 +216,7 @@ export function installBackend(options: BackendOptions) {
       codeFont: { family: '', size: 14, ligatures: false },
       gridFont: { family: '', size: 12 },
       dateFormat: 'dmy',
+      decimalMark: 'comma',
       triggerView: 'text',
       endIdleTx: false,
       panels: {},
@@ -272,7 +279,11 @@ export function installBackend(options: BackendOptions) {
         const rows = [[...first.slice(0, 2), '11.00'], second, ['4', 'Шплинт', '0.90']];
         return result(docId, verb, rows, -1);
       }
-      if (verb === 'SELECT') return result(docId, verb, goods, -1);
+      if (verb === 'SELECT') {
+        const res = result(docId, verb, goods, -1);
+        res.result.more = options.moreRows ?? false;
+        return res;
+      }
       if (verb === 'UPDATE') return result(docId, verb, [], goods.length);
       return {
         ...result(docId, 'SELECT', [], 0),
@@ -285,7 +296,10 @@ export function installBackend(options: BackendOptions) {
         },
       };
     },
-    Fetch: () => ({ rows: [], more: false }),
+    Fetch: () => {
+      if (!options.moreRows) return { rows: [], more: false };
+      return { rows: [['4', '00123', '12.05']], more: false };
+    },
     Commit: (_conn: string, docId: string) => end(docId),
     Rollback: (_conn: string, docId: string) => end(docId),
     CloseDoc: (_conn: string, docId: string) => {
@@ -376,6 +390,10 @@ export function installBackend(options: BackendOptions) {
           if (!f) {
             missing.push(name);
             return Promise.reject(new Error(`the mock backend has no ${name}`));
+          }
+          const wait = options.delays?.[name];
+          if (wait) {
+            return new Promise((r) => setTimeout(r, wait)).then(() => f(...args));
           }
           return new Promise((resolve) => {
             resolve(structuredClone(f(...args)));
