@@ -55,6 +55,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   const paramValues = useRef<ParamValues>({});
   const seq = useRef(0);
   const executing = useRef(false);
+  const started = useRef(false); // a run, from its key to its result
 
   const setTx = useCallback(
     (t: TxView) => {
@@ -63,7 +64,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     [onTx],
   );
 
-  const run = useCallback(
+  const runOnce = useCallback(
     async (editor: CodeEditor, ask: AskParams) => {
       const sel = selectionOffsets(editor);
       const plan = await PlanRun(sel.text, sel.cursor, sel.start, sel.end);
@@ -119,6 +120,23 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       }
     },
     [connId, docId, setTx],
+  );
+
+  // A second F9 may come before the first shows as running: it must not run
+  // an UPDATE twice.
+  const run = useCallback(
+    async (editor: CodeEditor, ask: AskParams) => {
+      if (started.current) return;
+      started.current = true;
+      try {
+        await runOnce(editor, ask);
+      } catch (e) {
+        setMessage(errorText(e));
+      } finally {
+        started.current = false;
+      }
+    },
+    [runOnce],
   );
 
   const endTx = useCallback(

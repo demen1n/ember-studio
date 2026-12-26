@@ -1,12 +1,16 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Fetch, Rollback, SaveRows } from '../../wailsjs/go/api/App';
 import { api, query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { type Conflict, conflictsOf, resolve } from './conflicts';
-import { buildEdits, type DataRow, rowChanged } from './model';
+import { appendRows, buildEdits, type DataRow, rowChanged } from './model';
 
 const fetchSize = 200;
+const allChunk = 10_000;
+// More rows with their edits take too much memory: a filter is the way.
+const maxRows = 500_000;
 
 let seq = 0;
 const newId = () => `n${String(++seq)}`;
@@ -33,10 +37,24 @@ export function useDataEditor(
   const [busy, setBusy] = useState(false);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
 
+  const [reading, setReading] = useState(false); // all the rows
+  const stopped = useRef(false);
+  const latest = useRef(rows);
+  useLayoutEffect(() => {
+    latest.current = rows;
+  }, [rows]);
+  useEffect(() => {
+    stopped.current = false;
+    return () => {
+      stopped.current = true;
+    };
+  }, []);
+
   // reset takes a fresh result: its first page and the source.
   const reset = useCallback((source: api.DataSource, first: unknown[][], hasMore: boolean) => {
     setSrc(source);
-    setRows(first.map((r, i) => ({ id: `r${String(i)}`, orig: r, cur: [...r], deleted: false })));
+    stopped.current = true; // a read of the rows before
+    setRows(appendRows([], first));
     setMore(hasMore);
     setFailed(undefined);
     setConflicts([]);
@@ -47,15 +65,7 @@ export function useDataEditor(
     Fetch(connId, docId, fetchSize)
       .then(
         (p) => {
-          setRows((list) => [
-            ...list,
-            ...p.rows.map((r: unknown[], i) => ({
-              id: `r${String(list.length + i)}`,
-              orig: r,
-              cur: [...r],
-              deleted: false,
-            })),
-          ]);
+          setRows((list) => appendRows(list, p.rows));
           setMore(p.more);
         },
         (e: unknown) => {
@@ -66,6 +76,49 @@ export function useDataEditor(
         setBusy(false);
       });
   }, [connId, docId]);
+
+  // readAll reads the rest and returns every row as edited; undefined when
+  // the reading ended before the result did.
+  const readAll = useCallback(async () => {
+    const all = () => latest.current.map((r) => r.cur);
+    if (!more) return all();
+    if (busy) return undefined;
+    stopped.current = false;
+    // A function: stop() changes it while a chunk is read.
+    const isStopped = () => stopped.current;
+    setBusy(true);
+    setReading(true);
+    try {
+      for (;;) {
+        const p = await Fetch(connId, docId, allChunk);
+        if (isStopped() && !p.more && p.rows.length === 0) return undefined;
+        // The rows are in latest once this returns.
+        flushSync(() => {
+          setRows((list) => appendRows(list, p.rows));
+          setMore(p.more);
+        });
+        if (!p.more) return all();
+        if (isStopped()) return undefined;
+        if (latest.current.length >= maxRows) {
+          setStatus({
+            ok: false,
+            text: `прочитано строк: ${String(latest.current.length)}, это не всё: сузьте отбор или выгрузите в файл`,
+          });
+          return undefined;
+        }
+      }
+    } catch (e) {
+      setStatus({ ok: false, text: errorText(e) });
+      return undefined;
+    } finally {
+      setBusy(false);
+      setReading(false);
+    }
+  }, [busy, connId, docId, more]);
+
+  const stopReading = useCallback(() => {
+    stopped.current = true;
+  }, []);
 
   // closeCursor keeps the rows read and the edits: the transaction is gone.
   const closeCursor = useCallback((why: string) => {
@@ -219,6 +272,9 @@ export function useDataEditor(
     pending,
     reset,
     fetchMore,
+    readAll,
+    stopReading,
+    reading,
     closeCursor,
     setCell,
     addRow,

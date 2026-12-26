@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'vitest';
 
 import { api } from '../../wailsjs/go/models';
-import { buildEdits, cellChanged, type DataRow, param, rowChanged } from './model';
+import {
+  appendRows,
+  buildEdits,
+  cellChanged,
+  type DataRow,
+  param,
+  rowChanged,
+  typed,
+  withLinesOf,
+} from './model';
 
 const row = (orig: unknown[] | null, cur: unknown[], deleted = false): DataRow => ({
   id: 'r',
@@ -104,4 +113,32 @@ describe('buildEdits', () => {
     );
     expect(edits).toEqual([]);
   });
+});
+
+test('rows read later have the numbers of the server, new rows aside', () => {
+  const first = appendRows([], [['a'], ['b']]);
+  const added = { id: 'n1', orig: null, cur: [undefined], deleted: false };
+  expect(appendRows([...first, added], [['c']]).map((r) => r.id)).toEqual(['r0', 'r1', 'n1', 'r2']);
+});
+
+test.each([
+  [null, 'VARYING', null], // the Delete key
+  ['', 'VARYING', ''],
+  ['', 'INT64', null],
+  [' ', 'DATE', null],
+  ['', 'TIME', null],
+  ['1,5', 'INT64', '1.5'],
+  ['1 234,50', 'INT64', '1234.50'],
+  ['1,5', 'VARYING', '1,5'],
+  ['1.234,5', 'INT64', '1.234,5'], // the server refuses it
+])('%o typed in a cell of %s', (v, type, want) => {
+  expect(typed(v, type)).toBe(want);
+});
+
+test.each([
+  ['a\r\nb', 'a\nb\nc', 'a\r\nb\r\nc'],
+  ['a\nb', 'a\nb\nc', 'a\nb\nc'],
+  ['a', 'a\nb', 'a\nb'],
+])('%j edited keeps its ends of lines', (before, text, want) => {
+  expect(withLinesOf(before, text)).toBe(want);
 });

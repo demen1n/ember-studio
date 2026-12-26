@@ -1890,6 +1890,7 @@ export namespace config {
 	    codeFont: CodeFont;
 	    gridFont: GridFont;
 	    dateFormat: string;
+	    decimalMark: string;
 	    triggerView: string;
 	    endIdleTx: boolean;
 	    panels: Record<string, number>;
@@ -1907,6 +1908,7 @@ export namespace config {
 	        this.codeFont = this.convertValues(source["codeFont"], CodeFont);
 	        this.gridFont = this.convertValues(source["gridFont"], GridFont);
 	        this.dateFormat = source["dateFormat"];
+	        this.decimalMark = source["decimalMark"];
 	        this.triggerView = source["triggerView"];
 	        this.endIdleTx = source["endIdleTx"];
 	        this.panels = source["panels"];

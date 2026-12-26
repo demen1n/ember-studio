@@ -179,3 +179,16 @@ test('the scale changes the interface and the mouse still finds its place', asyn
   await page.keyboard.type('stock');
   await expect(page.locator('.view-line').first()).toHaveText(/^select\s1\sfrom\sstock$/);
 });
+
+test('F9 pressed twice runs a statement once', async ({ studio }) => {
+  await studio.open({ delays: { PlanRun: 200 } });
+  await studio.connect('Склад');
+  await studio.typeSql('update goods set price = price * 2');
+  await studio.page.keyboard.press('F9');
+  await studio.page.keyboard.press('F9');
+  await expect(studio.page.getByRole('group', { name: 'Транзакция' })).toContainText(
+    'Есть незакоммиченные изменения',
+  );
+  await expect.poll(async () => (await studio.calls('PlanRun')).length).toBe(1);
+  expect(await studio.calls('Execute')).toHaveLength(1);
+});

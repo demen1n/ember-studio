@@ -33,6 +33,11 @@
   color: var(--null);
 }
 
+/* chosen to copy */
+.ag-cell.cell-chosen {
+  background: color-mix(in srgb, var(--focus) 22%, transparent);
+}
+
 .cell-rownum {
   color: var(--muted);
 }

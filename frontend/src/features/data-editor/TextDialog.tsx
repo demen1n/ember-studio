@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { BlobText } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
 import { isBlobRef } from '../results/blob';
-import { param } from './model';
+import { param, withLinesOf } from './model';
 
 // TextTarget is the cell the dialog edits; row is its index in the result
 // for a BLOB that is still on the Go side.
@@ -28,15 +28,23 @@ interface TextDialogProps {
 export function TextDialog({ connId, docId, target, readOnly, onApply, onClose }: TextDialogProps) {
   const blob = isBlobRef(target.value);
   const [text, setText] = useState(blob ? '' : (param(target.value) ?? ''));
+  const [before, setBefore] = useState(text); // as read
+  const [edited, setEdited] = useState(false);
   const [loading, setLoading] = useState(blob);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!blob) return;
     BlobText(connId, docId, target.row, target.col)
-      .then(setText, (e: unknown) => {
-        setError(errorText(e));
-      })
+      .then(
+        (t) => {
+          setText(t);
+          setBefore(t);
+        },
+        (e: unknown) => {
+          setError(errorText(e));
+        },
+      )
       .finally(() => {
         setLoading(false);
       });
@@ -52,6 +60,7 @@ export function TextDialog({ connId, docId, target, readOnly, onApply, onClose }
           readOnly={readOnly || loading || !!error}
           onChange={(e) => {
             setText(e.target.value);
+            setEdited(true);
           }}
         />
         <div className="actions">
@@ -72,7 +81,9 @@ export function TextDialog({ connId, docId, target, readOnly, onApply, onClose }
               className="primary"
               disabled={loading || !!error}
               onClick={() => {
-                onApply(text);
+                if (edited) onApply(withLinesOf(before, text));
+                else if (target.value === null || target.value === undefined) onApply('');
+                else onClose(); // the text is as it was
               }}
             >
               Применить

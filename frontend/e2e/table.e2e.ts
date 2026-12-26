@@ -162,3 +162,37 @@ test('rows are counted when asked, privileges are listed', async ({ studio }) =>
     .poll(() => studio.page.evaluate(() => window.e2e.clipboard.join()))
     .toContain('GRANT SELECT ON GOODS TO ROLE R_READ');
 });
+
+test('Delete writes NULL, a comma in a number is taken', async ({ studio }) => {
+  await studio.open();
+  await openData(studio, 'Склад');
+  await studio.cell(0, 1).click();
+  await studio.page.keyboard.press('Delete');
+  await expect(studio.cell(0, 1)).toHaveText('<null>');
+  await studio.cell(1, price).click();
+  await studio.page.keyboard.type('7,25');
+  await studio.page.keyboard.press('Enter');
+  await expect(studio.cell(1, price)).toHaveText('7.25');
+
+  await studio.button('Сохранить (2)').click();
+  await expect(studio.page.getByText('сохранено изменений: 2')).toBeVisible();
+  const [save] = await studio.calls('SaveRows');
+  expect(save?.args[3]).toMatchObject([
+    { values: [{ column: 'NAME', value: null }] },
+    { values: [{ column: 'PRICE', value: '7.25' }] },
+  ]);
+});
+
+test('a text of several lines is edited in a window and keeps their ends', async ({ studio }) => {
+  await studio.open({ moreGoods: [['4', 'one\r\ntwo', '1.00']] });
+  await openData(studio, 'Склад');
+
+  await studio.cell(3, 1).dblclick();
+  await studio.page.locator('.modal textarea').fill('one\ntwo!');
+  await studio.page.locator('.modal').getByRole('button', { name: 'Применить' }).click();
+  await studio.button('Сохранить (1)').click();
+
+  await expect(studio.page.getByText('сохранено изменений: 1')).toBeVisible();
+  const [save] = await studio.calls('SaveRows');
+  expect(save?.args[3]).toMatchObject([{ values: [{ column: 'NAME', value: 'one\r\ntwo!' }] }]);
+});
