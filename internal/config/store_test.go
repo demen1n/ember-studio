@@ -80,6 +80,30 @@ func TestStoreBrokenFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "connections.json")
 	require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
 
-	_, err := Open(path)
+	s, err := Open(path)
 	require.Error(t, err)
+	kept, err := os.ReadFile(path + ".bad") //nolint:gosec // test temp dir
+	require.NoError(t, err)
+	assert.Equal(t, "{not json", string(kept))
+
+	_, err = s.Save(Profile{Name: "new", Host: "h", Database: "d", User: "u"})
+	require.NoError(t, err)
+	s, err = Open(path)
+	require.NoError(t, err)
+	assert.Len(t, s.List(), 1)
+}
+
+// TestStoreUnreadFile: a file that could not be read is not overwritten.
+func TestStoreUnreadFile(t *testing.T) {
+	t.Parallel()
+
+	path := filepath.Join(t.TempDir(), "connections.json")
+	require.NoError(t, os.Mkdir(path, 0o700)) // reading fails on every system
+
+	s, err := Open(path)
+	require.Error(t, err)
+	assert.Empty(t, s.List())
+	_, err = s.Save(Profile{Name: "new", Host: "h", Database: "d", User: "u"})
+	require.ErrorContains(t, err, "kept as they are")
+	assert.DirExists(t, path)
 }

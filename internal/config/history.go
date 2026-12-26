@@ -1,7 +1,6 @@
 package config
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -134,11 +133,9 @@ func (h *History) load(profileID, path string) ([]HistoryEntry, error) {
 	}
 
 	var list []HistoryEntry
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	sc.Buffer(nil, 16<<20)
-	for sc.Scan() {
+	for line := range bytes.Lines(data) {
 		var e HistoryEntry
-		if json.Unmarshal(sc.Bytes(), &e) == nil { // a torn last line is skipped
+		if json.Unmarshal(line, &e) == nil { // a torn line is skipped
 			list = append(list, e)
 		}
 	}
@@ -154,7 +151,7 @@ func (h *History) rewrite(path string, list []HistoryEntry) error {
 			return fmt.Errorf("encode history: %w", err)
 		}
 	}
-	return writeFile(path, b.Bytes())
+	return WriteFile(path, b.Bytes())
 }
 
 func appendLine(path string, e any) error {
@@ -165,11 +162,20 @@ func appendLine(path string, e any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return fmt.Errorf("create history dir: %w", err)
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // checked profile ID
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o600) //nolint:gosec // checked profile ID
 	if err != nil {
 		return fmt.Errorf("open history: %w", err)
 	}
-	if _, err := f.Write(append(line, '\n')); err != nil {
+	line = append(line, '\n')
+	torn, err := endsTorn(f)
+	if err != nil {
+		_ = f.Close()
+		return fmt.Errorf("read history: %w", err)
+	}
+	if torn { // glued to it, this line would be lost too
+		line = append([]byte{'\n'}, line...)
+	}
+	if _, err := f.Write(line); err != nil {
 		_ = f.Close()
 		return fmt.Errorf("write history: %w", err)
 	}
