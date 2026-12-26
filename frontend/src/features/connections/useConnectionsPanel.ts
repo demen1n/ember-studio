@@ -156,6 +156,7 @@ export function useConnectionsPanel() {
     error: error || profiles.error,
     clearError: () => {
       setError('');
+      profiles.clearError();
     },
   };
 }

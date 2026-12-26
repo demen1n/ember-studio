@@ -47,14 +47,12 @@ func run() error {
 	if err := diag.CatchCrashes(logDir, log); err != nil {
 		log.Warn("crash file", "failed", true) // the error holds user paths
 	}
-	profiles, err := config.Open(path)
-	if err != nil {
-		return err
-	}
+	profiles, profilesErr := config.Open(path)
 
 	dir := filepath.Dir(path)
 	app := api.New(api.Stores{
 		Profiles:  profiles,
+		Unread:    profilesErr,
 		Passwords: config.Keyring{},
 		History:   config.NewHistory(filepath.Join(dir, "history"), config.DefaultHistoryLimit),
 		Versions:  config.NewVersions(filepath.Join(dir, "versions")),

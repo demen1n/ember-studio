@@ -28,6 +28,9 @@ type Store struct {
 
 	mu       sync.Mutex
 	profiles []Profile
+	// unread is why the profiles still in the file are not here: writing
+	// would destroy them.
+	unread error
 }
 
 // DefaultPath returns the profiles file in the user config directory.
@@ -40,6 +43,9 @@ func DefaultPath() (string, error) {
 }
 
 // Open loads the profiles file at path. A missing file means no profiles.
+// With an error the store is empty but usable: a file that is not valid JSON
+// is put aside as <path>.bad; one that cannot be read stays, and nothing is
+// saved over it until the next start.
 func Open(path string) (*Store, error) {
 	s := &Store{path: path}
 
@@ -48,12 +54,18 @@ func Open(path string) (*Store, error) {
 		return s, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read profiles: %w", err)
+		s.unread = fmt.Errorf("read profiles: %w", err)
+		return s, s.unread
 	}
 
 	var f file
 	if err := json.Unmarshal(data, &f); err != nil {
-		return nil, fmt.Errorf("parse profiles %s: %w", path, err)
+		err = fmt.Errorf("parse profiles %s: %w", path, err)
+		if rerr := os.Rename(path, path+".bad"); rerr != nil {
+			err = errors.Join(err, rerr)
+			s.unread = err
+		}
+		return s, err
 	}
 	s.profiles = f.Profiles
 	return s, nil
@@ -141,39 +153,15 @@ func (s *Store) index(id string) int {
 
 // write replaces the profiles file.
 func (s *Store) write(profiles []Profile) error {
+	if s.unread != nil {
+		return fmt.Errorf("the profiles on disk are kept as they are: %w", s.unread)
+	}
 	data, err := json.MarshalIndent(file{Profiles: profiles}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode profiles: %w", err)
 	}
-	if err := writeFile(s.path, append(data, '\n')); err != nil {
+	if err := WriteFile(s.path, append(data, '\n')); err != nil {
 		return fmt.Errorf("write profiles: %w", err)
-	}
-	return nil
-}
-
-// writeFile replaces the file atomically: a crash never leaves it
-// half-written.
-func writeFile(path string, data []byte) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return fmt.Errorf("create dir: %w", err)
-	}
-
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+"-*.tmp")
-	if err != nil {
-		return fmt.Errorf("create temp file: %w", err)
-	}
-	defer os.Remove(tmp.Name()) //nolint:errcheck // already renamed on success
-
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return fmt.Errorf("write %s: %w", tmp.Name(), err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("write %s: %w", tmp.Name(), err)
-	}
-	if err := os.Rename(tmp.Name(), path); err != nil {
-		return fmt.Errorf("replace %s: %w", path, err)
 	}
 	return nil
 }

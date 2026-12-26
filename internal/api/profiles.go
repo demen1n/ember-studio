@@ -30,14 +30,24 @@ type ProfileInput struct {
 	Password string `json:"password"`
 }
 
-// Profiles returns all saved profiles.
-func (a *App) Profiles() []Profile {
+// Profiles returns all saved profiles. When their file was not read at the
+// start, the first call fails and says so.
+func (a *App) Profiles() ([]Profile, error) {
+	a.mu.Lock()
+	unread := a.unread
+	a.unread = nil
+	a.mu.Unlock()
+	if unread != nil {
+		a.log.Error("profiles not read", fileErrAttrs(unread)...)
+		return nil, fmt.Errorf("список подключений не прочитан. Испорченный файл сохранён рядом с расширением .bad, "+
+			"недоступный остался на месте: %w", unread)
+	}
 	list := a.profiles.List()
 	out := make([]Profile, 0, len(list))
 	for _, p := range list {
 		out = append(out, a.toProfile(p))
 	}
-	return out
+	return out, nil
 }
 
 // SaveProfile creates or updates a profile; the password goes to the keyring.

@@ -98,7 +98,7 @@ func writeScript(path, text, encoding string) error {
 	default:
 		data = []byte(text)
 	}
-	if err := os.WriteFile(path, data, 0o644); err != nil { //nolint:gosec // a user file, readable as usual
+	if err := replaceUserFile(path, data, 0o644); err != nil {
 		return fmt.Errorf("write script: %w", err)
 	}
 	return nil

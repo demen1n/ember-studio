@@ -113,7 +113,7 @@ func (f *SettingsFile) Save(s Settings) error {
 	if err != nil {
 		return fmt.Errorf("encode settings: %w", err)
 	}
-	if err := writeFile(f.path, append(data, '\n')); err != nil {
+	if err := WriteFile(f.path, append(data, '\n')); err != nil {
 		return fmt.Errorf("save settings: %w", err)
 	}
 	return nil

@@ -23,6 +23,7 @@ type PasswordStore interface {
 // Stores are the local files the App works with.
 type Stores struct {
 	Profiles  *config.Store
+	Unread    error // why Profiles is empty though its file is there
 	Passwords PasswordStore
 	History   *config.History
 	Versions  *config.Versions
@@ -35,6 +36,7 @@ type Stores struct {
 type App struct {
 	ctx       context.Context
 	profiles  *config.Store
+	unread    error // told to the frontend once
 	passwords PasswordStore
 	history   *config.History
 	versions  *config.Versions
@@ -63,6 +65,7 @@ func New(st Stores, log *slog.Logger) *App {
 	return &App{
 		ctx:       context.Background(),
 		profiles:  st.Profiles,
+		unread:    st.Unread,
 		passwords: st.Passwords,
 		history:   st.History,
 		versions:  st.Versions,

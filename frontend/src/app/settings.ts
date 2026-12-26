@@ -106,9 +106,10 @@ export function updateSettings(patch: Partial<AppSettings>) {
   timer = window.setTimeout(() => void save(), saveDelay);
 }
 
-window.addEventListener('pagehide', () => {
-  if (timer) void save();
-});
+// flushSettings writes a change that still waits for its moment.
+export const flushSettings = () => (timer ? save() : Promise.resolve());
+
+window.addEventListener('pagehide', () => void flushSettings());
 
 export const clampSize = (n: number, { min, max }: { min: number; max: number }) =>
   Math.min(max, Math.max(min, Math.round(n)));

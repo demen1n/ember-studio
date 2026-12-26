@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"sync"
 )
 
 // Types of drafts that are more than their type; the others are tools with
@@ -57,36 +58,57 @@ type ScriptDraft struct {
 // Drafts keeps the tabs of each profile in dir/<profileID>.json.
 type Drafts struct {
 	dir string
+
+	mu     sync.Mutex
+	unread map[string]bool // files by path that are there but were not read
 }
 
 // NewDrafts returns a drafts store in dir.
 func NewDrafts(dir string) *Drafts {
-	return &Drafts{dir: dir}
+	return &Drafts{dir: dir, unread: map[string]bool{}}
 }
 
 // Load returns the saved tabs of a profile; none if nothing was saved. A
-// file that cannot be decoded is set aside: the next save would replace it.
+// file that cannot be decoded is set aside as <file>.broken at once, one that
+// cannot be read before the next save: it would replace the file.
 func (d *Drafts) Load(profileID string) ([]Draft, error) {
 	path, err := profileFile(d.dir, profileID, ".json")
 	if err != nil {
 		return nil, err
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	delete(d.unread, path)
 	data, err := os.ReadFile(path) //nolint:gosec // the path is built from a checked profile ID
 	if errors.Is(err, fs.ErrNotExist) {
 		return []Draft{}, nil
 	}
 	if err != nil {
+		d.unread[path] = true
 		return nil, fmt.Errorf("read drafts: %w", err)
 	}
 
 	var out []Draft
 	if err := json.Unmarshal(data, &out); err != nil {
-		return nil, errors.Join(fmt.Errorf("decode drafts: %w", err), os.Rename(path, path+".broken"))
+		d.unread[path] = true
+		return nil, errors.Join(fmt.Errorf("decode drafts: %w", err), d.putAside(path))
 	}
 	for i := range out {
 		out[i].normalize()
 	}
 	return out, nil
+}
+
+// putAside moves away a file that was not read. Callers hold d.mu.
+func (d *Drafts) putAside(path string) error {
+	if !d.unread[path] {
+		return nil
+	}
+	if err := os.Rename(path, path+".broken"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("put unread drafts aside: %w", err)
+	}
+	delete(d.unread, path)
+	return nil
 }
 
 // normalize gives every editor at least one tab and a valid open tab.
@@ -113,7 +135,12 @@ func (d *Drafts) Save(profileID string, drafts []Draft) error {
 	if err != nil {
 		return fmt.Errorf("encode drafts: %w", err)
 	}
-	if err := writeFile(path, data); err != nil {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if err := d.putAside(path); err != nil {
+		return err
+	}
+	if err := WriteFile(path, data); err != nil {
 		return fmt.Errorf("save drafts: %w", err)
 	}
 	return nil

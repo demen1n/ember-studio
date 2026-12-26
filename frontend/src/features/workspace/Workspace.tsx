@@ -160,6 +160,11 @@ export function Workspace(props: WorkspaceProps) {
 
   return (
     <div className={`workspace env-${env}`} hidden={hidden}>
+      {docs.error && (
+        <div className="error-banner" onClick={docs.clearError} title="Скрыть">
+          {docs.error}
+        </div>
+      )}
       {(error || fileError) && (
         <div
           className="error-banner"
