@@ -105,21 +105,31 @@ function sqlFromDraft(id: string, d: config.Draft): SqlDoc {
   return { id, type: 'sql', title: d.title, tabs, activeTab };
 }
 
-// restore opens the saved tabs before those opened meanwhile. A tab that is
-// open already is not opened twice.
+// restore opens the saved tabs before those opened meanwhile.
 export function restore(saved: config.Draft[], open: Doc[]): { docs: Doc[]; activeId?: string } {
   const list: Doc[] = [];
   let activeId: string | undefined;
   for (const s of saved) {
     const d = fromDraft(s);
-    if (!d || open.some((o) => sameTab(o, d))) continue;
+    if (!d) continue;
     list.push(d);
     if (s.open) activeId = d.id;
   }
-  return { docs: [...list, ...open], activeId: activeId ?? list[0]?.id };
+  return join({ docs: list, activeId: activeId ?? list[0]?.id }, open);
 }
 
-function sameTab(a: Doc, b: Doc): boolean {
+// join puts tabs before those that are open already; none is opened twice.
+export function join(
+  before: { docs: Doc[]; activeId?: string },
+  open: Doc[],
+): { docs: Doc[]; activeId?: string } {
+  const list = before.docs.filter((d) => !open.some((o) => sameTab(o, d)));
+  const active = list.find((d) => d.id === before.activeId) ?? list[0];
+  return { docs: [...list, ...open], activeId: active?.id };
+}
+
+// sameTab tells two tabs of one object or one tool.
+export function sameTab(a: Doc, b: Doc): boolean {
   if (a.type === 'object' && b.type === 'object') return a.kind === b.kind && a.name === b.name;
   const single = a.type === 'search' || a.type === 'compare' || a.type === 'monitor';
   return single && a.type === b.type;

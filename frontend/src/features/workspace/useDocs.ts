@@ -5,8 +5,9 @@ import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import { newTab, type QueryTabs } from '../sql-editor/queryTabs';
-import { nextId, restore, toDrafts } from './drafts';
+import { join, nextId } from './drafts';
 import { DraftSaver } from './draftSaver';
+import { type Share, SharedTabs, type Shown } from './sharedTabs';
 
 // ScriptFile is the part of api.ScriptFile a script tab starts from.
 interface ScriptFile {
@@ -77,8 +78,17 @@ export function docTitle(d: Doc): string {
 
 export const draftSaver = new DraftSaver<config.Draft[]>(SaveDrafts, 800);
 
+const sharedTabs = new SharedTabs({
+  // The last changes of a connection just closed may still wait.
+  read: (profileId) => draftSaver.flush().then(() => Drafts(profileId)),
+  save: (profileId, drafts) => {
+    draftSaver.schedule(profileId, drafts);
+  },
+});
+
 // useDocs keeps the tabs of one connection: SQL editors and object cards.
-// The tabs of the profile survive a restart.
+// They survive a restart together with those of the other connections of the
+// profile; see SharedTabs.
 export function useDocs(profileId: string) {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [activeId, setActiveId] = useState<string>();
@@ -89,26 +99,26 @@ export function useDocs(profileId: string) {
   useEffect(() => {
     opened.current = docs;
   }, [docs]);
+  const share = useRef<Share>(undefined);
   useEffect(() => {
     let closed = false;
-    const show = (saved: config.Draft[]) => {
+    const mine = sharedTabs.open(profileId);
+    share.current = mine;
+    const show = (tabs: Shown) => {
       if (closed) return;
-      const got = restore(saved, opened.current);
+      const got = join(tabs, opened.current);
       const list = got.docs.length > 0 ? got.docs : [sqlDoc('SQL', '')];
       setDocs(list);
       setActiveId((id) => id ?? got.activeId ?? list[0]?.id);
       setLoaded(true);
     };
-    // The last changes of a connection just closed may still wait.
-    draftSaver
-      .flush()
-      .then(() => Drafts(profileId))
-      .then(show, (e: unknown) => {
-        if (!closed) setError(errorText(e));
-        show([]);
-      });
+    mine.tabs.then(show, (e: unknown) => {
+      if (!closed) setError(errorText(e));
+      show({ docs: [] });
+    });
     return () => {
       closed = true;
+      mine.close();
     };
   }, [profileId]);
 
@@ -130,8 +140,8 @@ export function useDocs(profileId: string) {
   const shownId = active?.id;
   useEffect(() => {
     if (!loaded) return;
-    draftSaver.schedule(profileId, () => toDrafts(docs, shownId));
-  }, [docs, shownId, loaded, profileId]);
+    share.current?.update({ docs, activeId: shownId });
+  }, [docs, shownId, loaded]);
 
   const openObject = useCallback(
     (kind: string, name: string, goto?: Goto) => {
