@@ -208,8 +208,10 @@ func (r *scriptRun) execute(ctx context.Context, opt script.Options) (res script
 	}
 	defer func() { _ = att.Close() }()
 	utf8Conn := isUTF8(r.sess.conn.Charset())
+	opt.Checker = ddlChecker{conn: r.sess.conn, limit: ddlCheckLimit}
 	return script.Run(ctx, attBeginner{att}, r.items, opt, func(e script.Event) {
-		if e.Status == script.OK || e.Status == script.Failed {
+		again := e.Status == script.OK && e.Note != "" && r.items[e.Index].Kind == script.Exec // counted when it ran
+		if (e.Status == script.OK || e.Status == script.Failed) && !again {
 			attrs := append(sqlAttrs(r.items[e.Index].SQL), "conn", r.sess.view.ID, "run", r.runID,
 				"index", e.Index, "affected", e.Affected)
 			r.a.ops.Observe("script.statement", e.Elapsed, e.Err, errAttrs, attrs...)
