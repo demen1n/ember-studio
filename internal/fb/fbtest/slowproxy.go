@@ -15,8 +15,12 @@ import (
 // of data in either direction after a delay: a network with a round trip
 // of twice the delay and unlimited bandwidth.
 type SlowProxy struct {
-	Addr     string       // host:port to connect to instead of the server
-	Requests atomic.Int64 // chunks sent by clients: about one per round trip
+	Addr string // host:port to connect to instead of the server
+	// Requests counts the chunks read from clients: roughly the round trips.
+	// TCP may join packets sent in a row, so it varies from run to run: log
+	// it, but compare Sent.
+	Requests atomic.Int64
+	Sent     atomic.Int64 // bytes sent by clients
 	Received atomic.Int64 // bytes sent by the server
 	// Mute, while set, drops what the server sends: a server that does not
 	// answer, as one in a lock wait that ignores a cancel.
@@ -72,6 +76,7 @@ func (p *SlowProxy) pipe(dst, src net.Conn, delay time.Duration, fromClient bool
 			if n > 0 {
 				if fromClient {
 					p.Requests.Add(1)
+					p.Sent.Add(int64(n))
 				} else {
 					p.Received.Add(int64(n))
 				}
