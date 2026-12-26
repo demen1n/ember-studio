@@ -58,7 +58,7 @@ func (a *App) SaveBlob(connID, docID string, row, col int) (string, error) {
 	case string:
 		data = []byte(v)
 	}
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	if err := replaceUserFile(path, data, 0o600); err != nil {
 		return "", fmt.Errorf("save blob: %w", err)
 	}
 	return path, nil
