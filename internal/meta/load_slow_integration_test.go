@@ -106,7 +106,8 @@ func TestLoadLargeSchemaSlowNetwork(t *testing.T) {
 }
 
 // TestLoadRoundTrips: a background connection asks for many rows at a time,
-// so the number of round trips hardly grows with the schema.
+// so the number of requests hardly grows with the schema. It is measured in
+// bytes sent: every extra request for rows adds the same number of them.
 func TestLoadRoundTrips(t *testing.T) {
 	t.Parallel()
 	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
@@ -125,13 +126,13 @@ func TestLoadRoundTrips(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = bg.Close() })
 
-		trips := func(c *fb.Conn) (int64, *Schema) {
+		sent := func(c *fb.Conn) (int64, *Schema) {
 			require.NoError(t, c.Ping(ctx))
-			before := proxy.Requests.Load()
+			before := proxy.Sent.Load()
 			s := load(ctx, t, c)
-			return proxy.Requests.Load() - before, s
+			return proxy.Sent.Load() - before, s
 		}
-		empty, _ := trips(bg)
+		empty, _ := sent(bg)
 
 		cols := make([]string, 100)
 		for i := range cols {
@@ -143,9 +144,9 @@ func TestLoadRoundTrips(t *testing.T) {
 		}
 		fbtest.ExecBatch(ctx, t, conn, ddl)
 
-		plain, want := trips(conn)
-		many, got := trips(bg)
-		t.Logf("round trips: %d for an empty schema, %d by 400 rows, %d in the background", empty, plain, many)
+		plain, want := sent(conn)
+		many, got := sent(bg)
+		t.Logf("bytes sent: %d for an empty schema, %d by 400 rows, %d in the background", empty, plain, many)
 		assert.Equal(t, want, got)
 		assert.Less(t, 2*(many-empty), plain-empty)
 	})
