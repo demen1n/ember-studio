@@ -68,6 +68,7 @@ export interface Index {
 export interface Table {
   name: string;
   temporary: string;
+  security: string; // SQL SECURITY of the triggers
   columns: Column[];
   primaryKey?: Key | null;
   uniques: Key[] | null;

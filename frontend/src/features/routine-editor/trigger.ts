@@ -42,6 +42,7 @@ export function formWith(f: meta.TriggerForm, patch: Partial<meta.TriggerForm>):
     active: f.active,
     type: f.type,
     position: f.position,
+    security: f.security,
     ...patch,
   });
 }
@@ -83,5 +84,5 @@ export function summary(f: meta.TriggerForm): string {
       ? `ON ${t.events.join(' OR ')}`
       : `${t.phase} ${t.any ? 'ANY DDL STATEMENT' : t.events.join(' OR ')}`;
   const table = t.kind === 0 ? ` FOR ${f.table}` : '';
-  return `-- ${f.name}${table} ${f.active ? 'ACTIVE' : 'INACTIVE'} ${what} POSITION ${String(f.position)}`;
+  return `-- ${f.name}${table} ${f.active ? 'ACTIVE' : 'INACTIVE'} ${what} POSITION ${String(f.position)}${f.security ? ` SQL SECURITY ${f.security}` : ''}`;
 }

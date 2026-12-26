@@ -122,6 +122,7 @@ export function installBackend(options: BackendOptions) {
     ({
       name,
       temporary: '',
+      security: '',
       columns: [
         column('ID', typeOf('INTEGER', 0, 0, 0)),
         column('NAME', typeOf('VARCHAR', 80, 0, 0)),

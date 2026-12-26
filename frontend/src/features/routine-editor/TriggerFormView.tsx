@@ -182,6 +182,19 @@ export function TriggerFormView({ connId, form, isNew, readOnly, onChange }: Tri
           }}
         />
       </label>
+      <label title="С чьими правами работает триггер: владельца или того, кто меняет данные. Firebird 4 и новее">
+        SQL SECURITY
+        <select
+          value={form.security}
+          onChange={(e) => {
+            set({ security: e.target.value });
+          }}
+        >
+          <option value="">По умолчанию</option>
+          <option value="DEFINER">DEFINER</option>
+          <option value="INVOKER">INVOKER</option>
+        </select>
+      </label>
       <label className="check">
         <input
           type="checkbox"

@@ -83,13 +83,14 @@ func TestTakeTrigger(t *testing.T) {
 			meta.TriggerForm{Name: "X", Active: true, Type: meta.TriggerType{Kind: meta.TriggerDDL, Phase: "BEFORE", Events: []string{"CREATE TABLE", "DROP PACKAGE BODY"}}},
 		},
 		{
-			"any DDL", "CREATE TRIGGER X AFTER ANY DDL STATEMENT SQL SECURITY DEFINER AS BEGIN END", "SQL SECURITY DEFINER AS BEGIN END",
-			meta.TriggerForm{Name: "X", Active: true, Type: meta.TriggerType{Kind: meta.TriggerDDL, Phase: "AFTER", Events: []string{}, Any: true}},
+			"any DDL", "CREATE TRIGGER X AFTER ANY DDL STATEMENT SQL SECURITY DEFINER AS BEGIN END", "AS BEGIN END",
+			meta.TriggerForm{Name: "X", Active: true, Security: meta.Definer, Type: meta.TriggerType{Kind: meta.TriggerDDL, Phase: "AFTER", Events: []string{}, Any: true}},
 		},
 		{
 			"alter keeps the rest", "ALTER TRIGGER X ACTIVE", "AS BEGIN /* now */ END",
 			meta.TriggerForm{Name: "X", Table: "CUPS", Active: true, Type: dml("BEFORE", "INSERT"), Position: 7},
 		},
+		{name: "unknown security", text: "CREATE TRIGGER X FOR CUPS BEFORE INSERT SQL SECURITY NONE AS BEGIN END"},
 		{name: "no body", text: "CREATE TRIGGER X FOR CUPS BEFORE INSERT"},
 		{name: "no event", text: "CREATE TRIGGER X FOR CUPS AS BEGIN END"},
 		{name: "unknown clause", text: "CREATE TRIGGER X FOR CUPS BEFORE INSERT ^ AS BEGIN END"},

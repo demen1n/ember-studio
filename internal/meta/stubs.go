@@ -55,7 +55,7 @@ func (s *Schema) routineHeader(p *Procedure, f *Function, detached bool) string 
 			o.def = false
 			h += "\nRETURNS (" + s.paramList(p.Outputs, o) + ")"
 		}
-		return h
+		return h + p.Security.line()
 	}
 	h := q(f.Name)
 	if len(f.Inputs) > 0 {
@@ -67,7 +67,7 @@ func (s *Schema) routineHeader(p *Procedure, f *Function, detached bool) string 
 	if f.Deterministic {
 		h += " DETERMINISTIC"
 	}
-	return h
+	return h + f.Security.line()
 }
 
 // viewStub keeps the columns of a view and their types, reading nothing.
