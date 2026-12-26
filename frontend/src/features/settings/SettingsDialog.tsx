@@ -19,6 +19,7 @@ import {
   useSettings,
 } from '../../app/settings';
 import { asDateFormat, showDate } from '../results/dates';
+import { asDecimalMark } from '../results/numbers';
 import { scales } from '../../app/scale';
 import type { ThemeChoice } from '../../app/settings';
 import { setThemeChoice, useThemeChoice } from '../../app/theme';
@@ -67,6 +68,7 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
   const grid = useGridFont();
   const gridCss = useGridFontCss();
   const dateFormat = useDateFormat();
+  const decimalMark = useSettings((s) => s.decimalMark);
   const endIdleTx = useSettings((s) => s.endIdleTx);
   const [fonts] = useState(installedFonts);
   const [custom, setCustom] = useState(grid.family !== '' && grid.family !== 'code');
@@ -192,9 +194,9 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
           </div>
         </fieldset>
         <fieldset>
-          <legend>Даты</legend>
+          <legend>Даты и числа</legend>
           <label title="В таблицах с данными, при копировании ячейки и в экспорте в CSV и XLSX">
-            Формат{' '}
+            Формат дат{' '}
             <select
               value={dateFormat}
               onChange={(e) => {
@@ -203,6 +205,18 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
             >
               <option value="dmy">31.12.2026</option>
               <option value="iso">2026-12-31</option>
+            </select>
+          </label>
+          <label title="Как в региональных настройках Excel: иначе 12.05 он примет за дату. Одна ячейка копируется как есть, с точкой">
+            Дробная часть при копировании таблицы{' '}
+            <select
+              value={decimalMark}
+              onChange={(e) => {
+                updateSettings({ decimalMark: asDecimalMark(e.target.value) });
+              }}
+            >
+              <option value="comma">1234,50</option>
+              <option value="point">1234.50</option>
             </select>
           </label>
         </fieldset>
@@ -228,6 +242,7 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
                 ...defaultFonts,
                 scale: interfaceScale.initial,
                 dateFormat: 'dmy',
+                decimalMark: 'comma',
                 endIdleTx: false,
               });
             }}

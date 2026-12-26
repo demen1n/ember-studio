@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { asDateFormat, type DateFormat } from '../features/results/dates';
+import { asDecimalMark, type DecimalMark } from '../features/results/numbers';
 import type { Snippet } from '../features/snippets/model';
 import { report } from '../shared/report';
 import { SaveSettings, Settings } from '../wailsjs/go/api/App';
@@ -38,6 +39,7 @@ export interface AppSettings {
   codeFont: CodeFont;
   gridFont: GridFont;
   dateFormat: DateFormat; // grids, the clipboard and export
+  decimalMark: DecimalMark; // of numbers copied as a table
   triggerView: TriggerView;
   endIdleTx: boolean; // roll back transactions without changes when unused
   panels: Record<string, number>;
@@ -60,6 +62,7 @@ let current: AppSettings = {
   scale: interfaceScale.initial,
   ...defaultFonts,
   dateFormat: 'dmy',
+  decimalMark: 'comma',
   triggerView: 'text',
   endIdleTx: false,
   panels: {},
@@ -137,6 +140,7 @@ export async function initSettings() {
         size: sizeOr(s.gridFont.size || old.gridSize, gridFontSize),
       },
       dateFormat: asDateFormat(s.dateFormat),
+      decimalMark: asDecimalMark(s.decimalMark),
       endIdleTx: s.endIdleTx,
       triggerView: s.triggerView === 'form' ? 'form' : 'text',
       panels: { ...old.panels, ...s.panels },

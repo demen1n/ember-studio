@@ -23,7 +23,7 @@ func TestSettingsFile(t *testing.T) {
 		Scale:      125,
 		CodeFont:   CodeFont{Family: "PragmataPro Mono", Size: 15, Ligatures: true},
 		GridFont:   GridFont{Family: "code", Size: 13},
-		DateFormat: "iso", TriggerView: "form", EndIdleTx: true,
+		DateFormat: "iso", DecimalMark: "point", TriggerView: "form", EndIdleTx: true,
 		Panels:    map[string]int{"size:explorer": 300, "flag:explorer": 0},
 		Favorites: []Favorite{{Profile: "p1", Kind: "table", Name: "GOODS"}},
 		Snippets:  []Snippet{{Name: "sel", Text: "select $1"}},

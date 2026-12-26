@@ -1,6 +1,6 @@
 import type { ColDef, GridApi, RowClassRules } from 'ag-grid-community';
 import { AgGridReact } from 'ag-grid-react';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 
 import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
@@ -8,17 +8,16 @@ import type { query } from '../../wailsjs/go/models';
 
 import { isBlobRef } from '../results/blob';
 import { CellView } from '../results/CellView';
-import { copyCell } from '../results/copy';
 import { dateColumn } from '../results/dates';
-import { GridFontControl } from '../results/GridFontControl';
 import { isNumericType } from '../results/numbers';
-import type { ColumnTotal } from '../results/totals';
+import { rowNumbers, useGridCopy } from '../results/useGridCopy';
 import { type ChosenFns, totalColumn, totalsCells } from '../results/totalsRow';
+import { DataFooter, type TotalsView } from './DataFooter';
 import { ConflictDialog } from './ConflictDialog';
 import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
-import { cellChanged, type DataRow, type SortKey } from './model';
+import { cellChanged, type DataRow, hasLines, type SortKey, typed } from './model';
 import { ReadTx } from './ReadTx';
 import { SaveProdDialog } from './SaveProdDialog';
 import { TextDialog, type TextTarget } from './TextDialog';
@@ -28,15 +27,6 @@ import { Icon } from '../../shared/Icon';
 import { fitOnFirstData } from '../results/fitColumns';
 
 export type DataEditor = ReturnType<typeof useDataEditor>;
-
-// TotalsView is the totals row of the data tab of a table.
-export interface TotalsView {
-  on: boolean;
-  busy: boolean;
-  error: string;
-  columns?: ColumnTotal[];
-  onToggle: () => void;
-}
 
 interface DataGridProps {
   connId: string;
@@ -98,10 +88,43 @@ export function DataGrid(props: DataGridProps) {
     });
   };
 
+  const setNull = () => {
+    const f = focused();
+    if (f && editable(f[0], f[1])) ed.setCell(f[0].id, f[1], null);
+  };
+  const openFocused = () => {
+    const f = focused();
+    if (f) openText(f[0], f[1]);
+  };
+  const deleteRows = () => {
+    ed.toggleDelete(selectedIds());
+  };
+
+  const shown = useMemo(() => ed.rows.map((r) => r.cur), [ed.rows]);
+  const copying = useGridCopy({
+    gridRef: gridApi,
+    columns,
+    shown,
+    complete: !ed.more,
+    all: ed.readAll,
+    more: [
+      { label: 'Открыть как текст…', onClick: openFocused },
+      ...(readOnly
+        ? []
+        : [
+            { label: 'Записать NULL', onClick: setNull },
+            { label: 'Удалить строки (повторно — вернуть)', danger: true, onClick: deleteRows },
+          ]),
+    ],
+  });
+  const { isChosen, clear } = copying;
+  useEffect(clear, [clear, src]);
+
   const columnDefs = useMemo<ColDef<DataRow>[]>(
     () => [
       {
         headerName: '#',
+        colId: rowNumbers,
         width: 56,
         pinned: 'left',
         type: 'rightAligned',
@@ -124,10 +147,11 @@ export function DataGrid(props: DataGridProps) {
         colId: String(i),
         valueGetter: (p) => p.data?.cur[i],
         valueSetter: (p) => {
-          ed.setCell(p.data.id, i, p.newValue ?? '');
+          ed.setCell(p.data.id, i, typed(p.newValue, c.type));
           return false;
         },
-        editable: (p) => !p.node.rowPinned && editable(p.data, i),
+        // A line of input would join the lines of a text.
+        editable: (p) => !p.node.rowPinned && editable(p.data, i) && !hasLines(p.data?.cur[i]),
         cellRenderer: lookupsOf(src, i).length > 0 ? LookupCell : CellView,
         ...totalColumn<DataRow>(c, i, fns, (col, fn) => {
           setFns((m) => ({ ...m, [col]: fn }));
@@ -146,13 +170,16 @@ export function DataGrid(props: DataGridProps) {
             if (data) openLookup(data, col);
           },
         },
-        cellClassRules: { 'cell-changed': (p) => !!p.data && cellChanged(p.data, i) },
+        cellClassRules: {
+          'cell-changed': (p) => !!p.data && cellChanged(p.data, i),
+          'cell-chosen': isChosen,
+        },
         sortable: !!onSort && !isBlobType(c.type),
         comparator: () => 0, // the server sorts
       })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handlers read the latest state through refs of the grid
-    [columns, src, readOnly, onSort, fns, dateFormat],
+    [columns, src, readOnly, onSort, fns, dateFormat, isChosen],
   );
 
   const rowClassRules = useMemo<RowClassRules<DataRow>>(
@@ -173,6 +200,8 @@ export function DataGrid(props: DataGridProps) {
   };
 
   const selectedIds = () => {
+    const chosen = copying.chosenRows();
+    if (chosen) return ed.rows.slice(chosen[0], chosen[1] + 1).map((r) => r.id);
     const sel = gridApi.current?.getSelectedRows().map((r) => r.id) ?? [];
     const f = focused();
     return sel.length > 0 ? sel : f ? [f[0].id] : [];
@@ -213,20 +242,11 @@ export function DataGrid(props: DataGridProps) {
             <button
               type="button"
               title="Пометить выбранные строки на удаление (повторно — снять)"
-              onClick={() => {
-                ed.toggleDelete(selectedIds());
-              }}
+              onClick={deleteRows}
             >
               Удалить
             </button>
-            <button
-              type="button"
-              title="Записать NULL в текущую ячейку"
-              onClick={() => {
-                const f = focused();
-                if (f && editable(f[0], f[1])) ed.setCell(f[0].id, f[1], null);
-              }}
-            >
+            <button type="button" title="Записать NULL в текущую ячейку" onClick={setNull}>
               NULL
             </button>
           </>
@@ -234,10 +254,7 @@ export function DataGrid(props: DataGridProps) {
         <button
           type="button"
           title="Открыть текущую ячейку в текстовом редакторе"
-          onClick={() => {
-            const f = focused();
-            if (f) openText(f[0], f[1]);
-          }}
+          onClick={openFocused}
         >
           Текст…
         </button>
@@ -285,7 +302,7 @@ export function DataGrid(props: DataGridProps) {
           </span>
         )}
       </div>
-      <div className="query-grid-body">
+      <div className="query-grid-body" {...copying.handlers}>
         <AgGridReact<DataRow>
           localeText={gridLocale}
           theme={gridTheme}
@@ -305,14 +322,24 @@ export function DataGrid(props: DataGridProps) {
           stopEditingWhenCellsLoseFocus
           onCellKeyDown={(e) => {
             if (!('column' in e)) return; // a full-width row, there are none
-            copyCell(e);
             const col = Number(e.column.getColId());
-            if (!(e.event instanceof KeyboardEvent) || e.event.key !== 'F4') return;
+            if (!(e.event instanceof KeyboardEvent)) return;
             if (!e.data || e.rowPinned || Number.isNaN(col)) return;
+            if (/^(Enter|F2)$/.test(e.event.key) && hasLines(e.data.cur[col])) {
+              e.event.preventDefault();
+              openText(e.data, col);
+              return;
+            }
+            if (e.event.key !== 'F4') return;
             e.event.preventDefault();
             e.api.stopEditing(true);
             openLookup(e.data, col);
           }}
+          onCellDoubleClicked={(e) => {
+            const col = Number(e.column.getColId());
+            if (e.data && !e.rowPinned && hasLines(e.data.cur[col])) openText(e.data, col);
+          }}
+          onColumnMoved={clear}
           onFirstDataRendered={fitOnFirstData}
           onGridReady={(e) => {
             gridApi.current = e.api;
@@ -331,34 +358,7 @@ export function DataGrid(props: DataGridProps) {
           }}
         />
       </div>
-      <div className="flat query-grid-footer">
-        Строк: {ed.rows.filter((r) => r.orig).length}
-        {ed.more && (
-          <button
-            type="button"
-            disabled={ed.busy || txOpen === false}
-            title={txOpen === false ? 'Транзакция завершена: перечитайте данные' : undefined}
-            onClick={ed.fetchMore}
-          >
-            Ещё 200
-          </button>
-        )}
-        {count}
-        {totals?.on && totals.busy && <span>Итоги считаются…</span>}
-        {totals?.on && totals.error && <span className="status-error">{totals.error}</span>}
-        <span className="grow" />
-        {totals && (
-          <button
-            type="button"
-            className={totals.on ? 'active' : ''}
-            title="Итоги по всем строкам с этим отбором, считает сервер. Несохранённые правки не учитываются"
-            onClick={totals.onToggle}
-          >
-            Σ Итоги
-          </button>
-        )}
-        <GridFontControl />
-      </div>
+      <DataFooter ed={ed} txOpen={txOpen} totals={totals} count={count} copied={copying.status} />
       {text && (
         <TextDialog
           connId={connId}
@@ -395,6 +395,7 @@ export function DataGrid(props: DataGridProps) {
           }}
         />
       )}
+      {copying.overlay}
       <ConflictDialog conflicts={ed.conflicts} onResolve={ed.settle} onClose={ed.closeConflicts} />
       {confirm && (
         <SaveProdDialog

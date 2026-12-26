@@ -35,3 +35,9 @@ export function groupThousands(v: number | string): string {
 
 // rowsText is a number of rows for the interface.
 export const rowsText = (n: number) => n.toLocaleString('ru-RU');
+
+// DecimalMark separates the fraction in numbers copied as a table.
+export type DecimalMark = 'comma' | 'point';
+
+export const asDecimalMark = (v: string | undefined): DecimalMark =>
+  v === 'point' ? 'point' : 'comma';

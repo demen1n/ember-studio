@@ -8,7 +8,6 @@ import type { query } from '../../wailsjs/go/models';
 import type { BlobRef, Row } from './blob';
 import { CellView } from './CellView';
 import { CompareButtons } from './CompareButtons';
-import { copyCell } from './copy';
 import { dateColumn } from './dates';
 import { type Condition, newCondition } from './filter';
 import { FilterPanel } from './FilterPanel';
@@ -18,6 +17,7 @@ import { ReadState } from './ReadState';
 import { type ChosenFns, totalColumn, totalsCells } from './totalsRow';
 import { useFilter } from './useFilter';
 import { useTotals } from './useTotals';
+import { rowNumbers, useGridCopy } from './useGridCopy';
 import { useResultBuffer, type Page } from './useResultBuffer';
 import { fitOnFirstData } from './fitColumns';
 
@@ -57,6 +57,17 @@ export function QueryGrid(props: QueryGridProps) {
     if (filtering) void readAll();
   }, [filtering, readAll]);
 
+  // A filter of a part of the rows is not the whole of it.
+  const copying = useGridCopy({
+    gridRef: gridApi,
+    columns,
+    shown: filtered?.rows ?? rows,
+    complete: done,
+    all: () => (filtering ? Promise.resolve(done ? filtered?.rows : undefined) : allRows()),
+  });
+  const { isChosen, clear } = copying;
+  useEffect(clear, [clear, filtered]); // other rows are in their places
+
   const index = filtered?.index;
   const rowOf = useCallback((shown: number) => index?.[shown] ?? shown, [index]);
 
@@ -64,6 +75,7 @@ export function QueryGrid(props: QueryGridProps) {
     () => [
       {
         headerName: '#',
+        colId: rowNumbers,
         width: 56,
         pinned: 'left',
         type: 'rightAligned',
@@ -75,6 +87,7 @@ export function QueryGrid(props: QueryGridProps) {
         headerTooltip: c.type,
         colId: String(i),
         valueGetter: (p) => p.data?.[i],
+        cellClassRules: { 'cell-chosen': isChosen },
         cellRenderer: CellView,
         cellRendererParams: {
           col: i,
@@ -90,7 +103,7 @@ export function QueryGrid(props: QueryGridProps) {
         ...dateColumn<Row>(c.type, dateFormat),
       })),
     ],
-    [columns, fns, onBlob, rowOf, dateFormat],
+    [columns, fns, onBlob, rowOf, dateFormat, isChosen],
   );
 
   const datasource = useMemo<IDatasource>(
@@ -138,7 +151,7 @@ export function QueryGrid(props: QueryGridProps) {
   return (
     <div className="query-grid">
       <div className="query-grid-main">
-        <div className="query-grid-body">
+        <div className="query-grid-body" {...copying.handlers}>
           <AgGridReact<Row>
             localeText={gridLocale}
             theme={gridTheme}
@@ -149,7 +162,7 @@ export function QueryGrid(props: QueryGridProps) {
             pinnedBottomRowData={totalsRow}
             cacheBlockSize={blockSize}
             infiniteInitialRowCount={first.rows.length}
-            onCellKeyDown={copyCell}
+            onColumnMoved={clear}
             onFirstDataRendered={fitOnFirstData}
             onGridReady={(e) => {
               gridApi.current = e.api;
@@ -175,6 +188,7 @@ export function QueryGrid(props: QueryGridProps) {
         {filtered && (
           <span className="filter-count">Отобрано: {rowsText(filtered.rows.length)}</span>
         )}
+        {copying.status}
         <span className="grow" />
         <button
           type="button"
@@ -204,6 +218,7 @@ export function QueryGrid(props: QueryGridProps) {
         <CompareButtons columns={columns} source={source} readAll={allRows} onError={onError} />
         <GridFontControl />
       </div>
+      {copying.overlay}
     </div>
   );
 }
