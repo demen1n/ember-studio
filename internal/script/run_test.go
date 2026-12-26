@@ -21,6 +21,9 @@ type fakeDB struct {
 	failCommit bool
 	loseCommit bool // no answer to a COMMIT
 	failBegin  bool
+	cancel     func() // called by the statement CANCEL
+
+	rollbackErr error
 }
 
 type fakeTx struct{ db *fakeDB }
@@ -48,6 +51,10 @@ func (t fakeTx) ExecContext(_ context.Context, q string, _ ...any) (sql.Result, 
 	if strings.Contains(q, "PANIC") {
 		panic("broken driver")
 	}
+	if q == "CANCEL" {
+		t.db.cancel()
+		return nil, context.Canceled
+	}
 	if strings.Contains(q, "FAIL") {
 		return nil, errors.New("server says no")
 	}
@@ -67,7 +74,7 @@ func (t fakeTx) Commit() error {
 
 func (t fakeTx) Rollback() error {
 	t.db.log = append(t.db.log, "rollback")
-	return nil
+	return t.db.rollbackErr
 }
 
 // statuses returns the last status of each item.
@@ -181,6 +188,24 @@ func TestRun(t *testing.T) {
 			log:      []string{"begin", "insert into a values (1)", "commit"},
 		},
 		{
+			name:     "autoddl: failed commit",
+			src:      "insert into a values (1); create table a (x int); insert into a values (2)",
+			opt:      Options{AutoDDL: true},
+			db:       fakeDB{failCommit: true},
+			statuses: []Status{RolledBack, Failed, Skipped},
+			log:      []string{"begin", "insert into a values (1)", "create table a (x int)", "commit"},
+		},
+		{
+			name:     "autoddl: no answer to a commit",
+			src:      "create table a (x int); insert into a values (2)",
+			opt:      Options{AutoDDL: true},
+			db:       fakeDB{loseCommit: true},
+			statuses: []Status{Unknown, Skipped},
+			log:      []string{"begin", "create table a (x int)", "commit"},
+			ddl:      true,
+			hasErr:   true,
+		},
+		{
 			name:     "begin fails",
 			src:      "create table a (x int); create table b (x int)",
 			db:       fakeDB{failBegin: true},
@@ -200,6 +225,7 @@ func TestRun(t *testing.T) {
 			st, res := runScript(t, &db, tt.src, tt.opt)
 			assert.Equal(t, tt.statuses, st)
 			assert.Equal(t, tt.log, db.log)
+			assert.Len(t, st, res.OK+res.Failed+res.Skipped+res.RolledBack+res.Unknown, "each statement counts once")
 			assert.Equal(t, tt.ddl, res.DDLCommitted, "DDLCommitted")
 			assert.Equal(t, tt.hasErr, res.Err != nil, "Err: %v", res.Err)
 		})
@@ -222,6 +248,30 @@ func TestRunCanceled(t *testing.T) {
 	assert.Equal(t, map[int]Status{0: RolledBack, 1: Skipped}, st)
 	assert.Equal(t, []string{"begin", "insert into a values (1)", "rollback"}, db.log)
 	assert.Equal(t, Result{RolledBack: 1, Skipped: 1, Canceled: true, Elapsed: res.Elapsed}, res)
+}
+
+// TestRunCanceledInStatement: a cancel interrupts the running statement; that
+// is not an error of the script, and nothing of it is committed.
+func TestRunCanceledInStatement(t *testing.T) {
+	t.Parallel()
+	for _, opt := range []Options{{}, {ContinueOnError: true}} {
+		for _, src := range []string{
+			"insert into a values (1); CANCEL",
+			"insert into a values (1); CANCEL; insert into a values (2)",
+		} {
+			ctx, cancel := context.WithCancel(t.Context())
+			db := &fakeDB{cancel: cancel, rollbackErr: sql.ErrTxDone} // as database/sql does
+			items := Parse(src)
+			st := map[int]Status{}
+			res := Run(ctx, db, items, opt, func(e Event) { st[e.Index] = e.Status })
+			assert.True(t, res.Canceled, "%+v %s", opt, src)
+			require.NoError(t, res.Err)
+			assert.Equal(t, RolledBack, st[0])
+			assert.Equal(t, Failed, st[1])
+			assert.Equal(t, len(items)-2, res.Skipped)
+			assert.Equal(t, []string{"begin", "insert into a values (1)", "CANCEL", "rollback"}, db.log)
+		}
+	}
 }
 
 func TestRunDDLHint(t *testing.T) {

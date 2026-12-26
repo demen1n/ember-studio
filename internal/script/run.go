@@ -112,21 +112,33 @@ type runner struct {
 
 func (r *runner) run() {
 	for i, it := range r.items {
-		if r.ctx.Err() != nil {
-			r.res.Canceled = true
-			r.stop(i, "выполнение отменено")
+		if r.canceled(i) {
 			return
 		}
 		if !r.step(i, it) && !r.opt.ContinueOnError {
+			if r.canceled(i + 1) { // that is why it failed
+				return
+			}
 			r.stop(i+1, "не выполнен: скрипт остановлен на ошибке")
 			return
 		}
 	}
-	if r.tx != nil {
-		if err := r.commit(); err != nil {
-			r.res.Err = err
-		}
+	if r.tx == nil || r.canceled(len(r.items)) {
+		return
 	}
+	if err := r.commit(); err != nil {
+		r.res.Err = err
+	}
+}
+
+// canceled ends a canceled script; the items from next on have not run.
+func (r *runner) canceled(next int) bool {
+	if r.ctx.Err() == nil {
+		return false
+	}
+	r.res.Canceled = true
+	r.stop(next, "выполнение отменено")
+	return true
 }
 
 // step runs one item and reports whether it succeeded.
@@ -180,13 +192,27 @@ func (r *runner) exec(i int, it Item) bool {
 	if it.DDL {
 		r.pendingDDL = true
 		if r.autoDDL {
-			if err := r.commit(); err != nil {
-				r.emit(Event{Index: i, Status: Failed, Err: err})
-				return false
-			}
+			return r.autoCommit(i)
 		}
 	}
 	return true
+}
+
+// autoCommit commits after the DDL statement i. There is no COMMIT in the
+// script to carry the error: a refused one is the error of the statement; with
+// an unknown outcome the statement stays Unknown and the run has the error.
+func (r *runner) autoCommit(i int) bool {
+	err := r.commit()
+	if err == nil {
+		return true
+	}
+	if commitUnknown(err) {
+		r.res.Err = err
+		return false
+	}
+	r.res.RolledBack-- // marked by commit, but it counts as failed
+	r.emit(Event{Index: i, Status: Failed, Err: err})
+	return false
 }
 
 // end runs COMMIT or ROLLBACK of the script.
@@ -227,6 +253,9 @@ func (r *runner) rollback(note string) error {
 		return nil
 	}
 	err := r.tx.Rollback()
+	if errors.Is(err, sql.ErrTxDone) {
+		err = nil // a cancel has rolled it back already
+	}
 	r.tx = nil
 	r.mark(RolledBack, note)
 	r.pendingDDL = false
