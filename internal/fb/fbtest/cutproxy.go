@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -77,6 +78,20 @@ func Through(t testing.TB, p fb.Params) (fb.Params, *CutProxy) {
 	p.Port, err = strconv.Atoi(port)
 	require.NoError(t, err)
 	return p, proxy
+}
+
+// WaitQuiet waits until the server has sent nothing for a while: work in the
+// background, such as a metadata load, is over.
+func (p *CutProxy) WaitQuiet(t testing.TB) {
+	t.Helper()
+	const quiet = 300 * time.Millisecond
+	sent, since := p.Sent.Load(), time.Now()
+	for deadline := time.Now().Add(30 * time.Second); time.Since(since) < quiet; time.Sleep(10 * time.Millisecond) {
+		require.True(t, time.Now().Before(deadline), "the connection does not get quiet")
+		if now := p.Sent.Load(); now != sent {
+			sent, since = now, time.Now()
+		}
+	}
 }
 
 // CutAfter breaks the connection that receives the n-th byte from now on,

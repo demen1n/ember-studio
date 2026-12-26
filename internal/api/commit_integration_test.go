@@ -23,13 +23,16 @@ import (
 // that are there: only an unknown outcome may go either way.
 func cutEnd(t *testing.T, proxy *fbtest.CutProxy, rows func() int64, work func(n int) (saved, unknown bool)) {
 	t.Helper()
+	proxy.WaitQuiet(t)
 	proxy.Cut()
-	rows() // on a new connection, as before every cut below
+	rows()             // on a new connection, as before every cut below
+	proxy.WaitQuiet(t) // the cut makes a metadata load start again
 	before := proxy.Sent.Load()
 	saved, _ := work(0)
 	require.True(t, saved)
 	size := proxy.Sent.Load() - before
 	require.Positive(t, size)
+	require.Less(t, size, int64(5000), "something else used the connection: thousands of cuts would follow")
 
 	kept := 0 // rows there although the outcome was unknown
 	n := 0
