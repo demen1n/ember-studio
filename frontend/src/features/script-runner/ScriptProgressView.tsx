@@ -40,7 +40,7 @@ function doneText(d: ScriptDone): string {
   if (d.skipped) parts.push(`пропущено ${String(d.skipped)}`);
   const head = d.canceled
     ? 'Отменено'
-    : d.failed || d.unknown
+    : d.failed || d.unknown || d.error
       ? 'Завершено с ошибками'
       : 'Выполнено';
   return `${head}: ${parts.join(', ')} · ${(d.elapsedMs / 1000).toFixed(2)} с`;
@@ -67,7 +67,11 @@ export function ScriptProgressView(props: ScriptProgressViewProps) {
         )}
         {!running && done && (
           <span
-            className={done.failed || done.unknown || done.canceled ? 'status-error' : 'status-ok'}
+            className={
+              done.failed || done.unknown || done.canceled || done.error
+                ? 'status-error'
+                : 'status-ok'
+            }
           >
             {doneText(done)}
           </span>

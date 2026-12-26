@@ -45,8 +45,10 @@ type Event struct {
 	Status   Status
 	Elapsed  time.Duration
 	Affected int64
-	Err      error  // for Failed
-	Note     string // for Skipped, RolledBack and Unknown; a hint for Failed
+	Err      error // for Failed
+	// Note is for Skipped, RolledBack and Unknown, a hint for Failed; with OK
+	// it tells that a COMMIT without an answer is found saved.
+	Note string
 }
 
 // Options of a run.
@@ -59,6 +61,9 @@ type Options struct {
 	// Firebird shows new objects to DML only after a commit. SET AUTODDL
 	// in the script switches it.
 	AutoDDL bool
+	// Checker, if set, finds out how a COMMIT of DDL that got no answer
+	// ended.
+	Checker Checker
 }
 
 // Result sums up a run.
@@ -126,7 +131,7 @@ func (r *runner) run() {
 	if r.tx == nil || r.canceled(len(r.items)) {
 		return
 	}
-	if err := r.commit(); err != nil {
+	if err := r.commit(); err != nil && !errors.Is(err, errSaved) {
 		r.res.Err = err
 	}
 }
@@ -206,6 +211,9 @@ func (r *runner) autoCommit(i int) bool {
 	if err == nil {
 		return true
 	}
+	if errors.Is(err, errSaved) {
+		return r.savedAt(i)
+	}
 	if commitUnknown(err) {
 		r.res.Err = err
 		return false
@@ -215,10 +223,25 @@ func (r *runner) autoCommit(i int) bool {
 	return false
 }
 
+// savedAt ends the item i, whose COMMIT is saved though it got no answer. The
+// connection is gone, and with it the rest of the script.
+func (r *runner) savedAt(i int) bool {
+	if i == len(r.items)-1 {
+		return true
+	}
+	r.res.Err = errSaved
+	return false
+}
+
 // end runs COMMIT or ROLLBACK of the script.
 func (r *runner) end(i int, f func() error) bool {
 	start := time.Now()
-	if err := f(); err != nil {
+	err := f()
+	if errors.Is(err, errSaved) {
+		r.emit(Event{Index: i, Status: OK, Elapsed: time.Since(start), Note: noteSaved})
+		return r.savedAt(i)
+	}
+	if err != nil {
 		r.emit(Event{Index: i, Status: Failed, Err: err, Elapsed: time.Since(start)})
 		return false
 	}
@@ -230,10 +253,22 @@ func (r *runner) commit() error {
 	if r.tx == nil {
 		return nil
 	}
+	check := r.prepareCheck()
 	err := r.tx.Commit()
 	r.tx = nil
 	if commitUnknown(err) {
-		r.mark(Unknown, "неизвестно, сохранён ли: связь прервалась во время COMMIT")
+		switch check() {
+		case OutcomeSaved:
+			r.show(OK, noteSaved)
+			r.inTx, r.pendingDDL = nil, false
+			r.res.DDLCommitted = true
+			return errSaved
+		case OutcomeNotSaved:
+			r.mark(RolledBack, noteNotSaved)
+			r.pendingDDL = false
+			return errNotSaved
+		}
+		r.mark(Unknown, noteUnknown)
 		r.res.DDLCommitted = r.res.DDLCommitted || r.pendingDDL
 		r.pendingDDL = false
 		return err
@@ -246,6 +281,42 @@ func (r *runner) commit() error {
 	r.res.DDLCommitted = r.res.DDLCommitted || r.pendingDDL
 	r.pendingDDL = false
 	return nil
+}
+
+// prepareCheck remembers what is needed to find out how the coming COMMIT
+// ends, should its answer be lost. Only DDL leaves a trace to look for.
+func (r *runner) prepareCheck() func() Outcome {
+	unknown := func() Outcome { return OutcomeUnknown }
+	if r.opt.Checker == nil || !r.pendingDDL {
+		return unknown
+	}
+	ran := make([]Item, len(r.inTx))
+	for i, n := range r.inTx {
+		ran[i] = r.items[n]
+	}
+	t, ok := lastTarget(ran)
+	if !ok {
+		return unknown
+	}
+	id, err := r.opt.Checker.TxID(r.ctx, r.tx)
+	if err != nil {
+		return unknown // the COMMIT tells what is wrong
+	}
+	return func() Outcome {
+		r.show(Unknown, noteChecking)
+		return r.opt.Checker.Outcome(r.ctx, id, t)
+	}
+}
+
+// show reports a state of the statements of the transaction that is not
+// counted.
+func (r *runner) show(s Status, note string) {
+	if r.report == nil {
+		return
+	}
+	for _, i := range r.inTx {
+		r.report(Event{Index: i, Status: s, Note: note})
+	}
 }
 
 func (r *runner) rollback(note string) error {
