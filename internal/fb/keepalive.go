@@ -13,6 +13,9 @@ import (
 const (
 	attachPing = 5 * time.Second
 	idlePing   = 30 * time.Second
+	// pingLimit of Conn.Ping lets a connection of the pool be silent and then
+	// a new one be made.
+	pingLimit = idlePing + connectLimit
 )
 
 // liveTries covers the idle connections of the pool (database/sql keeps
@@ -73,6 +76,8 @@ func (c *Conn) PingIdle(ctx context.Context) error {
 
 // Ping checks that the server answers, connecting again if need be.
 func (c *Conn) Ping(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, pingLimit)
+	defer cancel()
 	return c.db.PingContext(ctx)
 }
 

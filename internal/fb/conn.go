@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	_ "github.com/nakagami/firebirdsql" // registers the firebirdsql driver
+	_ "github.com/nakagami/firebirdsql" // registers firebirdsql_createdb
 )
 
 // ServerInfo describes the server and database behind a connection.
@@ -37,9 +37,9 @@ type Conn struct {
 
 // Open connects to the database and reads the server info.
 func Open(ctx context.Context, p Params) (*Conn, error) {
-	db, err := sql.Open("firebirdsql", p.dsn())
+	db, err := openDB(p)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", p.Target(), err)
+		return nil, err
 	}
 
 	charset := p.Charset
@@ -89,9 +89,9 @@ func (c *Conn) Background() (*Conn, error) {
 	p := c.params
 	p.CancelDrop = backgroundCancelDrop
 	p.FetchSize = backgroundFetchSize
-	db, err := sql.Open("firebirdsql", p.dsn())
+	db, err := openDB(p)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", c.target, err)
+		return nil, err
 	}
 	bg := *c
 	bg.db, bg.params = db, p
