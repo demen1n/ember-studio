@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -110,20 +111,55 @@ func TestImportCommitUnknown(t *testing.T) {
 	})
 }
 
-func TestCompileCommitUnknown(t *testing.T) {
+// TestCompileChecksCommit cuts the connection before the server gets the
+// COMMIT of a compile and before its answer comes.
+func TestCompileChecksCommit(t *testing.T) {
 	t.Parallel()
+	pkg := []string{
+		"create or alter package k as begin procedure q; end",
+		"recreate package body k as begin procedure q as begin end end",
+	}
+	tests := []struct {
+		name    string
+		kind    string
+		object  string
+		stmts   []string
+		answer  bool // lost after the server has the COMMIT
+		limit   time.Duration
+		saved   bool
+		unknown bool
+	}{
+		{name: "saved", kind: "procedure", object: "P", stmts: []string{"create procedure p as begin end"}, answer: true, limit: ddlCheckLimit, saved: true},
+		{name: "not saved", kind: "procedure", object: "P", stmts: []string{"create procedure p as begin end"}, limit: ddlCheckLimit},
+		{name: "package saved", kind: "package", object: "K", stmts: pkg, answer: true, limit: ddlCheckLimit, saved: true},
+		{name: "package not saved", kind: "package", object: "K", stmts: pkg, limit: ddlCheckLimit},
+		{name: "no time to look", kind: "procedure", object: "P", stmts: []string{"create procedure p as begin end"}, answer: true, limit: time.Nanosecond, saved: true, unknown: true},
+	}
 	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
-		app := newTestApp(t)
-		conn, proxy := connectProxied(t, app, srv)
-		sess, err := app.session(conn.ID)
-		require.NoError(t, err)
-		att, err := sess.conn.Attach(t.Context())
-		require.NoError(t, err)
-		_, err = runCompile(t.Context(), att, []string{"create procedure p as begin end"}, func(context.Context, *sql.Tx) { proxy.CutAfter(1) })
-		_ = att.Close()
-		assert.True(t, commitUnknown(err), "%v", err)
-		require.NoError(t, app.RefreshMetadata(conn.ID))
-		_, err = app.OpenRoutine(conn.ID, "procedure", "P")
-		require.NoError(t, err, "it is there")
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				t.Parallel()
+				app := newTestApp(t)
+				conn, proxy := connectProxied(t, app, srv)
+				sess, err := app.session(conn.ID)
+				require.NoError(t, err)
+				att, err := sess.conn.Attach(t.Context())
+				require.NoError(t, err)
+				_, err = runCompile(t.Context(), att, ddlChecker{conn: sess.conn, limit: tt.limit}, tt.stmts, func(context.Context, *sql.Tx) {
+					if tt.answer {
+						proxy.CutAfter(1)
+					} else {
+						proxy.Cut()
+					}
+				})
+				_ = att.Close()
+				assert.Equal(t, tt.unknown, commitUnknown(err), "%v", err)
+				assert.Equal(t, tt.saved && !tt.unknown, err == nil, "%v", err)
+
+				require.NoError(t, app.RefreshMetadata(conn.ID))
+				_, err = app.OpenRoutine(conn.ID, tt.kind, tt.object)
+				assert.Equal(t, tt.saved, err == nil, "it is there: %v", err)
+			})
+		}
 	})
 }

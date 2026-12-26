@@ -24,6 +24,7 @@ func TestLastTarget(t *testing.T) {
 		{"alter table a add y int", Target{Kind: meta.KindTable, Name: "A", Op: "ALTER"}},
 		{"alter table a add y int, drop constraint c", Target{Kind: meta.KindTable, Name: "A", Op: "ALTER", Traceless: true}},
 		{"drop package body k", Target{Kind: meta.KindPackage, Name: "K", Op: "ALTER"}},
+		{"create package k as begin end; recreate package body k as begin end", Target{Kind: meta.KindPackage, Name: "K", Op: "CREATE"}},
 		{"drop trigger t", Target{Kind: meta.KindTrigger, Name: "T", Op: "DROP"}},
 		{"create sequence g", Target{Kind: meta.KindGenerator, Name: "G", Op: "CREATE"}},
 		{"alter sequence g restart with 1", Target{}},

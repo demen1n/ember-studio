@@ -98,7 +98,9 @@ func targetOf(it Item) (t Target, ok bool) {
 	i := slices.IndexFunc(toks, func(t sqlparse.Token) bool { return t.Is(it.Object) }) + 1
 	if kind == meta.KindPackage && i < len(toks) && toks[i].Is("BODY") {
 		i++
-		op = "ALTER" // the package itself stays
+		if op == "DROP" {
+			op = "ALTER" // the package itself stays
+		}
 	}
 	if i >= len(toks) || toks[i].Is("IF") { // IF [NOT] EXISTS may do nothing
 		return t, false
@@ -152,6 +154,16 @@ func meaningful(sql string) []sqlparse.Token {
 		}
 	}
 	return out
+}
+
+// TargetOf finds what shows the outcome of a transaction that ran the
+// statements; ok is false when nothing does.
+func TargetOf(stmts []string) (t Target, ok bool) {
+	items := make([]Item, len(stmts))
+	for i, st := range stmts {
+		items[i] = classify(st)
+	}
+	return lastTarget(items)
 }
 
 // lastTarget picks the statement that shows the outcome of a transaction:

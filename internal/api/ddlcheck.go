@@ -26,6 +26,38 @@ type ddlChecker struct {
 	limit time.Duration
 }
 
+// errNotSaved is the outcome of a COMMIT that did not reach the server.
+var errNotSaved = errors.New("связь прервалась во время COMMIT; проверено: изменения не сохранены, команду можно повторить")
+
+// prepare returns the commit of a transaction that ran the DDL statements.
+// When its answer is lost, the outcome is looked up: no error means saved,
+// errNotSaved that it is not; only what cannot be seen stays unknown.
+func (c ddlChecker) prepare(ctx context.Context, tx *sql.Tx, stmts []string) func() error {
+	commit := func() error { return fb.Commit(tx) }
+	t, ok := script.TargetOf(stmts)
+	if !ok {
+		return commit
+	}
+	id, err := c.TxID(ctx, runTx{tx})
+	if err != nil {
+		return commit // it tells what is wrong
+	}
+	return func() error {
+		err := commit()
+		if !commitUnknown(err) {
+			return err
+		}
+		switch c.Outcome(ctx, id, t) {
+		case script.OutcomeSaved:
+			return nil
+		case script.OutcomeNotSaved:
+			return errNotSaved
+		default:
+			return err
+		}
+	}
+}
+
 func (c ddlChecker) TxID(ctx context.Context, tx script.Tx) (int64, error) {
 	q, ok := tx.(interface {
 		QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row

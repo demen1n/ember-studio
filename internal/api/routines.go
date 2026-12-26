@@ -120,7 +120,7 @@ func (a *App) CompileRoutine(connID string, r meta.Routine, createHistory bool) 
 
 	v := newVersionWriter(sess, r.Kind, name, stmts)
 	v.prepare(ctx, att, createHistory)
-	if part, err := runCompile(ctx, att, stmts, v.write); err != nil {
+	if part, err := runCompile(ctx, att, ddlChecker{conn: sess.conn, limit: ddlCheckLimit}, stmts, v.write); err != nil {
 		if v.created || commitUnknown(err) {
 			a.reloadMeta(sess)
 		}
@@ -150,8 +150,11 @@ func (a *App) SplitTrigger(text string) (history.Source, error) {
 }
 
 // runCompile executes the statements in one transaction and calls record
-// in it before the commit; part is the index of the failed statement.
-func runCompile(ctx context.Context, att *fb.Attachment, stmts []string, record func(context.Context, *sql.Tx)) (part int, err error) {
+// in it before the commit; part is the index of the failed statement. A
+// commit without an answer is looked up by check.
+func runCompile(ctx context.Context, att *fb.Attachment, check ddlChecker, stmts []string,
+	record func(context.Context, *sql.Tx),
+) (part int, err error) {
 	tx, err := att.BeginDDL(ctx)
 	if err != nil {
 		return 0, err
@@ -162,8 +165,9 @@ func runCompile(ctx context.Context, att *fb.Attachment, stmts []string, record 
 			return i, err
 		}
 	}
+	commit := check.prepare(ctx, tx, stmts)
 	record(ctx, tx)
-	if err := fb.Commit(tx); err != nil {
+	if err := commit(); err != nil {
 		return len(stmts) - 1, err
 	}
 	return 0, nil
