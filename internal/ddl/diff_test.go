@@ -55,6 +55,10 @@ func TestDiff(t *testing.T) {
 	}{
 		{name: "nothing", edit: func(*Table) {}, want: nil},
 		{
+			name: "SQL SECURITY", edit: func(t *Table) { t.Security = "DEFINER" },
+			want: []string{"ALTER TABLE ORDERS ALTER SQL SECURITY DEFINER"},
+		},
+		{
 			name: "add column",
 			edit: func(t *Table) {
 				c := Column{Name: "NOTE", Type: TypeSpec{Name: "VARCHAR", Length: 100, Charset: "WIN1251"}, Default: "''"}
@@ -376,4 +380,13 @@ func TestScript(t *testing.T) {
 	assert.Equal(t, "A;\nB;\n", p.Script())
 	assert.True(t, p.Dangerous())
 	assert.True(t, DropTable("T").Dangerous())
+}
+
+func TestDiffDropsSecurity(t *testing.T) {
+	t.Parallel()
+	from, to := base(), base()
+	from.Security = "INVOKER"
+	p := Diff(from, to, 4)
+	require.Len(t, p.Statements, 1)
+	assert.Equal(t, "ALTER TABLE ORDERS DROP SQL SECURITY", p.Statements[0].SQL)
 }

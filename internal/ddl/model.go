@@ -6,7 +6,9 @@ type Table struct {
 	Name string `json:"name"`
 	// Temporary is "", "PRESERVE" or "DELETE" (ON COMMIT ... ROWS); it is
 	// set when a table is created and not changed afterwards.
-	Temporary   string       `json:"temporary"`
+	Temporary string `json:"temporary"`
+	// Security is SQL SECURITY of the triggers: DEFINER, INVOKER or empty.
+	Security    string       `json:"security"`
 	Columns     []Column     `json:"columns"` // in position order
 	PrimaryKey  *Key         `json:"primaryKey"`
 	Uniques     []Key        `json:"uniques"`

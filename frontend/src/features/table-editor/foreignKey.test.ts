@@ -44,6 +44,7 @@ test('targetKeys: the primary key first', () => {
   const t: Table = {
     name: 'T',
     temporary: '',
+    security: '',
     columns: [],
     primaryKey: { name: 'PK', columns: ['A', 'B'] },
     uniques: [{ name: 'UQ', columns: ['C'] }],

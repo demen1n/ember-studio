@@ -16,6 +16,10 @@ const form = (type: object, patch: object = {}) =>
 test.each<[string, meta.TriggerForm]>([
   ['-- TR FOR T ACTIVE AFTER INSERT OR UPDATE POSITION 3', form({})],
   ['-- TR FOR T INACTIVE AFTER INSERT OR UPDATE POSITION 3', form({}, { active: false })],
+  [
+    '-- TR FOR T ACTIVE AFTER INSERT OR UPDATE POSITION 3 SQL SECURITY DEFINER',
+    form({}, { security: 'DEFINER' }),
+  ],
   ['-- TR ACTIVE ON CONNECT POSITION 3', form({ kind: 1, phase: '', events: ['CONNECT'] })],
   ['-- TR ACTIVE AFTER ANY DDL STATEMENT POSITION 3', form({ kind: 2, events: [], any: true })],
   ['-- TR ACTIVE AFTER DROP TABLE POSITION 3', form({ kind: 2, events: ['DROP TABLE'] })],
@@ -54,4 +58,9 @@ test('formWith changes a copy', () => {
     active: false,
   });
   expect(f.position).toBe(3);
+});
+
+test('a change of another field keeps SQL SECURITY', () => {
+  const f = form({}, { security: 'INVOKER' });
+  expect(formWith(f, { active: false }).security).toBe('INVOKER');
 });

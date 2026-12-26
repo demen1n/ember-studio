@@ -2177,6 +2177,7 @@ export namespace ddl {
 	export class Table {
 	    name: string;
 	    temporary: string;
+	    security: string;
 	    columns: Column[];
 	    primaryKey?: Key;
 	    uniques: Key[];
@@ -2193,6 +2194,7 @@ export namespace ddl {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.temporary = source["temporary"];
+	        this.security = source["security"];
 	        this.columns = this.convertValues(source["columns"], Column);
 	        this.primaryKey = this.convertValues(source["primaryKey"], Key);
 	        this.uniques = this.convertValues(source["uniques"], Key);
@@ -2632,6 +2634,7 @@ export namespace meta {
 	    active: boolean;
 	    type: TriggerType;
 	    position: number;
+	    security: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new TriggerForm(source);
@@ -2644,6 +2647,7 @@ export namespace meta {
 	        this.active = source["active"];
 	        this.type = this.convertValues(source["type"], TriggerType);
 	        this.position = source["position"];
+	        this.security = source["security"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -9,8 +9,8 @@ import (
 )
 
 // stampQueries read the source columns hashed by Schema.stamp. Parameters
-// are not part of the stamp: a change of parameters without a change of
-// the body is rare enough.
+// and SQL SECURITY are not part of the stamp: a change of them without a
+// change of the body is rare enough.
 var stampQueries = map[Kind]string{
 	KindProcedure: `select rdb$procedure_source from rdb$procedures
   where rdb$procedure_name = ? and rdb$package_name is null`,

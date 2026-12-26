@@ -15,6 +15,9 @@ func tableDetails(src, dst *meta.Schema, name string, descriptions bool) []strin
 	out := []string{}
 	out = append(out, diffNamed("столбец", columns(src, st, descriptions), columns(dst, dt, descriptions))...)
 	out = append(out, diffNamed("ограничение", constraints(src, st), constraints(dst, dt))...)
+	if st.Security != dt.Security {
+		out = append(out, "SQL SECURITY")
+	}
 	if descriptions && st.Description != dt.Description {
 		out = append(out, "описание таблицы")
 	}

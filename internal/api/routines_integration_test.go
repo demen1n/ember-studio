@@ -3,6 +3,7 @@
 package api
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -207,4 +208,58 @@ func TestRoutineTriggerText(t *testing.T) {
 	res, err = app.CompileRoutine(conn.ID, *tr, true)
 	require.NoError(t, err)
 	errorAt(t, res, 0, bad, "NEW.NOPE")
+}
+
+// TestRoutineSecurity: a compile of what was opened keeps SQL SECURITY, and
+// one without the clause removes it.
+func TestRoutineSecurity(t *testing.T) {
+	t.Parallel()
+	app, conn := connectStand(t)
+	if strings.HasPrefix(conn.Server.Version, "3.") {
+		t.Skip("SQL SECURITY is of Firebird 4 and later")
+	}
+	for _, sql := range []string{
+		"create table l (id int)",
+		"create procedure p returns (x int) sql security definer as begin x = 1; suspend; end",
+		"create function f returns int deterministic sql security definer as begin return 1; end",
+		"create package k sql security definer as begin procedure a; end",
+		"create package body k as begin procedure a as begin end end",
+		"create trigger tr for l before insert sql security definer as begin end",
+	} {
+		execCommit(t, app, conn.ID, sql)
+	}
+	require.NoError(t, app.RefreshMetadata(conn.ID))
+	security := func(kind, name string) any {
+		t.Helper()
+		res, err := app.Execute(conn.ID, "look", fmt.Sprintf(
+			"select rdb$sql_security from rdb$%ss where rdb$%s_name = '%s'", kind, kind, name), nil)
+		require.NoError(t, err)
+		require.Nil(t, res.Error)
+		_, err = app.Rollback(conn.ID, "look")
+		require.NoError(t, err)
+		return res.Result.Rows[0][0]
+	}
+	compile := func(r meta.Routine) *meta.Routine {
+		t.Helper()
+		res, err := app.CompileRoutine(conn.ID, r, false)
+		require.NoError(t, err)
+		require.Nil(t, res.Error)
+		return res.Routine
+	}
+
+	for _, o := range [][2]string{{"procedure", "P"}, {"function", "F"}, {"package", "K"}, {"trigger", "TR"}} {
+		kind, name := o[0], o[1]
+		r, err := app.OpenRoutine(conn.ID, kind, name)
+		require.NoError(t, err)
+		r = compile(*r)
+		assert.Equal(t, true, security(kind, name), "%s compiled as it was", kind)
+
+		if kind == "trigger" {
+			assert.Contains(t, r.Text, "SQL SECURITY DEFINER")
+			r.Parts[0].SQL, r.Trigger = r.Text, nil
+		}
+		r.Parts[0].SQL = strings.Replace(r.Parts[0].SQL, "\nSQL SECURITY DEFINER", "", 1)
+		compile(*r)
+		assert.Nil(t, security(kind, name), "%s without the clause", kind)
+	}
 }

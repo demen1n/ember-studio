@@ -8,7 +8,7 @@ import (
 
 // FromMeta builds the editor model of a table of the schema.
 func FromMeta(s *meta.Schema, t *meta.Table) *Table {
-	out := &Table{Name: t.Name, Description: t.Description}
+	out := &Table{Name: t.Name, Description: t.Description, Security: string(t.Security)}
 	switch t.Kind {
 	case meta.TableGTTPreserve:
 		out.Temporary = "PRESERVE"

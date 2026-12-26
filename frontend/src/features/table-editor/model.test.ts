@@ -27,6 +27,7 @@ const column = (patch: Partial<Column> = {}, type: Partial<TypeSpec> = {}): Colu
 const table = (...columns: Column[]): Table => ({
   name: 'T',
   temporary: '',
+  security: '',
   columns,
   uniques: null,
   foreignKeys: null,

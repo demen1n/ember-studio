@@ -292,3 +292,35 @@ func TestScriptSafeTypes(t *testing.T) {
 	apply(ctx, t, conn, sc.Text())
 	assert.Empty(t, compare.BuildScript(src, load(ctx, t, conn), o, major).Statements, "nothing left to do")
 }
+
+// TestScriptSecurity: databases that differ only in SQL SECURITY are not the
+// same, and the script makes them so.
+func TestScriptSecurity(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	srv := fbtest.Servers(t)[0]
+	if srv.Major < 4 {
+		t.Skip("SQL SECURITY is of Firebird 4 and later")
+	}
+	src := schemaOf(ctx, t, srv, "security_source.sql")
+	dst, conn := dbOf(ctx, t, srv, "security_target.sql")
+
+	r, err := compare.Run(ctx, src, dst, compare.Options{})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]compare.Status{
+		"table T": compare.Differs, "table SAME_T": compare.Same, "procedure P": compare.Differs,
+		"function F": compare.Differs, "package K": compare.Differs, "trigger TR": compare.Differs,
+	}, statuses(r))
+
+	sc := compare.BuildScript(src, dst, compare.Options{}, conn.Info().Version.Major)
+	assert.Empty(t, sc.Blocked)
+	apply(ctx, t, conn, sc.Text())
+	after := load(ctx, t, conn)
+	r, err = compare.Run(ctx, src, after, compare.Options{})
+	require.NoError(t, err)
+	for _, it := range r.Items {
+		assert.Equal(t, compare.Same, it.Status, "%s %s\nsource:\n%s\ntarget:\n%s", it.Kind, it.Name, it.Source, it.Target)
+	}
+	assert.Empty(t, compare.BuildScript(src, after, compare.Options{}, conn.Info().Version.Major).Statements, "nothing left to do")
+}

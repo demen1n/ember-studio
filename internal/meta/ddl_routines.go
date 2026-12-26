@@ -60,7 +60,7 @@ func (s *Schema) paramList(params []*Param, o paramOpts) string {
 	return strings.Join(parts, ", ")
 }
 
-// procedureHeader renders "NAME (inputs) RETURNS (outputs)".
+// procedureHeader renders "NAME (inputs) RETURNS (outputs) SQL SECURITY ...".
 func (s *Schema) procedureHeader(p *Procedure, stub bool) string {
 	h := q(p.Name)
 	if len(p.Inputs) > 0 {
@@ -69,7 +69,7 @@ func (s *Schema) procedureHeader(p *Procedure, stub bool) string {
 	if len(p.Outputs) > 0 {
 		h += "\nRETURNS (" + s.paramList(p.Outputs, paramOpts{name: true, stub: stub}) + ")"
 	}
-	return h
+	return h + p.Security.line()
 }
 
 func (s *Schema) procedureScript(p *Procedure) []Statement {
@@ -106,7 +106,7 @@ func (s *Schema) functionHeader(f *Function, stub bool) string {
 	if f.Deterministic {
 		h += " DETERMINISTIC"
 	}
-	return h
+	return h + f.Security.line()
 }
 
 func (s *Schema) functionScript(f *Function) []Statement {
@@ -130,7 +130,7 @@ func functionComments(f *Function) []Statement {
 }
 
 func (s *Schema) packageScript(p *Package) []Statement {
-	out := []Statement{psql("CREATE OR ALTER PACKAGE %s\nAS\n%s", q(p.Name), p.Header)}
+	out := []Statement{psql("CREATE OR ALTER PACKAGE %s\nAS\n%s", q(p.Name)+p.Security.line(), p.Header)}
 	if p.Body != "" {
 		out = append(out, psql("RECREATE PACKAGE BODY %s\nAS\n%s", q(p.Name), p.Body))
 	}
@@ -150,7 +150,7 @@ func (s *Schema) createTrigger(t *Trigger) Statement {
 	}
 	b.WriteString(t.Type.SQL())
 	b.WriteString(" POSITION " + strconv.Itoa(t.Position))
-	b.WriteString("\n" + t.Source)
+	b.WriteString(t.Security.line() + "\n" + t.Source)
 	return psql("%s", b.String())
 }
 

@@ -73,6 +73,7 @@ type Table struct {
 	Name         string
 	Kind         TableKind
 	ExternalFile string
+	Security     Security // of its triggers
 	Fields       []*Field // by position
 	Constraints  []*Constraint
 	Description  string
@@ -184,6 +185,7 @@ type Procedure struct {
 	Package     string
 	Kind        ProcedureKind
 	Private     bool // packaged, declared only in the body
+	Security    Security
 	Inputs      []*Param
 	Outputs     []*Param
 	Source      string // body after AS
@@ -196,6 +198,7 @@ type Function struct {
 	Name          string
 	Package       string
 	Private       bool // packaged, declared only in the body
+	Security      Security
 	Inputs        []*Param
 	Returns       *Param
 	ReturnArg     int // RETURNS PARAMETER n of a legacy UDF, 0 for a plain result
@@ -210,8 +213,9 @@ type Function struct {
 // Package is a PSQL package (FB3+).
 type Package struct {
 	Name        string
-	Header      string // after AS
-	Body        string // after AS, empty when no body exists
+	Header      string   // after AS
+	Body        string   // after AS, empty when no body exists
+	Security    Security // of its routines
 	Procedures  []*Procedure
 	Functions   []*Function
 	Description string
@@ -227,6 +231,7 @@ type Trigger struct {
 	RawType     int64
 	Position    int
 	Inactive    bool
+	Security    Security
 	Source      string // from AS on
 	Description string
 	System      bool

@@ -3,6 +3,7 @@ package ddl
 import (
 	"slices"
 	"strconv"
+	"strings"
 )
 
 // Same reports whether two versions of a table give no script between them.
@@ -35,6 +36,13 @@ func Diff(from, to *Table, major int) Plan {
 	d.dropConstraints()
 	d.columns()
 	d.addConstraints()
+	switch {
+	case from.Security == to.Security:
+	case to.Security == "":
+		p.add("ALTER TABLE " + d.t + " DROP SQL SECURITY")
+	default:
+		p.add("ALTER TABLE " + d.t + " ALTER SQL SECURITY " + to.Security)
+	}
 	if from.Description != to.Description {
 		p.add(comment("TABLE", d.t, to.Description))
 	}
@@ -62,11 +70,7 @@ func create(t *Table, p *Plan) {
 	if t.Temporary != "" {
 		head = "CREATE GLOBAL TEMPORARY TABLE "
 	}
-	sql := head + q(t.Name) + " (\n    " + joinLines(lines) + "\n)"
-	if t.Temporary != "" {
-		sql += " ON COMMIT " + t.Temporary + " ROWS"
-	}
-	p.add(sql)
+	p.add(head + q(t.Name) + " (\n    " + joinLines(lines) + "\n)" + tableOptions(t))
 	for i := range t.Indices {
 		for _, s := range createIndex(t.Name, &t.Indices[i]) {
 			p.add(s)
@@ -85,6 +89,21 @@ func create(t *Table, p *Plan) {
 			p.add(comment("INDEX", q(ix.Name), ix.Description))
 		}
 	}
+}
+
+// tableOptions follow the columns; those of a temporary table are a list.
+func tableOptions(t *Table) string {
+	var opts []string
+	if t.Temporary != "" {
+		opts = append(opts, "ON COMMIT "+t.Temporary+" ROWS")
+	}
+	if t.Security != "" {
+		opts = append(opts, "SQL SECURITY "+t.Security)
+	}
+	if len(opts) == 0 {
+		return ""
+	}
+	return " " + strings.Join(opts, ", ")
 }
 
 func joinLines(lines []string) string {

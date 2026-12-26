@@ -50,6 +50,7 @@ test('keyMarks: a column in several keys, primary first', () => {
   const t: Table = {
     name: 'T',
     temporary: '',
+    security: '',
     columns: [],
     primaryKey: { name: 'PK_T', columns: ['ID'] },
     uniques: [{ name: 'UQ_T', columns: ['CODE', 'ID'] }],
@@ -89,6 +90,7 @@ test('columnParts: keys, indices, checks and computed columns', () => {
   const t: Table = {
     name: 'T',
     temporary: '',
+    security: '',
     columns: [column({ name: 'QTY' }), column({ name: 'TOTAL', computed: 'qty * PRICE' })],
     primaryKey: { name: 'PK_T', columns: ['ID'] },
     uniques: null,
