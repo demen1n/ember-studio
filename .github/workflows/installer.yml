@@ -1,0 +1,37 @@
+name: installer
+
+# Installs, updates and removes the program on a real Windows. Building it
+# takes minutes, so only when the installer changes.
+on:
+  pull_request:
+    paths:
+      - build/windows/**
+      - wails.json
+      - .github/workflows/installer.yml
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: NSIS
+        shell: bash
+        run: |
+          choco install nsis -y --no-progress
+          echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+      - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
+      - run: wails build -platform windows/amd64 -nsis
+      - name: Install, update, remove
+        shell: pwsh
+        run: scripts/test-installer.ps1
