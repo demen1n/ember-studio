@@ -8,20 +8,22 @@ import (
 
 // Schema is the metadata of one database. Every slice is sorted by name.
 type Schema struct {
-	Charset    string // default character set of the database
-	Charsets   []Charset
-	Domains    []*Domain
-	Tables     []*Table // tables and global temporary tables
-	Views      []*View
-	Procedures []*Procedure // without packaged procedures
-	Functions  []*Function  // without packaged functions
-	Packages   []*Package
-	Triggers   []*Trigger // all triggers: DML, database and DDL
-	Generators []*Generator
-	Exceptions []*Exception
-	Roles      []*Role
-	Indices    []*Index // all indices, including those of constraints
-	Grants     []Grant  // in the order of CompareGrants; empty without bodies
+	Charset  string // default character set of the database
+	Charsets []Charset
+	// UserCollations are the names of collations made by CREATE COLLATION.
+	UserCollations []string
+	Domains        []*Domain
+	Tables         []*Table // tables and global temporary tables
+	Views          []*View
+	Procedures     []*Procedure // without packaged procedures
+	Functions      []*Function  // without packaged functions
+	Packages       []*Package
+	Triggers       []*Trigger // all triggers: DML, database and DDL
+	Generators     []*Generator
+	Exceptions     []*Exception
+	Roles          []*Role
+	Indices        []*Index // all indices, including those of constraints
+	Grants         []Grant  // in the order of CompareGrants; empty without bodies
 
 	outline bool      // loaded without bodies, see LoadOutline
 	filled  objectRef // the object WithBodies filled in

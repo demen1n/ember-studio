@@ -54,6 +54,11 @@
   gap: var(--s-6) var(--s-12);
 }
 
+.extract-path {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .grant-options .check {
   display: flex;
   align-items: center;

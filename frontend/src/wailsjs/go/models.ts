@@ -645,6 +645,36 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class ExtractOptions {
+	    grants: boolean;
+	    toFile: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExtractOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.grants = source["grants"];
+	        this.toFile = source["toFile"];
+	    }
+	}
+	export class Extracted {
+	    text: string;
+	    path: string;
+	    warnings: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new Extracted(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.path = source["path"];
+	        this.warnings = source["warnings"];
+	    }
+	}
 	export class FieldRow {
 	    position: number;
 	    name: string;

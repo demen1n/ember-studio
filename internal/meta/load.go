@@ -155,14 +155,19 @@ func (l *loader) loadCharsets(ctx context.Context, s *Schema) error {
 	}
 
 	l.collations = map[[2]int64]string{}
-	err = l.each(ctx, `select rdb$character_set_id, rdb$collation_id, trim(rdb$collation_name) from rdb$collations`,
+	err = l.each(ctx, `select rdb$character_set_id, rdb$collation_id, trim(rdb$collation_name),
+       coalesce(rdb$system_flag, 0) from rdb$collations order by rdb$collation_name`,
 		func(r *sql.Rows) error {
 			var (
 				csID, collID int64
 				name         string
+				system       int64
 			)
-			if err := r.Scan(&csID, &collID, &name); err != nil {
+			if err := r.Scan(&csID, &collID, &name, &system); err != nil {
 				return err
+			}
+			if system == 0 {
+				s.UserCollations = append(s.UserCollations, name)
 			}
 			l.collations[[2]int64{csID, collID}] = name
 			return nil
