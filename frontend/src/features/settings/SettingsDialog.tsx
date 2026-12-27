@@ -208,7 +208,7 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
             </select>
           </label>
           <label title="Как в региональных настройках Excel: иначе 12.05 он примет за дату. Одна ячейка копируется как есть, с точкой">
-            Дробная часть при копировании таблицы{' '}
+            Дробная часть в CSV и при копировании таблицы{' '}
             <select
               value={decimalMark}
               onChange={(e) => {

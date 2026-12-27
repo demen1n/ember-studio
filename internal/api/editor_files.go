@@ -3,12 +3,8 @@ package api
 import (
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/demen1n/ember-studio/internal/config"
-	"github.com/demen1n/ember-studio/internal/export"
-	"github.com/demen1n/ember-studio/internal/query"
 )
 
 // ErrNotText is returned when a text view is asked for a binary BLOB.
@@ -62,89 +58,6 @@ func (a *App) SaveBlob(connID, docID string, row, col int) (string, error) {
 		return "", fmt.Errorf("save blob: %w", err)
 	}
 	return path, nil
-}
-
-// ExportResult reports a finished export.
-type ExportResult struct {
-	Path string `json:"path"` // "" when the user cancelled
-	Rows int64  `json:"rows"`
-}
-
-// Export writes all the rows of the last result, that of sql, to a CSV or
-// XLSX file the user picks: a SELECT runs again in the editor transaction,
-// other statements do not (see query.Doc.Export); dates in dateFormat of the settings
-// (dmy or iso), as the grids show them.
-func (a *App) Export(connID, docID, sql string, params map[string]*string, format, dateFormat string) (_ ExportResult, err error) {
-	sp := a.op("sql.export", connID, "format", format)
-	defer func() { sp.End(err, errAttrs) }()
-	if format != "csv" && format != "xlsx" {
-		return ExportResult{}, fmt.Errorf("export format %q: %w", format, errors.ErrUnsupported)
-	}
-	s, err := a.session(connID)
-	if err != nil {
-		return ExportResult{}, err
-	}
-	if err := checkParams(s.conn.Charset(), params); err != nil {
-		return ExportResult{}, err
-	}
-	path, err := a.ui.SaveFile("Экспорт результата", "result."+format, "*."+format)
-	if err != nil || path == "" {
-		return ExportResult{}, err
-	}
-	d, tab := s.doc(docID)
-	rows, err := exportTo(d, tab, sql, params, format, export.DateFormat(dateFormat), path)
-	if err != nil {
-		return ExportResult{}, err
-	}
-	return ExportResult{Path: path, Rows: rows}, nil
-}
-
-// exportTo writes the file next to path and renames it into place, so a
-// failed export leaves no half-written file.
-func exportTo(d *query.Doc, tab, sql string, params map[string]*string, format string, df export.DateFormat, path string) (int64, error) {
-	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+"-*.tmp")
-	if err != nil {
-		return 0, fmt.Errorf("export: %w", err)
-	}
-	defer os.Remove(f.Name()) //nolint:errcheck // renamed on success
-
-	rows, err := writeExport(d, tab, sql, params, format, df, f)
-	if cerr := f.Close(); err == nil && cerr != nil {
-		err = fmt.Errorf("export: %w", cerr)
-	}
-	if err != nil {
-		return 0, err
-	}
-	if err := os.Rename(f.Name(), path); err != nil {
-		return 0, fmt.Errorf("export: %w", err)
-	}
-	return rows, nil
-}
-
-func writeExport(d *query.Doc, tab, sql string, params map[string]*string, format string, df export.DateFormat, f *os.File) (int64, error) {
-	if format == "csv" {
-		w, err := export.NewCSV(f, df)
-		if err != nil {
-			return 0, err
-		}
-		rows, err := d.Export(tab, sql, params, w)
-		if err != nil {
-			return rows, err
-		}
-		return rows, w.Close()
-	}
-
-	w, err := export.NewXLSX(df)
-	if err != nil {
-		return 0, err
-	}
-	defer w.Close() //nolint:errcheck // temporary files only
-	rows, err := d.Export(tab, sql, params, w)
-	if err != nil {
-		return rows, err
-	}
-	_, err = w.WriteTo(f)
-	return rows, err
 }
 
 // History returns up to 200 statements of a profile containing q, newest first.

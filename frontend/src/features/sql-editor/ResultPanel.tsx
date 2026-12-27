@@ -93,7 +93,7 @@ export function ResultPanel({
 
   const status = (
     <>
-      {running && <span>Выполняется…</span>}
+      {running && !message && <span>Выполняется…</span>}
       {!running && summary && !error && <span className="stats">{summaryLine(summary)}</span>}
       {message && (
         <span className="message" title={message}>
@@ -153,7 +153,7 @@ export function ResultPanel({
                   type="button"
                   className="result-action"
                   disabled={!onExport}
-                  title={`Сохранить все строки результата в ${f.toUpperCase()}`}
+                  title={`Сохранить все строки результата в ${f.toUpperCase()}. SELECT выполняется заново; фильтр и порядок строк в таблице не учитываются`}
                   onClick={() => onExport?.(f)}
                 >
                   {f.toUpperCase()}

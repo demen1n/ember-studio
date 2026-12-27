@@ -2,6 +2,7 @@ package export
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -23,19 +24,21 @@ var (
 func TestCSV(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
-		df   DateFormat
-		row  string
+		name  string
+		df    DateFormat
+		row   string
+		comma bool
 	}{
-		{"dmy", DMY, "1;\"Иванов; \"\"Пётр\"\"\";29.02.2024;12.50;0x0102;01.03.2024 10:11:12.0000 UTC;10:11:12.0000\r\n"},
-		{"iso", ISO, "1;\"Иванов; \"\"Пётр\"\"\";2024-02-29;12.50;0x0102;2024-03-01 10:11:12.0000 UTC;10:11:12.0000\r\n"},
-		{"unset is dmy", "", "1;\"Иванов; \"\"Пётр\"\"\";29.02.2024;12.50;0x0102;01.03.2024 10:11:12.0000 UTC;10:11:12.0000\r\n"},
+		{"dmy", DMY, "1;\"Иванов; \"\"Пётр\"\"\";29.02.2024;12.50;0x0102;01.03.2024 10:11:12.0000 UTC;10:11:12.0000\r\n", false},
+		{"iso", ISO, "1;\"Иванов; \"\"Пётр\"\"\";2024-02-29;12.50;0x0102;2024-03-01 10:11:12.0000 UTC;10:11:12.0000\r\n", false},
+		{"unset is dmy", "", "1;\"Иванов; \"\"Пётр\"\"\";29.02.2024;12.50;0x0102;01.03.2024 10:11:12.0000 UTC;10:11:12.0000\r\n", false},
+		{"comma", ISO, "1;\"Иванов; \"\"Пётр\"\"\";2024-02-29;12,50;0x0102;2024-03-01 10:11:12.0000 UTC;10:11:12.0000\r\n", true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			var b bytes.Buffer
-			w, err := NewCSV(&b, tt.df)
+			w, err := NewCSV(&b, tt.df, tt.comma)
 			require.NoError(t, err)
 			require.NoError(t, w.Header(cols))
 			for _, r := range rows {
@@ -99,4 +102,53 @@ func TestXLSX(t *testing.T) {
 	raw, err := f.GetCellValue("Sheet1", "C2", excelize.Options{RawCellValue: true})
 	require.NoError(t, err)
 	assert.Equal(t, "45351", raw, "dates are stored as Excel serial numbers")
+}
+
+func TestNumber(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		in   string
+		want any
+	}{
+		{"12.50", 12.5},
+		{"-7", -7.0},
+		{"123456789012345", 123456789012345.0},
+		{"1234567890123456", "1234567890123456"},
+		{"-12345678901234567890123456", "-12345678901234567890123456"},
+		{"0.00012345678901234567", "0.00012345678901234567"},
+		{"1000000000000000000.00", 1e18},
+		{"0.00", 0.0},
+		{"1.5E+10", 1.5e10},
+		{"1E+400", "1E+400"},
+		{"1E-400", "1E-400"},
+		{"NaN", "NaN"},
+		{"Infinity", "Infinity"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.in, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, number(tt.in))
+		})
+	}
+}
+
+func TestXLSXCell(t *testing.T) {
+	t.Parallel()
+	x, err := NewXLSX(DMY)
+	require.NoError(t, err)
+	defer x.Close() //nolint:errcheck // test
+
+	old := time.Date(1899, 12, 31, 10, 11, 12, 0, time.UTC)
+	assert.Equal(t, "31.12.1899", x.cell(old, "DATE"))
+	assert.Equal(t, "31.12.1899 10:11:12.0000", x.cell(old, "TIMESTAMP"))
+	first := time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, excelize.Cell{StyleID: x.date, Value: first}, x.cell(first, "DATE"))
+	assert.InDelta(t, 0.1, x.cell(float64(float32(0.1)), "FLOAT"), 0, "as the grid shows it")
+
+	fits := strings.Repeat("я", excelize.TotalCellChars)
+	assert.Equal(t, fits, x.cell(fits, "BLOB"))
+	assert.Zero(t, x.Shortened())
+	assert.Equal(t, fits, x.cell(fits+"ю", "BLOB"))
+	assert.Equal(t, "я"+strings.Repeat("😀", (excelize.TotalCellChars-1)/2), x.cell("я"+strings.Repeat("😀", excelize.TotalCellChars), "VARYING"))
+	assert.Equal(t, int64(2), x.Shortened())
 }
