@@ -40,7 +40,7 @@ func (a *App) scriptSchema(ctx context.Context, sess *session, text string) (s *
 
 	sp := a.op("meta.compare.temp", sess.view.ID, "statements", len(structure))
 	defer func() { sp.End(err, errAttrs) }()
-	tmp, err := sess.conn.CreateTemp(ctx, scriptCharset(items))
+	tmp, err := sess.conn.CreateTemp(ctx, scriptCharset(text, items))
 	if err != nil {
 		return nil, 0, "", fmt.Errorf("временная база для скрипта: %w", err)
 	}
@@ -99,9 +99,13 @@ func execTemp(ctx context.Context, tmp *fb.Conn, sql string) error {
 
 var defaultCharset = regexp.MustCompile(`(?i)\bDEFAULT\s+CHARACTER\s+SET\s+([A-Z0-9_]+)`)
 
+// headerCharset finds the character set in the header of meta.Schema.Extract.
+var headerCharset = regexp.MustCompile(`(?m)^-- CREATE DATABASE '\.\.\.' DEFAULT CHARACTER SET ([A-Z0-9_]+);$`)
+
 // scriptCharset is the default character set of the CREATE DATABASE of a
 // script, "" without one.
-func scriptCharset(items []script.Item) string {
+// An extracted script names it in the header.
+func scriptCharset(text string, items []script.Item) string {
 	for _, it := range items {
 		if it.Kind != script.Unsupported {
 			continue
@@ -109,6 +113,9 @@ func scriptCharset(items []script.Item) string {
 		if m := defaultCharset.FindStringSubmatch(it.SQL); m != nil {
 			return strings.ToUpper(m[1])
 		}
+	}
+	if m := headerCharset.FindStringSubmatch(text); m != nil {
+		return m[1]
 	}
 	return ""
 }

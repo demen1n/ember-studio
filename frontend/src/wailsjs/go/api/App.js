@@ -22,6 +22,10 @@ export function CancelCompare(arg1) {
   return window['go']['api']['App']['CancelCompare'](arg1);
 }
 
+export function CancelExtract(arg1) {
+  return window['go']['api']['App']['CancelExtract'](arg1);
+}
+
 export function CancelImport(arg1, arg2) {
   return window['go']['api']['App']['CancelImport'](arg1, arg2);
 }
@@ -120,6 +124,10 @@ export function Explorer(arg1) {
 
 export function Export(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['api']['App']['Export'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function ExtractSchema(arg1, arg2, arg3) {
+  return window['go']['api']['App']['ExtractSchema'](arg1, arg2, arg3);
 }
 
 export function Fetch(arg1, arg2, arg3) {

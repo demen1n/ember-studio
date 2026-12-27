@@ -22,6 +22,8 @@ export function Cancel(arg1:string,arg2:string):Promise<void>;
 
 export function CancelCompare(arg1:string):Promise<void>;
 
+export function CancelExtract(arg1:string):Promise<void>;
+
 export function CancelImport(arg1:string,arg2:string):Promise<void>;
 
 export function CancelScript(arg1:string,arg2:string):Promise<void>;
@@ -71,6 +73,8 @@ export function Execute(arg1:string,arg2:string,arg3:string,arg4:Record<string, 
 export function Explorer(arg1:string):Promise<api.Explorer>;
 
 export function Export(arg1:string,arg2:string,arg3:string,arg4:Record<string, any>,arg5:api.ExportOptions):Promise<api.ExportResult>;
+
+export function ExtractSchema(arg1:string,arg2:string,arg3:api.ExtractOptions):Promise<api.Extracted>;
 
 export function Fetch(arg1:string,arg2:string,arg3:number):Promise<api.Page>;
 

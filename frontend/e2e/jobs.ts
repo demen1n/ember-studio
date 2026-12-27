@@ -64,6 +64,11 @@ export function installJobs(options: BackendOptions) {
       statistics: null,
     }),
     PlanObject: (...args: string[]) => objectPlan(args.slice(1).join(' ')),
+    ExtractSchema: (_run: string, _conn: string, o: { grants: boolean; toFile: boolean }) => ({
+      text: o.toFile ? '' : 'CREATE TABLE GOODS (ID INTEGER);\n',
+      path: o.toFile ? '/tmp/structure.sql' : '',
+      warnings: o.toFile ? ['сортировки не извлекаются'] : [],
+    }),
     PlanGrant: () => objectPlan('GRANT'),
     PlanRevoke: () => objectPlan('REVOKE'),
     OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),

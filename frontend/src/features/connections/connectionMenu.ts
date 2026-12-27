@@ -8,6 +8,7 @@ export type Tool = 'search' | 'monitor' | 'compare';
 export interface ConnectionCommands {
   select: (connId: string) => void;
   openTool: (connId: string, tool: Tool) => void;
+  extract: (connId: string) => void; // the structure as a script
   reconnect: (connId: string) => void;
   disconnect: (connId: string) => void;
   connectNew: () => void;
@@ -34,6 +35,12 @@ export function connectionItems(c: api.Connection, busy: boolean, cmd: Connectio
       label: 'Сравнить структуру с другой базой…',
       onClick: () => {
         cmd.openTool(c.id, 'compare');
+      },
+    },
+    {
+      label: 'Извлечь структуру…',
+      onClick: () => {
+        cmd.extract(c.id);
       },
     },
     {

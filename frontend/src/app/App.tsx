@@ -7,7 +7,9 @@ import { PasswordDialog } from '../features/connections/PasswordDialog';
 import { ProfileForm } from '../features/connections/ProfileForm';
 import { useConnectionsPanel } from '../features/connections/useConnectionsPanel';
 import { type OpenRequest, Workspace } from '../features/workspace/Workspace';
+import { ExtractDialog } from '../features/extract/ExtractDialog';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
+import type { api } from '../wailsjs/go/models';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { report } from '../shared/report';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
@@ -21,6 +23,7 @@ export function App() {
   const panel = useConnectionsPanel();
   const [version, setVersion] = useState('');
   const [openRequest, setOpenRequest] = useState<OpenRequest>();
+  const [extracting, setExtracting] = useState<api.Connection>();
   const [settings, setSettings] = useState(false);
   const [snippets, setSnippets] = useState(false);
   const quit = useQuit(panel.losses.length > 0);
@@ -53,6 +56,9 @@ export function App() {
     select: panel.select,
     openTool: (connId, tool) => {
       openIn({ connId, type: 'tool', tool, seq: Date.now() });
+    },
+    extract: (connId) => {
+      setExtracting(panel.connections.find((c) => c.id === connId));
     },
     reconnect: panel.reconnect,
     disconnect: panel.disconnect,
@@ -170,6 +176,24 @@ export function App() {
         <SnippetsDialog
           onClose={() => {
             setSnippets(false);
+          }}
+        />
+      )}
+      {extracting && (
+        <ExtractDialog
+          connId={extracting.id}
+          name={extracting.name}
+          onScript={(text) => {
+            openIn({
+              connId: extracting.id,
+              type: 'script',
+              name: 'структура.sql',
+              text,
+              seq: Date.now(),
+            });
+          }}
+          onClose={() => {
+            setExtracting(undefined);
           }}
         />
       )}
