@@ -1,19 +1,20 @@
 import { useState, type SubmitEvent } from 'react';
 
+import type { api } from '../../wailsjs/go/models';
+import { paramLabel, paramNote, startValues } from './params';
 import type { ParamValues } from './useSqlRunner';
 
 interface ParamsDialogProps {
   names: string[];
   initial: ParamValues;
+  hints: api.ParamHint[];
   onSubmit: (values: ParamValues) => void;
   onCancel: () => void;
 }
 
 // ParamsDialog asks for :name and ? values; NULL is a separate switch.
-export function ParamsDialog({ names, initial, onSubmit, onCancel }: ParamsDialogProps) {
-  const [values, setValues] = useState<ParamValues>(() =>
-    Object.fromEntries(names.map((n) => [n, n in initial ? (initial[n] ?? null) : ''])),
-  );
+export function ParamsDialog({ names, initial, hints, onSubmit, onCancel }: ParamsDialogProps) {
+  const [values, setValues] = useState<ParamValues>(() => startValues(names, initial, hints));
 
   const set = (name: string, v: string | null) => {
     setValues((old) => ({ ...old, [name]: v }));
@@ -30,9 +31,10 @@ export function ParamsDialog({ names, initial, onSubmit, onCancel }: ParamsDialo
         <h2>Параметры</h2>
         {names.map((n, i) => {
           const v = values[n] ?? null;
+          const hint = hints.find((h) => h.param === n);
           return (
             <div key={n} className="param-row">
-              <label htmlFor={`param-${n}`}>{/^\d+$/.test(n) ? `? №${n}` : `:${n}`}</label>
+              <label htmlFor={`param-${n}`}>{paramLabel(n, hint)}</label>
               <input
                 id={`param-${n}`}
                 value={v ?? ''}
@@ -52,6 +54,7 @@ export function ParamsDialog({ names, initial, onSubmit, onCancel }: ParamsDialo
                 />
                 NULL
               </label>
+              {hint && <span className="param-type muted">{paramNote(hint)}</span>}
             </div>
           );
         })}

@@ -222,6 +222,10 @@ export function OpenTable(arg1, arg2) {
   return window['go']['api']['App']['OpenTable'](arg1, arg2);
 }
 
+export function ParamHints(arg1, arg2) {
+  return window['go']['api']['App']['ParamHints'](arg1, arg2);
+}
+
 export function PasteImport() {
   return window['go']['api']['App']['PasteImport']();
 }
@@ -260,6 +264,10 @@ export function PrepareScript(arg1) {
 
 export function PreviewImport(arg1) {
   return window['go']['api']['App']['PreviewImport'](arg1);
+}
+
+export function ProcedureCall(arg1, arg2) {
+  return window['go']['api']['App']['ProcedureCall'](arg1, arg2);
 }
 
 export function Profiles() {

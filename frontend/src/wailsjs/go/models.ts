@@ -1,5 +1,19 @@
 export namespace api {
 	
+	export class Call {
+	    sql: string;
+	    asks: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Call(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sql = source["sql"];
+	        this.asks = source["asks"];
+	    }
+	}
 	export class CellValue {
 	    column: string;
 	    value: any;
@@ -979,6 +993,28 @@ export namespace api {
 		    }
 		    return a;
 		}
+	}
+	export class ParamHint {
+	    param: string;
+	    name: string;
+	    type: string;
+	    default: string;
+	    hasValue: boolean;
+	    value?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ParamHint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.param = source["param"];
+	        this.name = source["name"];
+	        this.type = source["type"];
+	        this.default = source["default"];
+	        this.hasValue = source["hasValue"];
+	        this.value = source["value"];
+	    }
 	}
 	export class PlanResult {
 	    plan: string;

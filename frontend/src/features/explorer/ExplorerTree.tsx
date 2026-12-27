@@ -12,6 +12,7 @@ export interface ExplorerActions {
   create: (kind: string) => void; // a new object from a template
   openData: (kind: string, name: string) => void;
   importData: (kind: string, name: string) => void; // load a file into a table
+  runProcedure: (name: string) => void; // opens its call
   createScript: (kind: string, name: string) => void;
   dropScript: (kind: string, name: string) => void;
   copyName: (name: string) => void;
@@ -77,6 +78,16 @@ export function ExplorerTree(props: ExplorerTreeProps) {
     const it = m.item;
     if (!it) return [...createItem(m.kind), { label: 'Обновить', onClick: actions.refresh }];
     return [
+      ...(m.kind === 'procedure'
+        ? [
+            {
+              label: 'Выполнить…',
+              onClick: () => {
+                actions.runProcedure(it.name);
+              },
+            },
+          ]
+        : []),
       {
         label: 'Открыть данные',
         onClick: () => {

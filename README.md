@@ -85,7 +85,7 @@ and wire encryption.
 
 | Key | Action |
 | --- | --- |
-| F9 | Run the statement at the cursor or the selection |
+| F9 | Run the statement at the cursor or the selection; in the procedure editor, call the procedure |
 | Ctrl+F9 | Prepare it: check and show the plan without running |
 | Ctrl+Alt+C, Ctrl+Alt+R | Commit, Rollback |
 | Ctrl+P, Ctrl+Shift+P | Jump to an object, command palette |

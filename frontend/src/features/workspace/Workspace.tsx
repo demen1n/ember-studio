@@ -329,6 +329,7 @@ export function Workspace(props: WorkspaceProps) {
                           prod={env === 'prod'}
                           onOpenObject={docs.openObject}
                           onImport={docs.openImport}
+                          onRunProcedure={actions.runProcedure}
                           onRenamed={docs.renameObject}
                           onDirty={closing.onEdited}
                           onClose={docs.close}

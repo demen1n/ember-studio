@@ -237,6 +237,15 @@
   gap: var(--s-8);
 }
 
+.param-row > label:first-child {
+  overflow-wrap: anywhere;
+}
+
+.param-type {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+
 .null-switch {
   display: flex;
   align-items: center;
