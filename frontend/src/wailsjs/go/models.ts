@@ -2675,10 +2675,26 @@ export namespace meta {
 	        this.collations = source["collations"];
 	    }
 	}
+	export class DepVia {
+	    kind: string;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DepVia(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	    }
+	}
 	export class Dependency {
 	    kind: string;
 	    name: string;
 	    fields?: string[];
+	    via?: DepVia[];
+	    known: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Dependency(source);
@@ -2689,7 +2705,27 @@ export namespace meta {
 	        this.kind = source["kind"];
 	        this.name = source["name"];
 	        this.fields = source["fields"];
+	        this.via = this.convertValues(source["via"], DepVia);
+	        this.known = source["known"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class Dependencies {
 	    usedBy: Dependency[];

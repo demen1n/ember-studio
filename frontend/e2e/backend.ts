@@ -339,7 +339,7 @@ export function installBackend(options: BackendOptions) {
     }),
     Dependencies: (): Plain<meta.Dependencies> => ({
       uses: [],
-      usedBy: [{ kind: 'procedure', name: 'P_RECALC', fields: ['ID', 'PRICE'] }],
+      usedBy: [{ kind: 'procedure', name: 'P_RECALC', fields: ['ID', 'PRICE'], known: true }],
     }),
     RefreshMetadata: (connId: string) => {
       emit('meta:changed', connId);

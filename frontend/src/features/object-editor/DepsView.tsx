@@ -4,7 +4,7 @@ import { Dependencies } from '../../wailsjs/go/api/App';
 import type { meta } from '../../wailsjs/go/models';
 import { LoadError } from '../../shared/LoadError';
 import { useLoaded } from '../../shared/useLoaded';
-import { kindTitles } from './kindTitles';
+import { depNote } from './dependency';
 
 interface DepsViewProps {
   connId: string;
@@ -36,19 +36,20 @@ export function DepsView({ connId, kind, name, revision, onOpen }: DepsViewProps
       {items.length === 0 && <div className="muted">Нет</div>}
       {items.map((d) => (
         <div key={`${d.kind}:${d.name}`} className="deps-item">
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              onOpen(d.kind, d.name);
-            }}
-          >
-            {d.name}
-          </button>{' '}
-          <span className="muted">
-            {kindTitles[d.kind] ?? d.kind}
-            {d.fields && d.fields.length > 0 && `: ${d.fields.join(', ')}`}
-          </span>
+          {d.known ? (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onOpen(d.kind, d.name);
+              }}
+            >
+              {d.name}
+            </button>
+          ) : (
+            <span>{d.name}</span>
+          )}{' '}
+          <span className="muted">{depNote(d)}</span>
         </div>
       ))}
     </div>
