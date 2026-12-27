@@ -1,0 +1,234 @@
+Unit
+  Name: CALC_ORDER
+  Security: INVOKER
+  Routines: Routine
+    Name: CALC_ORDER
+    In: Variable
+      Name: ORDER_ID
+      Type: integer
+      NotNull: true
+    In: Variable
+      Name: RATE
+      Type: numeric(9, 2)
+      Default: 1.5
+    In: Variable
+      Name: NOTE
+      Type: varchar(40) character set utf8
+      Collate: UNICODE_CI
+      Default: 'a, b) c'
+    In: Variable
+      Name: KIND
+      Type: type of column orders.kind
+    In: Variable
+      Name: PRICE
+      Type: type of d_money
+    Out: Variable
+      Name: TOTAL
+      Type: double precision
+    Out: Variable
+      Name: Итог
+      Type: blob sub_type text
+    Body: Block
+      Statements: If
+        Cond: :rate > 1 and (order_id is not null)
+        Then: Assign
+          Target: I
+          Value: case when rate = 2 then 1 else 0 end
+        Else: If
+          Cond: rate in (1, 2)
+          Then: Block
+            Statements: Assign
+              Target: I
+              Value: i + 1
+          Else: Assign
+            Target: I
+            Value: twice(:i)
+      Statements: While
+        Label: OUTER_LOOP
+        Cond: i < 10
+        Body: Block
+          Statements: Assign
+            Target: I
+            Value: i + 1
+          Statements: If
+            Cond: i = 5
+            Then: Continue
+          Statements: If
+            Cond: i = 6
+            Then: Continue
+              Label: OUTER_LOOP
+          Statements: If
+            Cond: i = 7
+            Then: Leave
+          Statements: If
+            Cond: i = 8
+            Then: Leave
+              Label: OUTER_LOOP
+      Statements: ForSelect
+        Query: select id, sum(qty) from order_lines group by id
+        Into: I
+        Into: TOTAL
+        Body: Suspend
+      Statements: ForSelect
+        Label: ROWS_LOOP
+        Query: with t as (select 1 as id from rdb$database) select id from t
+        Cursor: T_CUR
+        Body: Assign
+          Target: I
+          Value: t_cur.id
+      Statements: OpenCursor
+        Cursor: C
+      Statements: Fetch
+        Cursor: C
+        Into: I
+        Into: TOTAL
+      Statements: Fetch
+        Cursor: C
+        Direction: NEXT
+        Into: I
+        Into: TOTAL
+      Statements: Fetch
+        Cursor: C
+        Direction: ABSOLUTE
+        Offset: 1 + 1
+        Into: I
+        Into: TOTAL
+      Statements: CloseCursor
+        Cursor: C
+      Statements: SQL
+        Verb: SELECT
+        Query: select count(*), max(case when id > 1 then id end) from orders where id = :order_id
+        Into: I
+        Into: TOTAL
+      Statements: SQL
+        Verb: UPDATE
+        Query: update orders set total = :total where id = :order_id returning total
+        Into: TOTAL
+      Statements: SQL
+        Verb: UPDATE
+        Query: update or insert into orders (id, total) values (:order_id, :total) matching (id)
+      Statements: SQL
+        Verb: INSERT
+        Query: insert into orders (id) select id from orders
+      Statements: SQL
+        Verb: DELETE
+        Query: delete from orders where id = 0
+      Statements: SQL
+        Verb: MERGE
+        Query: merge into orders o using (select 1 as id from rdb$database) x on x.id = o.id when matched then update set total = 1 when not matched then insert (id) values (x.id) returning o.total
+        Into: TOTAL
+      Statements: ExecuteProcedure
+        Name: LOG_IT
+        Args: 'text'
+      Statements: ExecuteProcedure
+        Name: LOG_IT
+        Args: (s) || 'tail'
+      Statements: ExecuteProcedure
+        Name: LOG_IT
+        Args: s
+      Statements: ExecuteProcedure
+        Name: OTHER_CALC
+        Args: :i
+        Args: 1 + 2
+        Into: I
+        Into: TOTAL
+      Statements: ExecuteProcedure
+        Name: PKG.CALC
+        Into: I
+      Statements: Call
+        Name: RDB$SET_CONTEXT
+        Args: 'USER_SESSION'
+        Args: 'k'
+        Args: :i
+      Statements: PostEvent
+        Event: 'done_' || :i
+      Statements: Assign
+        Target: Итог
+        Value: null
+      Statements: Suspend
+      Statements: Exit
+      Handlers: Handler
+        Conditions: Condition
+          Kind: SQLCODE
+          Value: -803
+        Conditions: Condition
+          Kind: GDSCODE
+          Value: lock_conflict
+        Conditions: Condition
+          Kind: SQLSTATE
+          Value: '23000'
+        Body: Raise
+      Handlers: Handler
+        Conditions: Condition
+          Kind: EXCEPTION
+          Value: e_order
+        Body: Block
+          Statements: Raise
+            Name: E_ORDER
+            Message: 'order ' || :order_id
+          Statements: Raise
+            Name: E_ORDER
+            Using: :order_id
+            Using: 'text'
+          Statements: Raise
+            Name: E_ORDER
+      Handlers: Handler
+        Conditions: Condition
+          Kind: ANY
+        Body: Autonomous
+          Body: SQL
+            Verb: INSERT
+            Query: insert into log (id) values (gdscode)
+    Declarations: Routine
+      Kind: 1
+      Name: TWICE
+      In: Variable
+        Name: X
+        Type: integer
+      Returns: Variable
+        Type: integer
+    Declarations: Variable
+      Name: I
+      Type: integer
+      Default: 0
+    Declarations: Variable
+      Name: S
+      Type: varchar(20)
+      NotNull: true
+      Default: 'x;y'
+    Declarations: Variable
+      Name: STAMP
+      Type: timestamp with time zone
+    Declarations: Cursor
+      Name: C
+      Scroll: true
+      Query: select id, qty from order_lines where order_id = :order_id
+    Declarations: Cursor
+      Name: N
+      Query: select 1 as id from rdb$database
+    Declarations: Routine
+      Name: LOG_IT
+      In: Variable
+        Name: MSG
+        Type: varchar(100)
+      Body: Block
+        Statements: Assign
+          Target: K
+          Value: 1
+        Statements: SQL
+          Verb: INSERT
+          Query: insert into log (id, msg) values (:k, :msg)
+      Declarations: Variable
+        Name: K
+        Type: integer
+    Declarations: Routine
+      Kind: 1
+      Name: TWICE
+      In: Variable
+        Name: X
+        Type: integer
+      Returns: Variable
+        Type: integer
+      Body: Block
+        Statements: Return
+          Value: x * 2

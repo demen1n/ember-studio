@@ -1,0 +1,9 @@
+Unit
+  Kind: 2
+  Name: ORDERS_AD
+  Table: ORDERS
+  Event: inactive after delete on orders
+  Routines: Routine
+    Kind: 2
+    Name: ORDERS_AD
+    Body: Block

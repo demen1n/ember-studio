@@ -1,0 +1,41 @@
+Unit
+  Kind: 5
+  Name: BILLING
+  Routines: Routine
+    Kind: 1
+    Name: RATE
+    In: Variable
+      Name: KIND
+      Type: integer
+    Returns: Variable
+      Type: numeric(9, 2)
+  Routines: Routine
+    Name: RECALC
+    In: Variable
+      Name: ID
+      Type: integer
+    Out: Variable
+      Name: TOTAL
+      Type: numeric(9, 2)
+    Body: Block
+      Statements: Assign
+        Target: TOTAL
+        Value: rate(id)
+      Statements: Suspend
+  Routines: Routine
+    Kind: 1
+    Name: RATE
+    In: Variable
+      Name: KIND
+      Type: integer
+    Returns: Variable
+      Type: numeric(9, 2)
+    Body: Block
+      Statements: Return
+        Value: iif(kind = 1, 1.5, 2)
+  Routines: Routine
+    Name: OUTSIDE
+    In: Variable
+      Name: ID
+      Type: integer
+    External: name 'mod!proc' engine udr

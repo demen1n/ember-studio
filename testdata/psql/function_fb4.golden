@@ -1,0 +1,27 @@
+Unit
+  Kind: 1
+  Name: F
+  Security: DEFINER
+  Routines: Routine
+    Kind: 1
+    Name: F
+    In: Variable
+      Name: X
+      Type: decfloat(34)
+    Returns: Variable
+      Type: varchar(10) character set utf8
+      Collate: UNICODE_CI
+    Body: Block
+      Statements: Session
+        Text: set time zone local
+      Statements: Session
+        Text: alter session reset
+      Statements: ExecuteStatement
+        Exec: Dynamic
+          SQL: 'delete from t where id = :id'
+          Params: DynamicParam
+            Name: ID
+            Excess: true
+            Value: 1
+      Statements: Return
+        Value: x

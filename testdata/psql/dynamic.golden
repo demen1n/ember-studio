@@ -1,0 +1,67 @@
+Unit
+  Kind: 3
+  Routines: Routine
+    Kind: 3
+    In: Variable
+      Name: ID
+      Type: integer
+      Default: ?
+    In: Variable
+      Name: NAME
+      Type: varchar(10)
+      Default: ?
+    Out: Variable
+      Name: A
+      Type: integer
+    Out: Variable
+      Name: B
+      Type: integer
+    Body: Block
+      Statements: ExecuteStatement
+        Exec: Dynamic
+          SQL: q
+          Into: A
+          Into: B
+      Statements: ExecuteStatement
+        Exec: Dynamic
+          SQL: 'select ' || a || ' from rdb$database'
+          Into: A
+      Statements: ExecuteStatement
+        Exec: Dynamic
+          SQL: 'delete from t where id = ?'
+          Params: DynamicParam
+            Value: :id
+      Statements: ExecuteStatement
+        Exec: Dynamic
+          SQL: 'delete from t where id = :id and n = :n'
+          Params: DynamicParam
+            Name: ID
+            Value: :id
+          Params: DynamicParam
+            Name: N
+            Value: a + 1
+          DataSource: 'srv:db'
+          User: 'u'
+          Password: 'p'
+          Role: 'r'
+          Autonomous: true
+          CallerPrivileges: true
+      Statements: ExecuteStatement
+        Exec: Dynamic
+          SQL: ('delete from t')
+      Statements: ForExecute
+        Exec: Dynamic
+          SQL: (:q)
+          Into: A
+          Into: B
+        Body: Suspend
+      Statements: Assign
+        Target: SQL_TEXT
+        Value: (q)
+    Declarations: Variable
+      Name: Q
+      Type: varchar(100)
+      Default: 'select 1, 2 from rdb$database'
+    Declarations: Variable
+      Name: SQL_TEXT
+      Type: varchar(100)

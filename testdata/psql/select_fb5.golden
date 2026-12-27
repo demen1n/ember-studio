@@ -1,0 +1,12 @@
+Unit
+  Kind: 3
+  Routines: Routine
+    Kind: 3
+    Body: Block
+      Statements: SQL
+        Verb: SELECT
+        Query: (select 1 from rdb$database)
+        Into: I
+    Declarations: Variable
+      Name: I
+      Type: integer

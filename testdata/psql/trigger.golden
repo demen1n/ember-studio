@@ -1,0 +1,17 @@
+Unit
+  Kind: 2
+  Name: ORDERS_BIU
+  Table: ORDERS
+  Event: active before insert or update position 10
+  Routines: Routine
+    Kind: 2
+    Name: ORDERS_BIU
+    Body: Block
+      Statements: If
+        Cond: new.id is null
+        Then: Assign
+          Target: NEW.ID
+          Value: next value for g_orders
+      Statements: Assign
+        Target: NEW.TOTAL
+        Value: coalesce(new.total, old.total, 0)
