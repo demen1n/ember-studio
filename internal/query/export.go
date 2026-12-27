@@ -34,7 +34,7 @@ func (d *Doc) Export(tab, stmt string, params map[string]*string, w RowWriter) (
 		return d.exportKept(tab, w)
 	}
 	prep := sqlparse.Prepare(stmt)
-	args, err := bind(prep, params)
+	args, err := bind(prep, texts(params))
 	if err != nil {
 		return 0, err
 	}
@@ -161,6 +161,7 @@ func (d *Doc) stream(cur *cursor, st *stopper, w RowWriter) (int64, error) {
 		if err := cur.rows.Scan(ptrs...); err != nil {
 			return n, fmt.Errorf("fetch: %w", err)
 		}
+		cur.fixPoint(vals)
 		if err := w.Row(vals); err != nil {
 			return n, err
 		}

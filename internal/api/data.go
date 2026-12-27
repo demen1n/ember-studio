@@ -142,7 +142,7 @@ func quoteNames(names []string) string {
 	return strings.Join(q, ", ")
 }
 
-func sortedKeys(m map[string]*string) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -157,6 +157,18 @@ func checkParams(charset string, params map[string]*string) error {
 	for _, k := range sortedKeys(params) {
 		if v := params[k]; v != nil {
 			if err := fb.CheckText(charset, *v); err != nil {
+				return fmt.Errorf("parameter %s: %w", k, err)
+			}
+		}
+	}
+	return nil
+}
+
+// checkTexts is checkParams for values of which some are not text.
+func checkTexts(charset string, params map[string]any) error {
+	for _, k := range sortedKeys(params) {
+		if s, ok := params[k].(string); ok {
+			if err := fb.CheckText(charset, s); err != nil {
 				return fmt.Errorf("parameter %s: %w", k, err)
 			}
 		}

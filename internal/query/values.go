@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -101,4 +102,26 @@ func prefix(s string, runes int) string {
 		runes--
 	}
 	return s
+}
+
+// fixedPoint turns -1.25E-7 into -0.000000125; what has no negative exponent
+// is returned as it is.
+func fixedPoint(s string) string {
+	mantissa, e, ok := strings.Cut(s, "E-")
+	exp, err := strconv.Atoi(e)
+	if !ok || err != nil {
+		return s
+	}
+	digits, negative := strings.CutPrefix(mantissa, "-")
+	whole, frac, _ := strings.Cut(digits, ".")
+	digits = whole + frac
+	zeros := exp + len(frac) - len(digits)
+	if zeros < 0 {
+		return s // the driver does not write such
+	}
+	out := "0." + strings.Repeat("0", zeros) + digits
+	if negative {
+		return "-" + out
+	}
+	return out
 }
