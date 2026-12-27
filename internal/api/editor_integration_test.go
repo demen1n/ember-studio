@@ -44,6 +44,8 @@ func (u *recordUI) RejectCall(string, string) {}
 
 func (u *recordUI) Quit() {}
 
+func (u *recordUI) Raise() {}
+
 func (u *recordUI) ClipboardText() (string, error) { return u.clip, nil }
 
 func (u *recordUI) seen() []string {

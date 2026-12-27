@@ -24,6 +24,8 @@ type UI interface {
 	ClipboardText() (string, error)
 	// RejectCall fails a call of the frontend that Wails left unanswered.
 	RejectCall(callbackID, message string)
+	// Raise restores the window and brings it to the front.
+	Raise()
 	// Quit closes the program.
 	Quit()
 }
@@ -51,6 +53,14 @@ func (u wailsUI) Emit(event string, data ...any) {
 }
 
 func (u wailsUI) Quit() { runtime.Quit(u.ctx) }
+
+func (u wailsUI) Raise() {
+	// Only when minimised: on Windows it would also shrink a maximised window.
+	if runtime.WindowIsMinimised(u.ctx) {
+		runtime.WindowUnminimise(u.ctx)
+	}
+	runtime.WindowShow(u.ctx)
+}
 
 func (u wailsUI) SaveFile(title, name, pattern string) (string, error) {
 	path, err := runtime.SaveFileDialog(u.ctx, runtime.SaveDialogOptions{
@@ -121,6 +131,8 @@ type noUI struct{}
 func (noUI) Emit(string, ...any) {}
 
 func (noUI) Quit() {}
+
+func (noUI) Raise() {}
 
 func (noUI) RejectCall(string, string) {}
 

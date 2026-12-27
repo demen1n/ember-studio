@@ -87,7 +87,9 @@ func New(st Stores, log *slog.Logger) *App {
 // Wails runtime context, required by event and dialog calls.
 func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
+	a.mu.Lock() // a second launch may ask for the window right now
 	a.ui = wailsUI{ctx: ctx}
+	a.mu.Unlock()
 	go a.summarize(ctx)
 }
 
