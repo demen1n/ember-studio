@@ -46,18 +46,20 @@ func (l *loader) loadProcedures(ctx context.Context, s *Schema) error {
 
 	err := l.each(ctx, `select trim(rdb$procedure_name), trim(rdb$package_name), coalesce(rdb$procedure_type, 0),
        `+l.body("rdb$procedure_source", sourceChars)+`, `+l.text("rdb$description", shortChars)+`,
-       coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
+       coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0), `+l.security()+`
   from rdb$procedures`, func(r *sql.Rows) error {
 		var (
 			p                  Procedure
 			pkg                sql.NullString
 			kind, sys, private int64
 			src, desc          blobText
+			definer            sql.NullBool
 		)
-		if err := r.Scan(&p.Name, &pkg, &kind, &src.short, &src.long, &desc.short, &desc.long, &sys, &private); err != nil {
+		if err := r.Scan(&p.Name, &pkg, &kind, &src.short, &src.long, &desc.short, &desc.long, &sys, &private, &definer); err != nil {
 			return err
 		}
 		p.Private = private != 0
+		p.Security = securityOf(definer)
 		p.Package = pkg.String
 		p.Kind = ProcedureKind(kind)
 		p.Source = src.trimmed()
@@ -113,19 +115,22 @@ func (l *loader) loadFunctions(ctx context.Context, s *Schema) error {
 	err := l.each(ctx, `select trim(rdb$function_name), trim(rdb$package_name),
        `+l.body("rdb$function_source", sourceChars)+`,
        coalesce(rdb$return_argument, 0), coalesce(rdb$deterministic_flag, 0), trim(rdb$module_name),
-       trim(rdb$entrypoint), `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0)
+       trim(rdb$entrypoint), `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), coalesce(rdb$private_flag, 0),
+       `+l.security()+`
   from rdb$functions`, func(r *sql.Rows) error {
 		var (
 			f                              Function
 			pkg, mod, entry                sql.NullString
 			src, desc                      blobText
 			ret, deterministic, s, private int64
+			definer                        sql.NullBool
 		)
 		if err := r.Scan(&f.Name, &pkg, &src.short, &src.long, &ret, &deterministic, &mod, &entry,
-			&desc.short, &desc.long, &s, &private); err != nil {
+			&desc.short, &desc.long, &s, &private, &definer); err != nil {
 			return err
 		}
 		f.Private = private != 0
+		f.Security = securityOf(definer)
 		f.Package = pkg.String
 		f.Source = src.trimmed()
 		f.Deterministic = deterministic == 1
@@ -200,16 +205,18 @@ func (l *loader) loadPackages(ctx context.Context, s *Schema) error {
 	return l.each(ctx, `select trim(rdb$package_name),
        `+l.body("rdb$package_header_source", packageChars)+`,
        `+l.body("rdb$package_body_source", packageChars)+`,
-       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
+       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), `+l.security()+`
   from rdb$packages`, func(r *sql.Rows) error {
 		var (
 			p                Package
 			head, body, desc blobText
 			sys              int64
+			definer          sql.NullBool
 		)
-		if err := r.Scan(&p.Name, &head.short, &head.long, &body.short, &body.long, &desc.short, &desc.long, &sys); err != nil {
+		if err := r.Scan(&p.Name, &head.short, &head.long, &body.short, &body.long, &desc.short, &desc.long, &sys, &definer); err != nil {
 			return err
 		}
+		p.Security = securityOf(definer)
 		p.Header = head.trimmed()
 		p.Body = body.trimmed()
 		p.Description = desc.String()

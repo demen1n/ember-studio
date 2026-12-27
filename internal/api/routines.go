@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/fb"
+	"github.com/demen1n/ember-studio/internal/fbtypes"
 	"github.com/demen1n/ember-studio/internal/history"
 	"github.com/demen1n/ember-studio/internal/meta"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
@@ -118,9 +120,14 @@ func (a *App) CompileRoutine(connID string, r meta.Routine, createHistory bool) 
 	}
 	defer func() { _ = att.Close() }()
 
+	all := stmts
+	if r.Kind == meta.KindTrigger {
+		all = append(slices.Clone(stmts), dropSecurity(sess.keptSecurity(ctx, name), name, stmts[0])...)
+	}
 	v := newVersionWriter(sess, r.Kind, name, stmts)
 	v.prepare(ctx, att, createHistory)
-	if part, err := runCompile(ctx, att, ddlChecker{conn: sess.conn, limit: ddlCheckLimit}, stmts, v.write); err != nil {
+	if part, err := runCompile(ctx, att, ddlChecker{conn: sess.conn, limit: ddlCheckLimit}, all, v.write); err != nil {
+		part = min(part, len(stmts)-1) // what follows the source belongs to its last part
 		if v.created || commitUnknown(err) {
 			a.reloadMeta(sess)
 		}
@@ -196,6 +203,43 @@ func compileStatements(r *meta.Routine) (stmts []string, heads []string, name st
 		heads = append(heads, "")
 	}
 	return stmts, heads, name, nil
+}
+
+// keptSecurity is SQL SECURITY of a trigger as the cache knows it.
+func (s *session) keptSecurity(ctx context.Context, trigger string) meta.Security {
+	sc := s.meta.Current(ctx)
+	if sc == nil {
+		return ""
+	}
+	for _, t := range sc.Triggers {
+		if t.Name == trigger {
+			return t.Security
+		}
+	}
+	return ""
+}
+
+// dropSecurity removes SQL SECURITY from a trigger when its new source has
+// none: CREATE OR ALTER TRIGGER would silently keep the old one, unlike that
+// of a procedure. ALTER TRIGGER names only what it changes: nothing to do.
+func dropSecurity(old meta.Security, name, source string) []string {
+	if old == "" {
+		return nil
+	}
+	first := true
+	for _, t := range sqlparse.Lex(source) {
+		if t.Kind == sqlparse.Space || t.Kind == sqlparse.Comment {
+			continue
+		}
+		if first && !t.Is("CREATE") || t.Is("SECURITY") {
+			return nil
+		}
+		if t.Is("AS") {
+			break
+		}
+		first = false
+	}
+	return []string{"ALTER TRIGGER " + fbtypes.QuoteIdent(name) + " DROP SQL SECURITY"}
 }
 
 // createdName finds the object name of CREATE [OR ALTER] PROCEDURE X,

@@ -152,6 +152,12 @@ func (s *Schema) createTable(t *Table, allConstraints bool) Statement {
 	case TableGTTDelete:
 		b.WriteString(" ON COMMIT DELETE ROWS")
 	}
+	if t.Security != "" {
+		if t.Kind == TableGTTPreserve || t.Kind == TableGTTDelete {
+			b.WriteString(",")
+		}
+		b.WriteString(" " + t.Security.SQL())
+	}
 	return stmt("%s", b.String())
 }
 

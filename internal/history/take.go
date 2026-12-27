@@ -168,11 +168,29 @@ func (h *head) trigger(f *meta.TriggerForm) bool {
 			}
 		case h.peek().Is("BEFORE") || h.peek().Is("AFTER"):
 			h.phase(f)
-		default: // AS, SQL SECURITY or EXTERNAL
-			return h.peek().Is("AS") || h.peek().Is("SQL") || h.peek().Is("EXTERNAL")
+		case h.accept("SQL"):
+			if !h.security(f) {
+				return false
+			}
+		default: // AS or EXTERNAL
+			return h.peek().Is("AS") || h.peek().Is("EXTERNAL")
 		}
 	}
 	return true
+}
+
+// security reads what follows SQL: SECURITY and whose.
+func (h *head) security(f *meta.TriggerForm) bool {
+	if !h.accept("SECURITY") {
+		return false
+	}
+	for _, sec := range []meta.Security{meta.Definer, meta.Invoker} {
+		if h.accept(string(sec)) {
+			f.Security = sec
+			return true
+		}
+	}
+	return false
 }
 
 func (h *head) table(f *meta.TriggerForm) bool {

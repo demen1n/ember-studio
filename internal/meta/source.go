@@ -26,6 +26,9 @@ type TriggerForm struct {
 	Active   bool        `json:"active"`
 	Type     TriggerType `json:"type"`
 	Position int         `json:"position"`
+	// Security is DEFINER, INVOKER or empty; the server keeps the old one
+	// when CREATE OR ALTER names none.
+	Security Security `json:"security"`
 }
 
 // Routine is the editable source of a procedure, function, package or
@@ -93,7 +96,7 @@ func (s *Schema) triggerSource(t *Trigger) ([]SourcePart, *TriggerForm, bool) {
 	if typ.Events == nil {
 		typ.Events = []string{} // JSON [] for the frontend
 	}
-	form := &TriggerForm{Name: t.Name, Table: t.Table, Active: !t.Inactive, Type: typ, Position: t.Position}
+	form := &TriggerForm{Name: t.Name, Table: t.Table, Active: !t.Inactive, Type: typ, Position: t.Position, Security: t.Security}
 	return []SourcePart{{Title: "Тело", SQL: t.Source}}, form, t.System
 }
 
@@ -103,7 +106,7 @@ func packageParts(p *Package) []SourcePart {
 		body = "BEGIN\nEND"
 	}
 	return []SourcePart{
-		{Title: "Заголовок", SQL: fmt.Sprintf("CREATE OR ALTER PACKAGE %s\nAS\n%s", q(p.Name), p.Header)},
+		{Title: "Заголовок", SQL: fmt.Sprintf("CREATE OR ALTER PACKAGE %s\nAS\n%s", q(p.Name)+p.Security.line(), p.Header)},
 		{Title: "Тело", SQL: fmt.Sprintf("RECREATE PACKAGE BODY %s\nAS\n%s", q(p.Name), body)},
 	}
 }
@@ -117,6 +120,9 @@ func TriggerHeader(f TriggerForm) (string, error) {
 	if err := checkTrigger(f); err != nil {
 		return "", err
 	}
+	if f.Security != "" && f.Security != Definer && f.Security != Invoker {
+		return "", fmt.Errorf("unknown SQL SECURITY %q", f.Security)
+	}
 	t := f.Type
 	var b strings.Builder
 	b.WriteString("CREATE OR ALTER TRIGGER " + q(f.Name))
@@ -128,7 +134,7 @@ func TriggerHeader(f TriggerForm) (string, error) {
 	} else {
 		b.WriteString("\nINACTIVE ")
 	}
-	b.WriteString(t.SQL() + " POSITION " + strconv.Itoa(f.Position) + "\n")
+	b.WriteString(t.SQL() + " POSITION " + strconv.Itoa(f.Position) + f.Security.line() + "\n")
 	return b.String(), nil
 }
 

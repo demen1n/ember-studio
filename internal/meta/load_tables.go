@@ -25,7 +25,7 @@ func (l *loader) loadRelations(ctx context.Context, s *Schema) error {
 
 	err := l.each(ctx, `select trim(rdb$relation_name), coalesce(rdb$relation_type, 0), rdb$view_blr is not null,
        `+l.body("rdb$view_source", sourceChars)+`, trim(rdb$external_file),
-       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0)
+       `+l.text("rdb$description", shortChars)+`, coalesce(rdb$system_flag, 0), `+l.security()+`
   from rdb$relations`, func(r *sql.Rows) error {
 		var (
 			name            string
@@ -33,8 +33,10 @@ func (l *loader) loadRelations(ctx context.Context, s *Schema) error {
 			isView          bool
 			ext             sql.NullString
 			src, desc       blobText
+			definer         sql.NullBool
 		)
-		if err := r.Scan(&name, &relType, &isView, &src.short, &src.long, &ext, &desc.short, &desc.long, &system); err != nil {
+		if err := r.Scan(&name, &relType, &isView, &src.short, &src.long, &ext, &desc.short, &desc.long, &system,
+			&definer); err != nil {
 			return err
 		}
 
@@ -45,7 +47,7 @@ func (l *loader) loadRelations(ctx context.Context, s *Schema) error {
 			return nil
 		}
 
-		t := &Table{Name: name, ExternalFile: ext.String, Description: desc.String(), System: system != 0}
+		t := &Table{Name: name, ExternalFile: ext.String, Description: desc.String(), System: system != 0, Security: securityOf(definer)}
 		switch {
 		case relType == relGTTPreserve:
 			t.Kind = TableGTTPreserve
