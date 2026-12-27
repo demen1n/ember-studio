@@ -4,6 +4,8 @@ import { Splitter } from '../../shared/Splitter';
 import { useStoredSize } from '../../shared/useStoredSize';
 import type { api } from '../../wailsjs/go/models';
 import { DdlView } from '../object-editor/DdlView';
+import { switchObject } from '../object-actions/actions';
+import { useObjectActions } from '../object-actions/context';
 import { EditorGrid } from './EditorGrid';
 import { TriggerGroup } from './TriggerGroup';
 import { Icon } from '../../shared/Icon';
@@ -34,6 +36,7 @@ const groups = [
 // in the order they fire; a trigger on several events is in several groups.
 // The source of the selected one is below, editing is in the routine editor.
 export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
+  const ask = useObjectActions();
   const [selected, setSelected] = useState('');
   const [height, setHeight] = useStoredSize('te.trigger', 260, 80, 1200);
   const current = list.find((t) => t.name === selected);
@@ -84,6 +87,14 @@ export function TriggersTab({ connId, list, onOpen }: TriggersTabProps) {
                 }}
               >
                 Открыть в редакторе
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  ask(switchObject(connId, 'trigger', current.name, !current.active));
+                }}
+              >
+                {current.active ? 'Отключить…' : 'Включить…'}
               </button>
             </div>
             <div className="ddl">

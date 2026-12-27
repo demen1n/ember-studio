@@ -1,7 +1,7 @@
 import type { BackendOptions } from './backend';
 
 // installJobs adds to the mock backend what runs for some time and reports,
-// changes of tables and exports, and the procedure P_RECALC and the view V_GOODS. Like installBackend it runs in the page and uses nothing from outside.
+// changes of tables and exports, and the procedure P_RECALC, the view V_GOODS and the cards of small objects. Like installBackend it runs in the page and uses nothing from outside.
 export function installJobs(options: BackendOptions) {
   let runs = 0;
   const plan = (steps: boolean) => ({
@@ -19,6 +19,10 @@ export function installJobs(options: BackendOptions) {
     server: null,
   });
   let stop: (() => void) | undefined;
+  const objectPlan = (sql: string) => ({
+    plan: { statements: [{ sql, danger: '' }], blocked: [], warnings: [], steps: false },
+    script: `${sql};\n`,
+  });
   const routine = {
     kind: 'procedure',
     name: 'P_RECALC',
@@ -36,6 +40,32 @@ export function installJobs(options: BackendOptions) {
     stamp: '1',
   };
   window.e2eJobs = {
+    Grants: () => ({
+      rows: [
+        {
+          kind: 'role',
+          grantee: 'R_READ',
+          privileges: ['SELECT'],
+          option: false,
+          grantors: ['SYSDBA'],
+        },
+      ],
+      script: 'GRANT SELECT ON GOODS TO ROLE R_READ;\n',
+      allowed: ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'REFERENCES'],
+    }),
+    ObjectCard: (_conn: string, kind: string) => ({
+      system: false,
+      value: kind === 'generator' ? '41' : '',
+      valueError: '',
+      message: kind === 'exception' ? 'Стоп' : '',
+      table: '',
+      active: true,
+      constraint: '',
+      statistics: null,
+    }),
+    PlanObject: (...args: string[]) => objectPlan(args.slice(1).join(' ')),
+    PlanGrant: () => objectPlan('GRANT'),
+    PlanRevoke: () => objectPlan('REVOKE'),
     OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),
     NewRoutine: () => ({ ...view, name: '', stamp: '' }),
     CheckRoutine: () => ({ changed: false, server: null }),

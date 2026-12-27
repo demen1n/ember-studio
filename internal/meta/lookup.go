@@ -129,6 +129,18 @@ func (s *Schema) View(name string) (*View, bool) {
 	return v, v != nil
 }
 
+// Trigger returns a trigger by name.
+func (s *Schema) Trigger(name string) (*Trigger, bool) {
+	x := s.trigger(name)
+	return x, x != nil
+}
+
+// Index returns an index by name.
+func (s *Schema) Index(name string) (*Index, bool) {
+	x := s.index(name)
+	return x, x != nil
+}
+
 // Procedure returns a procedure by name, not one of a package.
 func (s *Schema) Procedure(name string) (*Procedure, bool) {
 	p := s.procedure(name)

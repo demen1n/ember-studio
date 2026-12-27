@@ -18,19 +18,20 @@ import { ImportTarget } from '../import/ImportTarget';
 import { ImportWizard } from '../import/ImportWizard';
 import { ObjectView } from '../object-editor/ObjectView';
 import { ScriptDocView } from '../script-runner/ScriptDocView';
-import { StopScriptDialog } from '../script-runner/StopScriptDialog';
 import { SearchView } from '../search/SearchView';
 import { Palette } from '../palette/Palette';
 import { usePalette } from '../palette/usePalette';
 import { SqlDocView } from '../sql-editor/SqlDocView';
 import { commandEntries } from './commands';
-import { CloseTxDialog } from './CloseTxDialog';
-import { DiscardDialog } from './DiscardDialog';
 import { DocTabs } from './DocTabs';
 import { EmptyWorkspace } from './EmptyWorkspace';
 import type { LostTab } from './tabState';
 import { type Doc, docTitle, type Goto, useDocs } from './useDocs';
 import { useDocClose } from './useDocClose';
+import { ActionDialog } from '../object-actions/ActionDialog';
+import { ObjectActions } from '../object-actions/context';
+import { useActionHost } from '../object-actions/useActionHost';
+import { CloseDialogs } from './CloseDialogs';
 import { useExplorerActions } from './useExplorerActions';
 import { useVisits } from './useVisits';
 
@@ -73,13 +74,13 @@ export function Workspace(props: WorkspaceProps) {
   const { onOpenIn, onTabState } = props;
   const env = asEnv(connection.env);
   const docs = useDocs(connection.profileId);
+  const host = useActionHost(connection.id);
   const closing = useDocClose(connection.id, docs.docs, docs.close);
-  const { actions, error, clearError } = useExplorerActions(connection.id, docs);
+  const { actions, error, clearError } = useExplorerActions(connection.id, docs, host.ask);
   const active = docs.active;
   const [treeW, setTreeW] = useStoredSize('explorer', 280, 160, 800);
   const [treeOpen, setTreeOpen] = useStoredFlag('explorer', true);
   const asking = docs.docs.find((d) => d.id === closing.asking);
-  const stopping = docs.docs.find((d) => d.id === closing.stopping);
   const unclosed = docs.docs.find((d) => d.id === closing.failed);
   const [fileError, setFileError] = useState('');
   const [querySlot, setQuerySlot] = useState<HTMLElement | null>(null);
@@ -160,258 +161,236 @@ export function Workspace(props: WorkspaceProps) {
   const go = useVisits(!hidden, docs.docs, active, showTab, openObject);
 
   return (
-    <div className={`workspace env-${env}`} hidden={hidden}>
-      {docs.error && (
-        <div className="error-banner" onClick={docs.clearError} title="Скрыть">
-          {docs.error}
-        </div>
-      )}
-      {(error || fileError) && (
-        <div
-          className="error-banner"
-          onClick={() => {
-            clearError();
-            setFileError('');
-          }}
-        >
-          {error || fileError}
-        </div>
-      )}
-      {/* The dialog that asks shows the error itself. */}
-      {closing.error && !asking && unclosed && (
-        <div className="error-banner" role="alert" onClick={closing.clearError} title="Скрыть">
-          Вкладка «{docTitle(unclosed)}» не закрыта: {closing.error}
-        </div>
-      )}
-      <div className="workspace-body">
-        <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
-          <ConnectionList
-            connections={connections}
-            activeId={connection.id}
-            busyId={props.busyId}
-            uncommitted={props.uncommitted}
-            commands={props.commands}
+    <ObjectActions.Provider value={host.ask}>
+      <div className={`workspace env-${env}`} hidden={hidden}>
+        {docs.error && (
+          <div className="error-banner" onClick={docs.clearError} title="Скрыть">
+            {docs.error}
+          </div>
+        )}
+        {(error || fileError) && (
+          <div
+            className="error-banner"
+            onClick={() => {
+              clearError();
+              setFileError('');
+            }}
+          >
+            {error || fileError}
+          </div>
+        )}
+        {/* The dialog that asks shows the error itself. */}
+        {closing.error && !asking && unclosed && (
+          <div className="error-banner" role="alert" onClick={closing.clearError} title="Скрыть">
+            Вкладка «{docTitle(unclosed)}» не закрыта: {closing.error}
+          </div>
+        )}
+        <div className="workspace-body">
+          <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
+            <ConnectionList
+              connections={connections}
+              activeId={connection.id}
+              busyId={props.busyId}
+              uncommitted={props.uncommitted}
+              commands={props.commands}
+            />
+            <ErrorBoundary
+              key={gen}
+              where="explorer"
+              title="Дерево объектов не может быть показано"
+            >
+              {() => (
+                <ExplorerPanel
+                  connId={connection.id}
+                  profileId={connection.profileId}
+                  actions={actions}
+                />
+              )}
+            </ErrorBoundary>
+          </div>
+          <Splitter
+            size={treeW}
+            onResize={setTreeW}
+            collapsed={!treeOpen}
+            onToggle={() => {
+              setTreeOpen(!treeOpen);
+            }}
           />
-          <ErrorBoundary key={gen} where="explorer" title="Дерево объектов не может быть показано">
-            {() => (
-              <ExplorerPanel
-                connId={connection.id}
-                profileId={connection.profileId}
-                actions={actions}
-              />
-            )}
-          </ErrorBoundary>
-        </div>
-        <Splitter
-          size={treeW}
-          onResize={setTreeW}
-          collapsed={!treeOpen}
-          onToggle={() => {
-            setTreeOpen(!treeOpen);
-          }}
-        />
-        <div className="workspace-docs">
-          <DocTabs
-            docs={docs.docs}
-            activeId={active?.id}
-            prod={env === 'prod'}
-            losses={closing.losses}
-            onQuerySlot={setQuerySlot}
-            onSelect={showTab}
-            onClose={closing.request}
-            onNewSql={newSql}
-            onNewScript={newScript}
-            onOpenScript={openScriptFile}
-            onImport={newImport}
-          />
-          {docs.docs.map((d) => (
-            <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
-              {/* A restored tab reads nothing until it is shown; a script tells of its edits. */}
-              <Lazy needed={d.id === active?.id || d.type === 'script'}>
-                <ErrorBoundary
-                  where={d.type === 'object' ? `object ${d.kind}` : d.type}
-                  title="Вкладка не может быть показана"
-                  hint={crashHint[d.type]}
-                  onRestart={() => {
-                    closing.restarted(d.id);
-                  }}
-                >
-                  {(restarted) => (
-                    <Visible value={!hidden && d.id === active?.id}>
-                      {d.type === 'sql' && (
-                        <SqlDocView
-                          connId={connection.id}
-                          profileId={connection.profileId}
-                          connName={connection.name}
-                          prod={env === 'prod'}
-                          doc={d}
-                          tabSlot={d.id === active?.id ? querySlot : null}
-                          visible={!hidden && d.id === active?.id}
-                          focusSeq={focusSeq}
-                          initialTx={restarted ? closing.txOf(d.id) : undefined}
-                          onPatch={docs.patchSql}
-                          onTx={closing.onTx}
-                          onBusy={closing.onBusy}
-                          onOpenObject={docs.openObject}
-                        />
-                      )}
-                      {d.type === 'script' && (
-                        <ScriptDocView
-                          connId={connection.id}
-                          prod={env === 'prod'}
-                          doc={d}
-                          onChange={docs.patchScript}
-                          onOpenScript={docs.openScript}
-                          onDirty={closing.onEdited}
-                          onOpenObject={docs.openObject}
-                        />
-                      )}
-                      {d.type === 'import' && d.table === '' && (
-                        <ImportTarget
-                          connId={connection.id}
-                          onPick={(table) => {
-                            docs.setImportTable(d.id, table);
-                          }}
-                        />
-                      )}
-                      {d.type === 'import' && d.table !== '' && (
-                        <ImportWizard
-                          connId={connection.id}
-                          table={d.table}
-                          prod={env === 'prod'}
-                          onDirty={(dirty) => {
-                            closing.onEdited(d.id, dirty);
-                          }}
-                        />
-                      )}
-                      {d.type === 'search' && (
-                        <SearchView
-                          connId={connection.id}
-                          connections={connections}
-                          onOpen={(connId, kind, name, goto) => {
-                            if (connId === connection.id) openObject(kind, name, goto);
-                            else
-                              onOpenIn({
-                                connId,
-                                type: 'object',
-                                kind,
-                                name,
-                                goto,
-                                seq: Date.now(),
-                              });
-                          }}
-                        />
-                      )}
-                      {d.type === 'compare' && (
-                        <CompareView
-                          connId={connection.id}
-                          connections={connections}
-                          onOpenScript={(connId, name, text) => {
-                            onOpenIn({ connId, type: 'script', name, text, seq: Date.now() });
-                          }}
-                        />
-                      )}
-                      {d.type === 'monitor' && (
-                        <MonitorView
-                          connId={connection.id}
-                          prod={env === 'prod'}
-                          readOnly={connection.readOnly}
-                          visible={!hidden && d.id === active?.id}
-                        />
-                      )}
-                      {d.type === 'object' && (
-                        <ObjectView
-                          connId={connection.id}
-                          docId={d.id}
-                          kind={d.kind}
-                          name={d.name}
-                          goto={d.goto}
-                          prod={env === 'prod'}
-                          onOpenObject={docs.openObject}
-                          onImport={docs.openImport}
-                          onRunProcedure={actions.runProcedure}
-                          onRenamed={docs.renameObject}
-                          onDirty={closing.onEdited}
-                          onClose={docs.close}
-                        />
-                      )}
-                    </Visible>
-                  )}
-                </ErrorBoundary>
-              </Lazy>
-            </div>
-          ))}
-          {docs.loaded && !active && (
-            <EmptyWorkspace
+          <div className="workspace-docs">
+            <DocTabs
+              docs={docs.docs}
+              activeId={active?.id}
+              prod={env === 'prod'}
+              losses={closing.losses}
+              onQuerySlot={setQuerySlot}
+              onSelect={showTab}
+              onClose={closing.request}
               onNewSql={newSql}
               onNewScript={newScript}
               onOpenScript={openScriptFile}
               onImport={newImport}
-              onSearch={openSearch}
             />
-          )}
+            {docs.docs.map((d) => (
+              <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
+                {/* A restored tab reads nothing until it is shown; a script tells of its edits. */}
+                <Lazy needed={d.id === active?.id || d.type === 'script'}>
+                  <ErrorBoundary
+                    where={d.type === 'object' ? `object ${d.kind}` : d.type}
+                    title="Вкладка не может быть показана"
+                    hint={crashHint[d.type]}
+                    onRestart={() => {
+                      closing.restarted(d.id);
+                    }}
+                  >
+                    {(restarted) => (
+                      <Visible value={!hidden && d.id === active?.id}>
+                        {d.type === 'sql' && (
+                          <SqlDocView
+                            connId={connection.id}
+                            profileId={connection.profileId}
+                            connName={connection.name}
+                            prod={env === 'prod'}
+                            doc={d}
+                            tabSlot={d.id === active?.id ? querySlot : null}
+                            visible={!hidden && d.id === active?.id}
+                            focusSeq={focusSeq}
+                            initialTx={restarted ? closing.txOf(d.id) : undefined}
+                            onPatch={docs.patchSql}
+                            onTx={closing.onTx}
+                            onBusy={closing.onBusy}
+                            onOpenObject={docs.openObject}
+                          />
+                        )}
+                        {d.type === 'script' && (
+                          <ScriptDocView
+                            connId={connection.id}
+                            prod={env === 'prod'}
+                            doc={d}
+                            onChange={docs.patchScript}
+                            onOpenScript={docs.openScript}
+                            onDirty={closing.onEdited}
+                            onOpenObject={docs.openObject}
+                          />
+                        )}
+                        {d.type === 'import' && d.table === '' && (
+                          <ImportTarget
+                            connId={connection.id}
+                            onPick={(table) => {
+                              docs.setImportTable(d.id, table);
+                            }}
+                          />
+                        )}
+                        {d.type === 'import' && d.table !== '' && (
+                          <ImportWizard
+                            connId={connection.id}
+                            table={d.table}
+                            prod={env === 'prod'}
+                            onDirty={(dirty) => {
+                              closing.onEdited(d.id, dirty);
+                            }}
+                          />
+                        )}
+                        {d.type === 'search' && (
+                          <SearchView
+                            connId={connection.id}
+                            connections={connections}
+                            onOpen={(connId, kind, name, goto) => {
+                              if (connId === connection.id) openObject(kind, name, goto);
+                              else
+                                onOpenIn({
+                                  connId,
+                                  type: 'object',
+                                  kind,
+                                  name,
+                                  goto,
+                                  seq: Date.now(),
+                                });
+                            }}
+                          />
+                        )}
+                        {d.type === 'compare' && (
+                          <CompareView
+                            connId={connection.id}
+                            connections={connections}
+                            onOpenScript={(connId, name, text) => {
+                              onOpenIn({ connId, type: 'script', name, text, seq: Date.now() });
+                            }}
+                          />
+                        )}
+                        {d.type === 'monitor' && (
+                          <MonitorView
+                            connId={connection.id}
+                            prod={env === 'prod'}
+                            readOnly={connection.readOnly}
+                            visible={!hidden && d.id === active?.id}
+                          />
+                        )}
+                        {d.type === 'object' && (
+                          <ObjectView
+                            connId={connection.id}
+                            docId={d.id}
+                            kind={d.kind}
+                            name={d.name}
+                            goto={d.goto}
+                            prod={env === 'prod'}
+                            onOpenObject={docs.openObject}
+                            onImport={docs.openImport}
+                            onRunProcedure={actions.runProcedure}
+                            onRenamed={docs.renameObject}
+                            onDirty={closing.onEdited}
+                            onClose={docs.close}
+                          />
+                        )}
+                      </Visible>
+                    )}
+                  </ErrorBoundary>
+                </Lazy>
+              </div>
+            ))}
+            {docs.loaded && !active && (
+              <EmptyWorkspace
+                onNewSql={newSql}
+                onNewScript={newScript}
+                onOpenScript={openScriptFile}
+                onImport={newImport}
+                onSearch={openSearch}
+              />
+            )}
+          </div>
         </div>
+        {palette.start !== undefined && (
+          <Palette
+            connId={connection.id}
+            profileId={connection.profileId}
+            start={palette.start}
+            commands={commandEntries(
+              connection,
+              connections,
+              docs.docs,
+              props.busyId === connection.id,
+              {
+                newSql,
+                newScript,
+                openScript: openScriptFile,
+                importData: newImport,
+                go,
+                snippets: props.onSnippets,
+                settings: props.onSettings,
+                logs: props.onLogs,
+                statistics: () => {
+                  actions.statistics('index', '');
+                },
+                showTab,
+              },
+              props.commands,
+            )}
+            onOpenObject={openObject}
+            onClose={palette.close}
+          />
+        )}
+        <CloseDialogs closing={closing} docs={docs.docs} />
+        <ActionDialog host={host} prod={env === 'prod'} />
       </div>
-      {(asking?.type === 'object' || asking?.type === 'script' || asking?.type === 'import') && (
-        <DiscardDialog
-          title={docTitle(asking)}
-          message={
-            asking.type === 'import'
-              ? 'Идёт загрузка: она будет остановлена, незафиксированная пачка отменена.'
-              : asking.type === 'script'
-                ? 'Скрипт не сохранён в файл, изменения пропадут.'
-                : asking.kind === 'table'
-                  ? 'Изменения таблицы не применены и пропадут.'
-                  : 'Изменения не скомпилированы и пропадут.'
-          }
-          onDiscard={closing.discard}
-          onCancel={closing.cancel}
-        />
-      )}
-      {palette.start !== undefined && (
-        <Palette
-          connId={connection.id}
-          profileId={connection.profileId}
-          start={palette.start}
-          commands={commandEntries(
-            connection,
-            connections,
-            docs.docs,
-            props.busyId === connection.id,
-            {
-              newSql,
-              newScript,
-              openScript: openScriptFile,
-              importData: newImport,
-              go,
-              snippets: props.onSnippets,
-              settings: props.onSettings,
-              logs: props.onLogs,
-              showTab,
-            },
-            props.commands,
-          )}
-          onOpenObject={openObject}
-          onClose={palette.close}
-        />
-      )}
-      {stopping && (
-        <StopScriptDialog
-          title={docTitle(stopping)}
-          query={closing.stoppingQuery}
-          onStop={closing.acceptStop}
-          onCancel={closing.cancelStop}
-        />
-      )}
-      {asking?.type === 'sql' && (
-        <CloseTxDialog
-          title={docTitle(asking)}
-          error={closing.error}
-          onCommit={closing.commit}
-          onRollback={closing.rollback}
-          onCancel={closing.cancel}
-        />
-      )}
-    </div>
+    </ObjectActions.Provider>
   );
 }

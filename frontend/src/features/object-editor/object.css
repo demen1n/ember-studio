@@ -28,3 +28,40 @@
 .grants-grid :is(td, th):first-child {
   padding-left: var(--s-12);
 }
+
+.object-card > .toolbar {
+  padding: 0 var(--s-12) var(--s-6);
+}
+
+.generator-value {
+  user-select: text;
+}
+
+.exception-head {
+  align-items: flex-start;
+}
+
+.exception-head textarea {
+  flex: 1;
+  font: inherit;
+  resize: vertical;
+}
+
+.grant-form {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--s-6) var(--s-12);
+}
+
+.grant-options .check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-6);
+}
+
+.grant-privileges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-6) var(--s-12);
+}

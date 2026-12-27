@@ -12,6 +12,7 @@ export interface WorkspaceCommands {
   snippets: () => void;
   settings: () => void;
   logs: () => void;
+  statistics: () => void; // of all indices
   showTab: (id: string) => void;
 }
 
@@ -57,6 +58,7 @@ export function commandEntries(
       .filter((i) => !i.disabled)
       .map((i) => c(i.label, i.onClick, conn.name, i.hint)),
     c('Подключиться к базе…', conns.connectNew),
+    c('Пересчитать статистику всех индексов…', cmd.statistics, conn.name),
     c('Сниппеты…', cmd.snippets),
     c('Настройки', cmd.settings),
     c('Открыть папку с логами', cmd.logs),

@@ -194,6 +194,10 @@ export function NewTable() {
   return window['go']['api']['App']['NewTable']();
 }
 
+export function ObjectCard(arg1, arg2, arg3) {
+  return window['go']['api']['App']['ObjectCard'](arg1, arg2, arg3);
+}
+
 export function ObjectDDL(arg1, arg2, arg3) {
   return window['go']['api']['App']['ObjectDDL'](arg1, arg2, arg3);
 }
@@ -242,8 +246,20 @@ export function PlanDropTable(arg1, arg2) {
   return window['go']['api']['App']['PlanDropTable'](arg1, arg2);
 }
 
+export function PlanGrant(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['PlanGrant'](arg1, arg2, arg3, arg4);
+}
+
+export function PlanObject(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['api']['App']['PlanObject'](arg1, arg2, arg3, arg4, arg5);
+}
+
 export function PlanRestore(arg1, arg2, arg3) {
   return window['go']['api']['App']['PlanRestore'](arg1, arg2, arg3);
+}
+
+export function PlanRevoke(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['api']['App']['PlanRevoke'](arg1, arg2, arg3, arg4, arg5, arg6);
 }
 
 export function PlanRun(arg1, arg2, arg3, arg4) {

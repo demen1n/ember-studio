@@ -13,6 +13,8 @@ export interface ExplorerActions {
   openData: (kind: string, name: string) => void;
   importData: (kind: string, name: string) => void; // load a file into a table
   runProcedure: (name: string) => void; // opens its call
+  switchObject: (kind: string, name: string, on: boolean) => void; // a trigger, an index
+  statistics: (kind: 'index' | 'table', name: string) => void; // '' for the database
   createScript: (kind: string, name: string) => void;
   dropScript: (kind: string, name: string) => void;
   copyName: (name: string) => void;
@@ -46,6 +48,11 @@ const creatable: Record<string, string> = {
   function: 'Создать функцию',
   package: 'Создать пакет',
   trigger: 'Создать триггер',
+  generator: 'Создать генератор',
+  exception: 'Создать исключение',
+  domain: 'Создать домен',
+  role: 'Создать роль',
+  index: 'Создать индекс',
 };
 
 export function ExplorerTree(props: ExplorerTreeProps) {
@@ -75,9 +82,35 @@ export function ExplorerTree(props: ExplorerTreeProps) {
         ]
       : [];
 
+  const statisticsItem = (kind: 'index' | 'table', name: string): MenuItem[] => [
+    {
+      label: name ? 'Пересчитать статистику…' : 'Пересчитать статистику всех…',
+      onClick: () => {
+        actions.statistics(kind, name);
+      },
+    },
+  ];
+  const switchItem = (kind: string, it: api.ExplorerItem): MenuItem[] =>
+    it.system
+      ? []
+      : [
+          {
+            label: it.inactive ? 'Включить…' : 'Отключить…',
+            onClick: () => {
+              actions.switchObject(kind, it.name, it.inactive);
+            },
+          },
+        ];
+
   const menuItems = (m: Menu): MenuItem[] => {
     const it = m.item;
-    if (!it) return [...createItem(m.kind), { label: 'Обновить', onClick: actions.refresh }];
+    if (!it) {
+      return [
+        ...createItem(m.kind),
+        ...(m.kind === 'index' ? statisticsItem('index', '') : []),
+        { label: 'Обновить', onClick: actions.refresh },
+      ];
+    }
     return [
       ...(m.kind === 'procedure'
         ? [
@@ -105,6 +138,10 @@ export function ExplorerTree(props: ExplorerTreeProps) {
               },
             },
           ]
+        : []),
+      ...(m.kind === 'trigger' || m.kind === 'index' ? switchItem(m.kind, it) : []),
+      ...((m.kind === 'index' || m.kind === 'table') && !it.system
+        ? statisticsItem(m.kind, it.name)
         : []),
       {
         label: 'Скрипт CREATE',
