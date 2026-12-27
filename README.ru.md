@@ -117,7 +117,10 @@ SQL и подтверждение; на профиле `prod` программа
 
 - **Windows 10/11 x64:** установщик или zip с переносным `ember-studio.exe`.
   Сборки пока не подписаны, SmartScreen может переспросить: «Подробнее →
-  Выполнить в любом случае».
+  Выполнить в любом случае». Нужен WebView2, в Windows 11 он уже есть. Если
+  его нет, установщик скачает его сам; без интернета сначала поставьте
+  автономный *Evergreen Standalone Installer* с
+  [сайта Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/).
 - **macOS (Apple Silicon и Intel):** распаковать и перенести
   `Ember Studio.app` в «Программы». Приложение не нотаризовано, перед первым
   запуском:

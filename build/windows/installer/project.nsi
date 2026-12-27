@@ -83,14 +83,48 @@ OutFile "..\..\bin\${INFO_PROJECTNAME}-${ARCH}-installer.exe" # Name of the inst
 !endif # Default installing folder ($PROGRAMFILES is Program Files folder).
 ShowInstDetails show # This will always show the installation details.
 
+# The page has the standalone WebView2 installer, which works offline.
+!define WEBVIEW2_URL "https://developer.microsoft.com/microsoft-edge/webview2/"
+!define WEBVIEW2_CLIENT "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+
+Var defaultDir
+
 Function .onInit
    !insertmacro wails.checkArchitecture
+
+   # An update goes where the program is, unless /D= names another folder.
+   # Earlier versions kept the folder only as the path of the icon.
+   StrCpy $defaultDir "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
+   ${If} $INSTDIR == $defaultDir
+      SetRegView 64
+      ReadRegStr $0 HKLM "${UNINST_KEY}" "DisplayIcon"
+      ${If} $0 != ""
+      ${AndIf} ${FileExists} "$0"
+         ${GetParent} "$0" $INSTDIR
+      ${EndIf}
+   ${EndIf}
+FunctionEnd
+
+# The bootstrapper downloads WebView2: without the internet it fails silently.
+Function checkWebView2
+   SetRegView 64
+   ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\${WEBVIEW2_CLIENT}" "pv"
+   ${If} $0 == ""
+   ${OrIf} $0 == "0.0.0.0"
+      ReadRegStr $0 HKCU "Software\${WEBVIEW2_CLIENT}" "pv"
+   ${EndIf}
+   ${If} $0 == ""
+   ${OrIf} $0 == "0.0.0.0"
+      DetailPrint "WebView2 Runtime was not installed. Get the standalone installer: ${WEBVIEW2_URL}"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "WebView2 Runtime could not be installed, and ${INFO_PRODUCTNAME} does not start without it.$\r$\n$\r$\nDownload the Evergreen Standalone Installer and run it on this computer:$\r$\n${WEBVIEW2_URL}" /SD IDOK
+   ${EndIf}
 FunctionEnd
 
 Section
     !insertmacro wails.setShellContext
 
     !insertmacro wails.webview2runtime
+    Call checkWebView2
 
     SetOutPath $INSTDIR
 
@@ -110,9 +144,22 @@ SectionEnd
 Section "uninstall"
     !insertmacro wails.setShellContext
 
-    RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # Remove the WebView2 DataPath
+    # The program is running: stop before anything is removed.
+    Delete "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    ${If} ${FileExists} "$INSTDIR\${PRODUCT_EXECUTABLE}"
+        SetErrorLevel 2
+        MessageBox MB_OK|MB_ICONSTOP "${INFO_PRODUCTNAME} is running. Close it and uninstall again." /SD IDOK
+        Abort "${INFO_PRODUCTNAME} is running."
+    ${EndIf}
 
-    RMDir /r $INSTDIR
+    # Only files of the program: the user picks the folder, and it may hold
+    # others. Keep the list the same as in the install section.
+    Delete "$INSTDIR\LICENSE"
+    Delete "$INSTDIR\THIRD_PARTY_NOTICES.txt"
+
+    SetShellVarContext current
+    RMDir /r "$AppData\${PRODUCT_EXECUTABLE}" # the cache of WebView2, by user
+    !insertmacro wails.setShellContext
 
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"
     Delete "$DESKTOP\${INFO_PRODUCTNAME}.lnk"
@@ -121,4 +168,11 @@ Section "uninstall"
     !insertmacro wails.unassociateCustomProtocols
 
     !insertmacro wails.deleteUninstaller
+
+    # Without /r a folder goes only when it is empty.
+    SetOutPath "$TEMP"
+    RMDir "$INSTDIR"
+    ${If} $INSTDIR == "$PROGRAMFILES64\${INFO_COMPANYNAME}\${INFO_PRODUCTNAME}"
+        RMDir "$PROGRAMFILES64\${INFO_COMPANYNAME}"
+    ${EndIf}
 SectionEnd

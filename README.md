@@ -117,7 +117,10 @@ Download the build for your system from
 
 - **Windows 10/11 x64:** the installer, or the zip with a portable
   `ember-studio.exe`. The builds are not signed yet, so SmartScreen may ask
-  for confirmation: *More info → Run anyway*.
+  for confirmation: *More info → Run anyway*. The program needs WebView2,
+  which Windows 11 has. The installer downloads it when it is missing; without
+  internet access run the *Evergreen Standalone Installer* from
+  [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) first.
 - **macOS (Apple Silicon and Intel):** unzip and move `Ember Studio.app`
   to Applications. The app is not notarized, so on first start run
   `xattr -dr com.apple.quarantine "/Applications/Ember Studio.app"`.
