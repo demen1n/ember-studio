@@ -13,6 +13,7 @@ interface ObjectViewProps {
   prod: boolean;
   onOpenObject: (kind: string, name: string) => void;
   onImport: (table: string) => void;
+  onRunProcedure: (name: string) => void;
   onRenamed: (docId: string, name: string) => void;
   onDirty: (docId: string, dirty: boolean) => void;
   onClose: (docId: string) => void;
@@ -30,6 +31,7 @@ export function ObjectView(props: ObjectViewProps) {
     prod,
     onOpenObject,
     onImport,
+    onRunProcedure,
     onRenamed,
     onDirty,
     onClose,
@@ -68,6 +70,7 @@ export function ObjectView(props: ObjectViewProps) {
         name={name}
         goto={goto}
         onOpenObject={onOpenObject}
+        onRunProcedure={onRunProcedure}
         onRenamed={(n) => {
           onRenamed(docId, n);
         }}

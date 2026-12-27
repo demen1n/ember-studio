@@ -272,7 +272,7 @@ export function installBackend(options: BackendOptions) {
       sql: text,
       start: 0,
       end: text.length,
-      params: [],
+      params: text.includes(':ID') ? ['ID'] : [],
       error: text.trim() ? '' : 'Нет оператора под курсором',
     }),
     Execute: (_conn: string, docId: string, sql: string) => {

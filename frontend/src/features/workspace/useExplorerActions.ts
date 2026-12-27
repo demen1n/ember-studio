@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { DropDDL, ObjectDDL, SelectQuery } from '../../wailsjs/go/api/App';
+import { DropDDL, ObjectDDL, ProcedureCall, SelectQuery } from '../../wailsjs/go/api/App';
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 import { errorText } from '../../shared/errors';
 import type { ExplorerActions } from '../explorer/ExplorerTree';
@@ -37,6 +37,15 @@ export function useExplorerActions(connId: string, docs: Docs) {
       },
       importData: (_kind, name) => {
         docs.openImport(name);
+      },
+      // Without parameters to ask for there would be no way back: the call
+      // waits for F9.
+      runProcedure: (name) => {
+        run(
+          ProcedureCall(connId, name).then(({ sql, asks }) => {
+            docs.openSql(name, sql, asks);
+          }),
+        );
       },
       createScript: (kind, name) => {
         run(

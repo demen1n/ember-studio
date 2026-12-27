@@ -122,6 +122,8 @@ export function OpenScriptFile():Promise<api.ScriptFile>;
 
 export function OpenTable(arg1:string,arg2:string):Promise<ddl.Table>;
 
+export function ParamHints(arg1:string,arg2:string):Promise<Array<api.ParamHint>>;
+
 export function PasteImport():Promise<importer.FileOptions>;
 
 export function PickImportFile():Promise<importer.FileOptions>;
@@ -141,6 +143,8 @@ export function PlanTableAction(arg1:string,arg2:string,arg3:string):Promise<api
 export function PrepareScript(arg1:string):Promise<api.ScriptPlan>;
 
 export function PreviewImport(arg1:importer.FileOptions):Promise<importer.Preview>;
+
+export function ProcedureCall(arg1:string,arg2:string):Promise<api.Call>;
 
 export function Profiles():Promise<Array<api.Profile>>;
 

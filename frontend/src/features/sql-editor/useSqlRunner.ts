@@ -6,6 +6,7 @@ import {
   Execute,
   Export,
   Fetch,
+  ParamHints,
   PlanRun,
   Rollback,
 } from '../../wailsjs/go/api/App';
@@ -18,7 +19,11 @@ import { clearMarkers, markError, selectionOffsets } from './markers';
 import type { CodeEditor } from './SqlEditor';
 
 export type ParamValues = Record<string, string | null>;
-export type AskParams = (names: string[], last: ParamValues) => Promise<ParamValues | null>;
+export type AskParams = (
+  names: string[],
+  last: ParamValues,
+  hints: api.ParamHint[],
+) => Promise<ParamValues | null>;
 
 export interface ShownResult {
   key: number; // new grid per result
@@ -76,7 +81,9 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       }
       let params: ParamValues = {};
       if (plan.params.length > 0) {
-        const values = await ask(plan.params, paramValues.current);
+        // Types are a help: without them the values are asked for all the same.
+        const hints = await ParamHints(connId, plan.sql).catch(() => []);
+        const values = await ask(plan.params, paramValues.current, hints);
         if (!values) {
           return;
         }

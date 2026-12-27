@@ -7,6 +7,7 @@ import { useScriptRun } from '../script-runner/useScriptRun';
 import { AnalysisPanel } from './AnalysisPanel';
 import { EndTxDialog } from './EndTxDialog';
 import { useTxKeys } from '../../shared/useTxKeys';
+import type { api } from '../../wailsjs/go/models';
 import { HistoryView } from './HistoryView';
 import { clearMarkers, markError, selectRange } from './markers';
 import { ParamsDialog } from './ParamsDialog';
@@ -44,6 +45,7 @@ interface QueryTabViewProps {
 interface ParamsRequest {
   names: string[];
   initial: ParamValues;
+  hints: api.ParamHint[];
   resolve: (v: ParamValues | null) => void;
 }
 
@@ -152,9 +154,9 @@ export function QueryTabView({
   }, [tab, runs, runner.lastSql, planView, detailed, loadPlan]);
 
   const askParams = useCallback<AskParams>(
-    (names, initial) =>
+    (names, initial, hints) =>
       new Promise((resolve) => {
-        setAsk({ names, initial, resolve });
+        setAsk({ names, initial, hints, resolve });
       }),
     [],
   );
@@ -352,6 +354,7 @@ export function QueryTabView({
         <ParamsDialog
           names={ask.names}
           initial={ask.initial}
+          hints={ask.hints}
           onSubmit={(v) => {
             setAsk(undefined);
             ask.resolve(v);

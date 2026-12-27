@@ -129,6 +129,12 @@ func (s *Schema) View(name string) (*View, bool) {
 	return v, v != nil
 }
 
+// Procedure returns a procedure by name, not one of a package.
+func (s *Schema) Procedure(name string) (*Procedure, bool) {
+	p := s.procedure(name)
+	return p, p != nil
+}
+
 // Function returns a function, PSQL or a legacy UDF, by name.
 func (s *Schema) Function(name string) (*Function, bool) {
 	f := s.function(name)

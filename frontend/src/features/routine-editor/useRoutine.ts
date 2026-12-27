@@ -102,6 +102,10 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
     setStatus({ kind: 'error', text: errorText(e) });
   };
 
+  const warn = useCallback((text: string) => {
+    setStatus({ kind: 'warn', text });
+  }, []);
+
   const compileNow = useCallback(
     (createHistory: boolean) => {
       if (!base) return;
@@ -224,6 +228,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
       if (v.trigger && !asText) setForm(meta.TriggerForm.createFrom(v.trigger));
       setStatus({ kind: 'ok', text: 'Версия взята в редактор, на сервере ничего не изменилось' });
     },
+    warn,
     cancelReview: () => {
       setReview(undefined);
     },

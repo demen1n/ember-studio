@@ -1,10 +1,11 @@
 import { LoadError } from '../../shared/LoadError';
 import { Tabs } from '../../shared/Tabs';
 import { EmptyState } from '../../shared/EmptyState';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
+import { useRunKeys } from '../sql-editor/useRunKeys';
 import type { Goto } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
 import { GrantsView } from '../object-editor/GrantsView';
@@ -22,18 +23,22 @@ interface RoutineEditorProps {
   name: string; // '' for a new object
   goto?: Goto; // a place to show, e.g. a search hit
   onOpenObject: (kind: string, name: string) => void;
+  onRunProcedure: (name: string) => void;
   onRenamed: (name: string) => void;
   onDirty: (dirty: boolean) => void;
 }
 
+const noop = () => undefined;
 const depsTab = -1;
 const grantsTab = -3;
 const historyTab = -2;
 
 // RoutineEditor edits and compiles a procedure, function, package or trigger.
 export function RoutineEditor(props: RoutineEditorProps) {
-  const { connId, docId, kind, name, goto, onOpenObject, onRenamed, onDirty } = props;
+  const { connId, docId, kind, name, goto, onOpenObject, onRunProcedure, onRenamed, onDirty } =
+    props;
   const [tab, setTab] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
   const editors = useRef<CodeEditor[]>([]);
   const events = useMemo<RoutineEvents>(
     () => ({
@@ -82,12 +87,25 @@ export function RoutineEditor(props: RoutineEditorProps) {
     };
   }, [goto, loaded]);
 
+  // The server runs its own version, not the text on the screen.
+  const { base: saved, dirty, warn } = r;
+  const runnable = kind === 'procedure';
+  const runProcedure = useCallback(() => {
+    if (!saved) return;
+    if (dirty || !saved.name) {
+      warn('Сначала скомпилируйте: на сервере ещё нет этого текста');
+      return;
+    }
+    onRunProcedure(saved.name);
+  }, [saved, dirty, warn, onRunProcedure]);
+  useRunKeys(root, runnable && !r.review, runProcedure, noop);
+
   if (r.loadError) return <LoadError error={r.loadError} onRetry={r.retry} />;
   const base = r.base;
   if (!base) return <EmptyState />;
 
   return (
-    <div className="routine-editor">
+    <div className="routine-editor" ref={root}>
       <div className="toolbar routine-toolbar">
         {base.readOnly ? (
           <span className="muted">Только просмотр</span>
@@ -100,6 +118,11 @@ export function RoutineEditor(props: RoutineEditorProps) {
             title="Ctrl+F9"
           >
             Компилировать
+          </button>
+        )}
+        {runnable && (
+          <button type="button" disabled={r.busy} onClick={runProcedure} title="F9">
+            Выполнить…
           </button>
         )}
         {base.trigger && (
@@ -147,6 +170,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
               onChange={(v) => {
                 r.setPart(i, v);
               }}
+              onRun={runnable ? runProcedure : undefined}
               onCompile={r.startCompile}
               onOpenObject={onOpenObject}
               onMount={(ed) => {
