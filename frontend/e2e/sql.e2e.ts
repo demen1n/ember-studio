@@ -58,13 +58,13 @@ test('closing an editor with changes asks what to do with them', async ({ studio
   await close.click();
   const question = studio.dialog('Закрыть «SQL»?');
   await question.getByRole('button', { name: 'Отмена' }).click();
-  expect(await studio.calls('CloseDoc')).toHaveLength(0);
+  expect(await studio.calls('AbortDoc')).toHaveLength(0);
 
   await close.click();
   await question.getByRole('button', { name: 'Rollback' }).click();
   await expect(question).toBeHidden();
-  const [closed] = await studio.calls('CloseDoc');
-  expect(closed?.args[2]).toBe(false);
+  expect(await studio.calls('AbortDoc')).toHaveLength(1);
+  expect(await studio.calls('CloseDoc')).toHaveLength(0); // it would commit
 });
 
 test('a lost connection tells that the changes are gone', async ({ studio }) => {

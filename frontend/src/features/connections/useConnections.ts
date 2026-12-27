@@ -27,8 +27,12 @@ export function useConnections() {
   }, []);
 
   const disconnect = useCallback(async (connId: string) => {
-    await Disconnect(connId);
-    setConnections((list) => list.filter((c) => c.id !== connId));
+    try {
+      await Disconnect(connId);
+    } finally {
+      // The core has forgotten it even when the closing failed.
+      setConnections((list) => list.filter((c) => c.id !== connId));
+    }
   }, []);
 
   const reconnect = useCallback(async (connId: string, password: string) => {

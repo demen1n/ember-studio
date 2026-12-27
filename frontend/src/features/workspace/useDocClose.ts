@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
-import { CloseDoc } from '../../wailsjs/go/api/App';
+import { AbortDoc, CloseDoc } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
 import { runsIn } from '../script-runner/runs';
 import { scriptRuns } from '../script-runner/scriptRuns';
@@ -14,8 +14,10 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
   const [tx, setTx] = useState<Record<string, TxView>>({});
   const [edited, setEdited] = useState<Record<string, boolean>>({});
   const [asking, setAsking] = useState<string>();
-  const [stopping, setStopping] = useState<string>(); // asks to stop its script
+  const [busy, setBusy] = useState<Record<string, boolean>>({}); // run a statement
+  const [stopping, setStopping] = useState<string>(); // asks to stop its script or statement
   const [error, setError] = useState('');
+  const [failed, setFailed] = useState<string>(); // the tab error is about
   const running = useSyncExternalStore(scriptRuns.subscribe, scriptRuns.running);
 
   const onTx = useCallback((id: string, t: TxView) => {
@@ -24,6 +26,10 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
 
   const onEdited = useCallback((id: string, dirty: boolean) => {
     setEdited((m) => (m[id] === dirty ? m : { ...m, [id]: dirty }));
+  }, []);
+
+  const onBusy = useCallback((id: string, b: boolean) => {
+    setBusy((m) => ((m[id] ?? false) === b ? m : { ...m, [id]: b }));
   }, []);
 
   const drop = useCallback(
@@ -37,22 +43,26 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
 
   const finish = useCallback(
     (id: string, commit: boolean) => {
-      CloseDoc(connId, id, commit).then(
+      // A rollback stops the running statement; when it cannot, the tab stays.
+      (commit ? CloseDoc(connId, id, true) : AbortDoc(connId, id)).then(
         () => {
           setAsking(undefined);
           setError('');
           setTx((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
+          setBusy((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
           close(id);
         },
         (e: unknown) => {
           setError(errorText(e));
+          setFailed(id);
         },
       );
     },
     [connId, close],
   );
 
-  // proceed closes a tab whose script, if any, may be stopped.
+  // proceed closes a tab whose script, if any, may be stopped. No statement
+  // runs in it.
   const proceed = useCallback(
     (id: string) => {
       const doc = docs.find((d) => d.id === id);
@@ -72,15 +82,15 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
 
   const request = useCallback(
     (id: string) => {
-      if (runsIn(scriptRuns.running(), id)) setStopping(id);
+      if (busy[id] || runsIn(scriptRuns.running(), id)) setStopping(id);
       else proceed(id);
     },
-    [proceed],
+    [busy, proceed],
   );
 
   const losses = (d: Doc) =>
     lossesOf(d.type, {
-      running: runsIn(running, d.id),
+      running: Boolean(busy[d.id]) || runsIn(running, d.id),
       tx: tx[d.id]?.dirty ?? false,
       edited: edited[d.id] ?? false,
     });
@@ -89,6 +99,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
   const reset = useCallback(() => {
     setTx({});
     setEdited({});
+    setBusy({});
     setAsking(undefined);
     setStopping(undefined);
     setError('');
@@ -109,6 +120,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     txOf: (id: string): TxView | undefined => tx[id],
     onTx,
     onEdited,
+    onBusy,
     discard: () => {
       if (asking) drop(asking);
     },
@@ -116,15 +128,23 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     losses,
     asking,
     stopping,
+    stoppingQuery: stopping !== undefined && Boolean(busy[stopping]),
     // The script stops when the tab closes: another question may follow.
     acceptStop: () => {
       setStopping(undefined);
-      if (stopping) proceed(stopping);
+      if (!stopping) return;
+      // Its transaction ends with the statement: nothing is left to commit.
+      if (busy[stopping]) finish(stopping, false);
+      else proceed(stopping);
     },
     cancelStop: () => {
       setStopping(undefined);
     },
     error,
+    failed,
+    clearError: () => {
+      setError('');
+    },
     commit: () => {
       if (asking) finish(asking, true);
     },

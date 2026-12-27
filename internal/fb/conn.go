@@ -26,6 +26,7 @@ const defaultCharset = "UTF8"
 // is committed implicitly and read-only profiles stay read-only.
 type Conn struct {
 	db       *sql.DB
+	socks    *sockets // of db
 	target   string
 	charset  string
 	readOnly bool
@@ -37,7 +38,7 @@ type Conn struct {
 
 // Open connects to the database and reads the server info.
 func Open(ctx context.Context, p Params) (*Conn, error) {
-	db, err := openDB(p)
+	db, socks, err := openDB(p)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 		charset = defaultCharset
 	}
 	c := &Conn{
-		db: db, target: p.Target(), charset: charset, readOnly: p.ReadOnly,
+		db: db, socks: socks, target: p.Target(), charset: charset, readOnly: p.ReadOnly,
 		tx: p.Tx, ddlLock: p.DDLLockTimeout, params: p,
 	}
 	if err := db.PingContext(ctx); err != nil {
@@ -89,12 +90,12 @@ func (c *Conn) Background() (*Conn, error) {
 	p := c.params
 	p.CancelDrop = backgroundCancelDrop
 	p.FetchSize = backgroundFetchSize
-	db, err := openDB(p)
+	db, socks, err := openDB(p)
 	if err != nil {
 		return nil, err
 	}
 	bg := *c
-	bg.db, bg.params = db, p
+	bg.db, bg.socks, bg.params = db, socks, p
 	return &bg, nil
 }
 
@@ -186,6 +187,20 @@ func (c *Conn) Close() error {
 		return fmt.Errorf("close %s: %w", c.target, err)
 	}
 	return nil
+}
+
+// Shutdown closes the connection and waits until everything that runs on it
+// is over; the caller has canceled that. What still runs when ctx ends loses
+// its socket, and the server rolls it back. It returns how many attachments
+// were dropped that way.
+func (c *Conn) Shutdown(ctx context.Context) (dropped int, err error) {
+	stop := context.AfterFunc(ctx, c.socks.drop)
+	defer stop()
+	err = c.db.Close() // a silent server may hold it until the drop
+	if dropped = c.socks.wait(); dropped > 0 || err == nil {
+		return dropped, nil
+	}
+	return 0, fmt.Errorf("close %s: %w", c.target, err)
 }
 
 const infoQuery = `select rdb$get_context('SYSTEM', 'ENGINE_VERSION'),

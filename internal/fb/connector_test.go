@@ -41,7 +41,7 @@ func TestConnectLimit(t *testing.T) {
 // TestConnectLimitCanceled: Stop does not wait for the limit.
 func TestConnectLimitCanceled(t *testing.T) {
 	t.Parallel()
-	db, err := openDB(silentServer(t))
+	db, _, err := openDB(silentServer(t))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 

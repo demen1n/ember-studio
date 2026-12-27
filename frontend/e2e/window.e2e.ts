@@ -192,3 +192,60 @@ test('F9 pressed twice runs a statement once', async ({ studio }) => {
   await expect.poll(async () => (await studio.calls('PlanRun')).length).toBe(1);
   expect(await studio.calls('Execute')).toHaveLength(1);
 });
+
+test('a tab with a running query asks before it closes', async ({ studio }) => {
+  await studio.open({ delays: { Execute: 60_000 }, failures: { AbortDoc: 1 } });
+  await studio.connect('Склад');
+  await studio.run('select * from goods');
+  const close = studio.page.locator('.doc-tab').getByTitle('Закрыть', { exact: true });
+
+  await close.click();
+  const question = studio.dialog(/Закрыть «/);
+  await expect(question).toContainText('выполняется запрос');
+  await question.getByRole('button', { name: 'Отмена' }).click();
+  expect(await studio.calls('AbortDoc')).toHaveLength(0);
+
+  // The server refuses: the tab stays and says why.
+  await close.click();
+  await question.getByRole('button', { name: 'Остановить и закрыть' }).click();
+  await expect(studio.page.locator('.error-banner')).toContainText('не закрыта: Соединение');
+  await expect(close).toHaveCount(1);
+
+  await close.click();
+  await question.getByRole('button', { name: 'Остановить и закрыть' }).click();
+  await expect(close).toHaveCount(0);
+  await expect(studio.page.locator('.error-banner')).toBeHidden();
+});
+
+test('a clean tab that failed to close says so', async ({ studio }) => {
+  await studio.open({ failures: { AbortDoc: 1 } });
+  await studio.connect('Склад');
+  const close = studio.page.locator('.doc-tab').getByTitle('Закрыть', { exact: true });
+  await close.click();
+  await expect(studio.page.locator('.error-banner')).toContainText('не закрыта');
+  await expect(close).toHaveCount(1);
+});
+
+test('disconnecting asks while a query runs', async ({ studio }) => {
+  await studio.open({ delays: { Execute: 60_000 } });
+  await studio.connect('Склад');
+  await studio.run('select * from goods');
+
+  await studio.page.locator('.workspace:visible').getByTitle('Отключиться').first().click();
+  const question = studio.dialog('Отключиться от «Склад»?');
+  await expect(question).toContainText('запросы');
+  await question.getByRole('button', { name: 'Отмена' }).click();
+  expect(await studio.calls('Disconnect')).toHaveLength(0);
+});
+
+test('closing the window asks while a query runs', async ({ studio }) => {
+  await studio.open({ delays: { Execute: 60_000 } });
+  await studio.connect('Склад');
+  await studio.run('select * from goods');
+
+  await expect(studio.page.locator('.doc-mark.running')).toBeVisible();
+  await studio.emit('app:closing');
+  const question = studio.page.getByRole('alertdialog', { name: 'Закрыть Ember Studio?' });
+  await expect(question).toContainText('выполняется');
+  expect(await studio.calls('Quit')).toHaveLength(0);
+});
