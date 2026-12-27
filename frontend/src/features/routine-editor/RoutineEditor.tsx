@@ -9,6 +9,7 @@ import { useRunKeys } from '../sql-editor/useRunKeys';
 import type { Goto } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
 import { GrantsView } from '../object-editor/GrantsView';
+import { ViewDetails } from '../object-editor/ViewDetails';
 import { DepsView } from '../object-editor/DepsView';
 import { HistoryView } from '../history/HistoryView';
 import { TriggerFormView } from './TriggerFormView';
@@ -32,8 +33,10 @@ const noop = () => undefined;
 const depsTab = -1;
 const grantsTab = -3;
 const historyTab = -2;
+const fieldsTab = -4; // of a view
+const triggersTab = -5;
 
-// RoutineEditor edits and compiles a procedure, function, package or trigger.
+// RoutineEditor edits and compiles a procedure, function, package, view or trigger.
 export function RoutineEditor(props: RoutineEditorProps) {
   const { connId, docId, kind, name, goto, onOpenObject, onRunProcedure, onRenamed, onDirty } =
     props;
@@ -152,6 +155,12 @@ export function RoutineEditor(props: RoutineEditorProps) {
             id: i,
             label: base.trigger && !r.form ? 'Триггер' : p.title,
           })),
+          ...(kind === 'view'
+            ? [
+                { id: fieldsTab, label: 'Поля' },
+                { id: triggersTab, label: 'Триггеры' },
+              ]
+            : []),
           { id: depsTab, label: 'Зависимости' },
           ...(kind === 'trigger' ? [] : [{ id: grantsTab, label: 'Права' }]),
           { id: historyTab, label: 'История' },
@@ -179,6 +188,15 @@ export function RoutineEditor(props: RoutineEditorProps) {
             />
           </div>
         ))}
+        {(tab === fieldsTab || tab === triggersTab) && (
+          <ViewDetails
+            connId={connId}
+            name={base.name}
+            revision={base.stamp}
+            show={tab === fieldsTab ? 'fields' : 'triggers'}
+            onOpen={onOpenObject}
+          />
+        )}
         {tab === grantsTab && <GrantsView connId={connId} kind={kind} name={base.name} />}
         {tab === depsTab && (
           <DepsView

@@ -21,7 +21,13 @@ var stampQueries = map[Kind]string{
 	KindTrigger: `select rdb$trigger_source, trim(rdb$relation_name), rdb$trigger_type,
        coalesce(rdb$trigger_sequence, 0), coalesce(rdb$trigger_inactive, 0)
   from rdb$triggers where rdb$trigger_name = ?`,
+	KindView: `select rdb$view_source from rdb$relations where rdb$relation_name = ?`,
 }
+
+// viewColumns are a part of the stamp of a view: a rename of one leaves the
+// source as it was.
+const viewColumns = `select trim(rdb$field_name) from rdb$relation_fields
+ where rdb$relation_name = ? order by rdb$field_position, rdb$field_name`
 
 // Stamp reads the current server stamp of a routine; "" if it no longer
 // exists. Compare it with Routine.Stamp to see whether somebody changed the
@@ -54,7 +60,31 @@ func Stamp(ctx context.Context, q Querier, kind Kind, name string) (string, erro
 	for i := range src {
 		src[i] = strings.TrimSpace(src[i])
 	}
+	if kind == KindView {
+		names, err := queryNames(ctx, q, viewColumns, name)
+		if err != nil {
+			return "", err
+		}
+		src = append(src, names...)
+	}
 	return hash(src...), nil
+}
+
+func queryNames(ctx context.Context, q Querier, query, name string) ([]string, error) {
+	rows, err := q.QueryContext(ctx, query, name)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
 }
 
 // queryRow scans the first row of a query into vals; found is false when

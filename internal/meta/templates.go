@@ -25,6 +25,9 @@ func Template(kind Kind) (*Routine, error) {
 			Name: "NEW_TRIGGER", Active: true,
 			Type: TriggerType{Kind: TriggerDML, Phase: "BEFORE", Events: []string{"INSERT"}},
 		}
+	case KindView:
+		r.Parts = []SourcePart{{Title: "Представление", SQL: "CREATE OR ALTER VIEW NEW_VIEW (\n  ID,\n  NAME\n)\nAS\n" +
+			"SELECT R.RDB$RELATION_ID, R.RDB$RELATION_NAME\n  FROM RDB$RELATIONS R"}}
 	default:
 		return nil, fmt.Errorf("%w: no template for %s", ErrNotEditable, kind)
 	}

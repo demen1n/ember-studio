@@ -41,6 +41,7 @@ const relationKinds = new Set(['table', 'view']);
 // creatable are the kinds with a template, and the menu label.
 const creatable: Record<string, string> = {
   table: 'Создать таблицу',
+  view: 'Создать представление',
   procedure: 'Создать процедуру',
   function: 'Создать функцию',
   package: 'Создать пакет',

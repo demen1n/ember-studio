@@ -2,7 +2,6 @@ import { RoutineEditor } from '../routine-editor/RoutineEditor';
 import type { Goto } from '../workspace/useDocs';
 import { TableEditor } from '../table-editor/TableEditor';
 import { DdlView } from './DdlView';
-import { RelationCard } from './RelationCard';
 
 interface ObjectViewProps {
   connId: string;
@@ -19,7 +18,7 @@ interface ObjectViewProps {
   onClose: (docId: string) => void;
 }
 
-const routineKinds = new Set(['procedure', 'function', 'package', 'trigger']);
+const routineKinds = new Set(['procedure', 'function', 'package', 'trigger', 'view']);
 
 export function ObjectView(props: ObjectViewProps) {
   const {
@@ -57,9 +56,6 @@ export function ObjectView(props: ObjectViewProps) {
         }}
       />
     );
-  }
-  if (kind === 'view') {
-    return <RelationCard connId={connId} name={name} onOpenObject={onOpenObject} />;
   }
   if (routineKinds.has(kind)) {
     return (

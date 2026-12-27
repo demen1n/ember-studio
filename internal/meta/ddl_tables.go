@@ -209,13 +209,18 @@ func (s *Schema) indexScript(ix *Index) []Statement {
 	return append(out, comment("INDEX", q(ix.Name), ix.Description)...)
 }
 
-func (s *Schema) viewScript(v *View) []Statement {
-	names := make([]string, len(v.Fields))
+// columns are the names of the columns of a view, in order.
+func (v *View) columns() []string {
+	out := make([]string, len(v.Fields))
 	for i, f := range v.Fields {
-		names[i] = f.Name
+		out[i] = f.Name
 	}
+	return out
+}
+
+func (s *Schema) viewScript(v *View) []Statement {
 	out := make([]Statement, 0, 2+len(v.Fields))
-	out = append(out, stmt("CREATE VIEW %s (%s) AS\n%s", q(v.Name), quoteList(names), v.Source))
+	out = append(out, stmt("CREATE VIEW %s (%s) AS\n%s", q(v.Name), quoteList(v.columns()), v.Source))
 	out = append(out, comment("VIEW", q(v.Name), v.Description)...)
 	for _, f := range v.Fields {
 		out = append(out, comment("COLUMN", q(v.Name)+"."+q(f.Name), f.Description)...)

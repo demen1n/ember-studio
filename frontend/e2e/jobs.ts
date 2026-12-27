@@ -1,7 +1,7 @@
 import type { BackendOptions } from './backend';
 
 // installJobs adds to the mock backend what runs for some time and reports,
-// changes of tables and exports, and the procedure P_RECALC. Like installBackend it runs in the page and uses nothing from outside.
+// changes of tables and exports, and the procedure P_RECALC and the view V_GOODS. Like installBackend it runs in the page and uses nothing from outside.
 export function installJobs(options: BackendOptions) {
   let runs = 0;
   const plan = (steps: boolean) => ({
@@ -26,8 +26,26 @@ export function installJobs(options: BackendOptions) {
     readOnly: false,
     stamp: '1',
   };
+  const view = {
+    kind: 'view',
+    name: 'V_GOODS',
+    parts: [
+      { title: 'Представление', sql: 'CREATE OR ALTER VIEW V_GOODS (\n  ID\n)\nAS\nselect ID' },
+    ],
+    readOnly: false,
+    stamp: '1',
+  };
   window.e2eJobs = {
-    OpenRoutine: () => routine,
+    OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),
+    NewRoutine: () => ({ ...view, name: '', stamp: '' }),
+    CheckRoutine: () => ({ changed: false, server: null }),
+    HistoryPlan: () => ({ create: false, sql: 'INSERT' }),
+    CompileRoutine: () => ({
+      error: null,
+      part: 0,
+      routine: { ...view, stamp: '2' },
+      history: { saved: 'database', reason: '' },
+    }),
     ProcedureCall: () => ({
       sql: 'SELECT * FROM P_RECALC(\n  :ID -- INTEGER = 5\n)',
       asks: true,

@@ -21,10 +21,11 @@ const TimeFormat = "2006-01-02 15:04:05"
 // ErrNotFound is returned for a version that is not in the history.
 var ErrNotFound = errors.New("no such version")
 
-// Values of IBE$VH_OBJECT_TYPE. IBExpert also keeps views, as 3.
+// Values of IBE$VH_OBJECT_TYPE.
 const (
 	typeProcedure     = 1
 	typeTrigger       = 2
+	typeView          = 3
 	typeFunction      = 4
 	typePackageHeader = 5
 	typePackageBody   = 6
@@ -123,6 +124,8 @@ func objectTypes(kind meta.Kind) (first, second int, err error) {
 		return typeProcedure, typeProcedure, nil
 	case meta.KindTrigger:
 		return typeTrigger, typeTrigger, nil
+	case meta.KindView:
+		return typeView, typeView, nil
 	case meta.KindFunction:
 		return typeFunction, typeFunction, nil
 	case meta.KindPackage:

@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -99,7 +100,7 @@ func (a *App) RelationDetails(connID, kind, name string) (_ RelationDetails, err
 	default:
 		return RelationDetails{}, fmt.Errorf("%s %s has no fields", kind, name)
 	}
-	d.Triggers = triggerRows(s.TableTriggers(name))
+	d.Triggers = triggerRows(userTriggers(s.TableTriggers(name)))
 	return d, nil
 }
 
@@ -169,6 +170,11 @@ func indexRows(list []*meta.Index) []IndexRow {
 		})
 	}
 	return out
+}
+
+// userTriggers leaves out those the server made, for WITH CHECK OPTION.
+func userTriggers(list []*meta.Trigger) []*meta.Trigger {
+	return slices.DeleteFunc(slices.Clone(list), func(t *meta.Trigger) bool { return t.System })
 }
 
 func triggerRows(list []*meta.Trigger) []TriggerRow {

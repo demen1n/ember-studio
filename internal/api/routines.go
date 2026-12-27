@@ -21,7 +21,7 @@ const compileTimeout = 2 * time.Minute
 var ErrReadOnlyProfile = errors.New("the connection is read-only")
 
 // OpenRoutine returns the editable source of a procedure, function,
-// package or trigger from the metadata cache.
+// package, view or trigger from the metadata cache.
 func (a *App) OpenRoutine(connID, kind, name string) (_ *meta.Routine, err error) {
 	sp := a.op("routine.open", connID, "kind", kind)
 	defer func() { sp.End(err, errAttrs) }()
@@ -243,7 +243,7 @@ func dropSecurity(old meta.Security, name, source string) []string {
 }
 
 // createdName finds the object name of CREATE [OR ALTER] PROCEDURE X,
-// RECREATE FUNCTION X, ALTER PACKAGE [BODY] X and the like.
+// RECREATE FUNCTION X, ALTER PACKAGE [BODY] X, CREATE VIEW X and the like.
 func createdName(sql string) (string, bool) {
 	var toks []sqlparse.Token
 	for _, t := range sqlparse.Lex(sql) {
@@ -252,7 +252,7 @@ func createdName(sql string) (string, bool) {
 		}
 	}
 	for i, t := range toks {
-		if !t.Is("PROCEDURE") && !t.Is("FUNCTION") && !t.Is("PACKAGE") && !t.Is("TRIGGER") {
+		if !t.Is("PROCEDURE") && !t.Is("FUNCTION") && !t.Is("PACKAGE") && !t.Is("TRIGGER") && !t.Is("VIEW") {
 			continue
 		}
 		if i+1 < len(toks) && toks[i+1].Is("BODY") {

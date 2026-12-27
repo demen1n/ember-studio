@@ -31,7 +31,7 @@ type TriggerForm struct {
 	Security Security `json:"security"`
 }
 
-// Routine is the editable source of a procedure, function, package or
+// Routine is the editable source of a procedure, function, package, view or
 // trigger. For a trigger Parts holds the body (from AS on) and Trigger the
 // header; for the others Parts are whole CREATE OR ALTER statements.
 type Routine struct {
@@ -81,11 +81,25 @@ func (s *Schema) Routine(kind Kind, name string) (*Routine, error) {
 			}
 			r.Text = head + r.Parts[0].SQL
 		}
+	case KindView:
+		v := s.view(name)
+		r.ReadOnly = v.System || v.Source == ""
+		r.Parts = []SourcePart{{Title: "Представление", SQL: viewSource(v)}}
 	default:
 		return nil, fmt.Errorf("%w: %s", ErrNotEditable, kind)
 	}
 	r.Stamp = s.stamp(kind, name)
 	return r, nil
+}
+
+// viewSource is the statement of a view for the editor: a column on each
+// line, as adding one means a change here and in the query.
+func viewSource(v *View) string {
+	names := v.columns()
+	for i, n := range names {
+		names[i] = q(n)
+	}
+	return fmt.Sprintf("CREATE OR ALTER VIEW %s (\n  %s\n)\nAS\n%s", q(v.Name), strings.Join(names, ",\n  "), v.Source)
 }
 
 func (s *Schema) triggerSource(t *Trigger) ([]SourcePart, *TriggerForm, bool) {
@@ -173,6 +187,9 @@ func (s *Schema) stamp(kind Kind, name string) string {
 	case KindPackage:
 		p := s.pkg(name)
 		return hash(p.Header, p.Body)
+	case KindView:
+		v := s.view(name)
+		return hash(append([]string{v.Source}, v.columns()...)...)
 	default: // KindTrigger
 		t := s.trigger(name)
 		return hash(t.Source, t.Table, strconv.FormatInt(t.RawType, 10), strconv.Itoa(t.Position), strconv.FormatBool(t.Inactive))

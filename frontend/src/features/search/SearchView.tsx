@@ -11,7 +11,7 @@ interface SearchViewProps {
 }
 
 const kindTitles = new Map(searchKinds);
-const routineKinds = new Set(['procedure', 'function', 'package', 'trigger']);
+const routineKinds = new Set(['procedure', 'function', 'package', 'trigger', 'view']);
 
 const flags: [keyof SearchOptions, string][] = [
   ['caseSensitive', 'Учитывать регистр'],
