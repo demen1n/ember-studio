@@ -1,0 +1,20 @@
+Unit
+  Kind: 4
+  Name: BILLING
+  Routines: Routine
+    Kind: 1
+    Name: RATE
+    In: Variable
+      Name: KIND
+      Type: integer
+      Default: 1
+    Returns: Variable
+      Type: numeric(9, 2)
+  Routines: Routine
+    Name: RECALC
+    In: Variable
+      Name: ID
+      Type: integer
+    Out: Variable
+      Name: TOTAL
+      Type: numeric(9, 2)

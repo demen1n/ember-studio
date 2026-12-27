@@ -1,0 +1,12 @@
+Unit
+  Kind: 2
+  Name: WATCH_DDL
+  Event: after create table or alter procedure
+  Routines: Routine
+    Kind: 2
+    Name: WATCH_DDL
+    Body: Block
+      Statements: Autonomous
+        Body: ExecuteProcedure
+          Name: LOG_DDL
+          Args: rdb$get_context('DDL_TRIGGER', 'SQL_TEXT')
