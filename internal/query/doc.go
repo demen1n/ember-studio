@@ -26,8 +26,12 @@ var (
 	ErrCanceled = errors.New("statement canceled")
 	// ErrRolledBack: the transaction has ended with its connection.
 	ErrRolledBack = errors.New("transaction rolled back")
-	ErrBusy       = errors.New("the server has not stopped the statement")
-	ErrBroken     = errors.New("a failed save could not be undone: the transaction can only be rolled back")
+	// ErrBlobNotHeld: the result had too many large BLOBs to hold them all.
+	ErrBlobNotHeld = errors.New("the blob is not in memory")
+	// ErrTooLarge: rows that must be kept do not fit the memory limit.
+	ErrTooLarge = errors.New("the result is too large")
+	ErrBusy     = errors.New("the server has not stopped the statement")
+	ErrBroken   = errors.New("a failed save could not be undone: the transaction can only be rolled back")
 )
 
 // abortPoll is how often Abort looks whether the call has ended.
@@ -294,6 +298,9 @@ func (d *Doc) Blob(tab string, row, col int) (any, error) {
 	v, ok := cur.blobs[cell{row, col}]
 	if !ok {
 		return nil, ErrNoBlob
+	}
+	if v == nil {
+		return nil, ErrBlobNotHeld
 	}
 	return v, nil
 }
