@@ -81,21 +81,31 @@ func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool
 	if sess.conn.ReadOnly() {
 		return SaveResult{}, ErrReadOnlyProfile
 	}
-	stmts := make([]editStmt, len(edits))
-	for i, e := range edits {
-		if stmts[i], err = editSQL(table, e); err != nil {
-			return SaveResult{}, fmt.Errorf("edit %d: %w", i, err)
-		}
+	s, err := a.schema(connID, false)
+	if err != nil {
+		return SaveResult{}, err
+	}
+	var octets octetColumns
+	if t, ok := s.Table(table); ok {
+		octets = octetsOf(t)
 	}
 	d, tab := sess.doc(docID)
+	stmts := make([]editStmt, len(edits))
 	for i, e := range edits {
-		if err := checkValues(sess.conn.Charset(), e); err != nil {
+		stmts[i], err = editSQL(table, octets, e)
+		if err != nil && !errors.Is(err, errNotBytes) {
+			return SaveResult{}, fmt.Errorf("edit %d: %w", i, err)
+		}
+		if err == nil {
+			err = checkValues(sess.conn.Charset(), e)
+		}
+		if err != nil {
 			return SaveResult{Failed: i, Error: sqlError(err, "", false), Conflicts: []RowConflict{}, Tx: d.State()}, nil
 		}
 	}
 	// A key of its own: the result of the tab stays open for reading.
-	s := saver{d: d, tab: tab + "/save", commit: commit, charset: sess.conn.Charset()}
-	res, err := s.save(edits, stmts)
+	sv := saver{d: d, tab: tab + "/save", commit: commit, charset: sess.conn.Charset()}
+	res, err := sv.save(edits, stmts)
 	if err != nil {
 		return SaveResult{}, err
 	}
@@ -109,6 +119,7 @@ func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool
 // editDoc is what saver needs of a query.Doc.
 type editDoc interface {
 	Execute(tab, stmt string, params map[string]*string, page int) (query.Result, error)
+	ExecuteValues(tab, stmt string, params map[string]any, page int) (query.Result, error)
 	Blob(tab string, row, col int) (any, error)
 	CloseTab(tab string)
 	State() query.TxState
@@ -166,10 +177,10 @@ func (s saver) save(edits []RowEdit, stmts []editStmt) (SaveResult, error) {
 // undoes it.
 func (s saver) run(st editStmt, e RowEdit) (now []CellValue, err error) {
 	if !st.one {
-		_, err := s.d.Execute(s.tab, st.sql, st.params, 0)
+		_, err := s.d.ExecuteValues(s.tab, st.sql, st.params, 0)
 		return nil, err
 	}
-	r, err := s.d.Execute(s.tab, st.sql, st.params, 2)
+	r, err := s.d.ExecuteValues(s.tab, st.sql, st.params, 2)
 	if err != nil {
 		return nil, err
 	}
@@ -258,13 +269,13 @@ func (s saver) undo(failed SaveResult) (res SaveResult) {
 
 type editStmt struct {
 	sql    string
-	params map[string]*string
+	params map[string]any
 	one    bool // must touch exactly one row
 	keys   int  // how many key columns the row returned begins with
 }
 
 // arg adds a parameter and returns its mark.
-func (st *editStmt) arg(v *string) string {
+func (st *editStmt) arg(v any) string {
 	st.params[strconv.Itoa(len(st.params)+1)] = v
 	return "?"
 }
@@ -288,8 +299,8 @@ func (st *editStmt) returning(e RowEdit) {
 }
 
 // editSQL builds the statement of an edit with ? parameters.
-func editSQL(table string, e RowEdit) (editStmt, error) {
-	st := editStmt{params: map[string]*string{}}
+func editSQL(table string, octets octetColumns, e RowEdit) (editStmt, error) {
+	st := editStmt{params: map[string]any{}}
 	where := func() (string, error) {
 		if len(e.Key) == 0 {
 			return "", fmt.Errorf("no key: %w", ErrBadEdit)
@@ -299,7 +310,11 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 			if k.Value == nil {
 				return "", fmt.Errorf("NULL in key %s: %w", k.Column, ErrBadEdit)
 			}
-			conds = append(conds, fbtypes.QuoteIdent(k.Column)+" = "+st.arg(k.Value))
+			v, err := octets.param(k)
+			if err != nil {
+				return "", err
+			}
+			conds = append(conds, fbtypes.QuoteIdent(k.Column)+" = "+st.arg(v))
 		}
 		return " WHERE " + strings.Join(conds, " AND "), nil
 	}
@@ -311,7 +326,11 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 		}
 		sets := make([]string, 0, len(e.Values))
 		for _, c := range e.Values {
-			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+st.arg(c.Value))
+			v, err := octets.param(c)
+			if err != nil {
+				return st, err
+			}
+			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+st.arg(v))
 		}
 		w, err := where()
 		st.sql = "UPDATE " + t + " SET " + strings.Join(sets, ", ") + w
@@ -330,7 +349,11 @@ func editSQL(table string, e RowEdit) (editStmt, error) {
 		cols := make([]string, len(e.Values))
 		marks := make([]string, len(e.Values))
 		for i, c := range e.Values {
-			cols[i], marks[i] = c.Column, st.arg(c.Value)
+			v, err := octets.param(c)
+			if err != nil {
+				return st, err
+			}
+			cols[i], marks[i] = c.Column, st.arg(v)
 		}
 		st.sql = "INSERT INTO " + t + " (" + quoteNames(cols) + ") VALUES (" + strings.Join(marks, ", ") + ")"
 		return st, nil

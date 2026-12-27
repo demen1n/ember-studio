@@ -24,7 +24,11 @@ type fakeDoc struct {
 	commitErr  error
 }
 
-func (d *fakeDoc) Execute(_, stmt string, _ map[string]*string, _ int) (query.Result, error) {
+func (d *fakeDoc) Execute(tab, stmt string, _ map[string]*string, page int) (query.Result, error) {
+	return d.ExecuteValues(tab, stmt, nil, page)
+}
+
+func (d *fakeDoc) ExecuteValues(_, stmt string, _ map[string]any, _ int) (query.Result, error) {
 	d.state.Active = true
 	d.ran = append(d.ran, stmt)
 	for _, f := range d.fail {
@@ -115,7 +119,7 @@ func TestSaverUndo(t *testing.T) {
 			stmts := make([]editStmt, len(tt.edits))
 			for i, e := range tt.edits {
 				var err error
-				stmts[i], err = editSQL("T", e)
+				stmts[i], err = editSQL("T", nil, e)
 				require.NoError(t, err)
 			}
 			d := &tt.doc

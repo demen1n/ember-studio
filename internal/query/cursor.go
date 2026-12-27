@@ -107,6 +107,7 @@ func (c *cursor) next(vals, ptrs []any) (ok bool, err error) {
 	if err := c.rows.Scan(ptrs...); err != nil {
 		return false, fmt.Errorf("fetch: %w", err)
 	}
+	c.fixPoint(vals)
 	if c.keep {
 		for _, v := range vals {
 			c.size += valueSize + blobSize(v)
@@ -117,6 +118,21 @@ func (c *cursor) next(vals, ptrs []any) (ok bool, err error) {
 		c.kept = append(c.kept, slices.Clone(vals))
 	}
 	return true, nil
+}
+
+// fixPoint writes NUMERIC and DECIMAL values with all their digits: the driver
+// gives small ones with an exponent, 0E-8 for a zero of scale 8.
+func (c *cursor) fixPoint(vals []any) {
+	for i, v := range vals {
+		s, ok := v.(string)
+		if !ok {
+			continue
+		}
+		switch c.cols[i].Type {
+		case "SHORT", "LONG", "INT64", "INT128":
+			vals[i] = fixedPoint(s)
+		}
+	}
 }
 
 // readRest reads all the rows left into kept; fetch still returns them.

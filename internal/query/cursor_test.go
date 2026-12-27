@@ -36,3 +36,19 @@ func TestHold(t *testing.T) {
 	c = read(true, big, big, big)
 	assert.NotNil(t, c.blobs[cell{2, 0}], "kept rows hold it already")
 }
+
+func TestFixedPoint(t *testing.T) {
+	t.Parallel()
+	tests := map[string]string{
+		"0E-8":         "0.00000000",
+		"1E-7":         "0.0000001",
+		"-1.25E-7":     "-0.000000125",
+		"1.2345E-16":   "0.00000000000000012345",
+		"0.000001":     "0.000001",
+		"-12.50":       "-12.50",
+		"123456789012": "123456789012",
+	}
+	for in, want := range tests {
+		assert.Equal(t, want, fixedPoint(in), in)
+	}
+}

@@ -35,6 +35,11 @@ type Result struct {
 // page rows comes with the result. params holds values by name ("1", "2"...
 // for ?); a nil value is NULL.
 func (d *Doc) Execute(tab, stmt string, params map[string]*string, page int) (Result, error) {
+	return d.ExecuteValues(tab, stmt, texts(params), page)
+}
+
+// ExecuteValues is Execute with values that are nil, string or []byte.
+func (d *Doc) ExecuteValues(tab, stmt string, params map[string]any, page int) (Result, error) {
 	class := sqlparse.Classify(stmt)
 	if class.Action == sqlparse.Rejected {
 		return Result{}, fmt.Errorf("%s: %w", class.Verb, ErrRejected)
@@ -69,7 +74,18 @@ func (d *Doc) Execute(tab, stmt string, params map[string]*string, page int) (Re
 	return res, err
 }
 
-func bind(prep sqlparse.Prepared, params map[string]*string) ([]any, error) {
+func texts(params map[string]*string) map[string]any {
+	out := make(map[string]any, len(params))
+	for name, v := range params {
+		out[name] = nil
+		if v != nil {
+			out[name] = *v
+		}
+	}
+	return out
+}
+
+func bind(prep sqlparse.Prepared, params map[string]any) ([]any, error) {
 	args := make([]any, len(prep.Args))
 	for i, p := range prep.Args {
 		name := prep.Params[p]
@@ -77,9 +93,7 @@ func bind(prep sqlparse.Prepared, params map[string]*string) ([]any, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s: %w", name, ErrMissingParam)
 		}
-		if v != nil {
-			args[i] = *v
-		}
+		args[i] = v
 	}
 	return args, nil
 }

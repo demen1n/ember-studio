@@ -87,10 +87,10 @@ func (a *App) LookupRows(connID, docID, table string, key []ColumnValue, search 
 	defer d.Rollback() //nolint:errcheck // nothing was changed
 
 	read := func(st editStmt, page int) (query.Result, bool) {
-		err := checkParams(sess.conn.Charset(), st.params)
+		err := checkTexts(sess.conn.Charset(), st.params)
 		var r query.Result
 		if err == nil {
-			r, err = d.Execute(tab, st.sql, st.params, page)
+			r, err = d.ExecuteValues(tab, st.sql, st.params, page)
 		}
 		if err != nil {
 			res.Error = sqlError(err, st.sql, isUTF8(sess.conn.Charset()))
@@ -127,13 +127,15 @@ func lookupSelect(t *meta.Table) string {
 // currentSQL selects the row with the key; ok is false when a part of the
 // key is NULL: it refers to nothing then.
 func currentSQL(t *meta.Table, key []ColumnValue) (editStmt, bool) {
-	st := editStmt{params: map[string]*string{}}
+	st := editStmt{params: map[string]any{}}
 	conds := make([]string, len(key))
+	octets := octetsOf(t)
 	for i, k := range key {
-		if k.Value == nil {
+		v, err := octets.param(k)
+		if v == nil || err != nil { // not bytes: no row has it
 			return st, false
 		}
-		conds[i] = fbtypes.QuoteIdent(k.Column) + " = " + st.arg(k.Value)
+		conds[i] = fbtypes.QuoteIdent(k.Column) + " = " + st.arg(v)
 	}
 	st.sql = lookupSelect(t) + "\nWHERE " + strings.Join(conds, " AND ")
 	return st, len(key) > 0
@@ -142,7 +144,7 @@ func currentSQL(t *meta.Table, key []ColumnValue) (editStmt, bool) {
 // lookupSQL selects the rows by key: those with search inside a text
 // column or at the start of a key column.
 func lookupSQL(t *meta.Table, key []ColumnValue, search string) editStmt {
-	st := editStmt{params: map[string]*string{}}
+	st := editStmt{params: map[string]any{}}
 	order := make([]string, len(key))
 	for i, k := range key {
 		order[i] = k.Column
@@ -152,15 +154,19 @@ func lookupSQL(t *meta.Table, key []ColumnValue, search string) editStmt {
 		var conds []string
 		for _, f := range t.Fields {
 			switch {
+			case isOctets(f):
+				if b, err := parseBytes(search); err == nil && len(b) <= f.Type.Length {
+					conds = append(conds, fbtypes.QuoteIdent(f.Name)+" = "+st.arg(b))
+				}
 			case f.Type.IsText() && f.Type.Code != fbtypes.CodeBlob:
 				// A shorter column cannot hold it, and the server refuses a
 				// parameter longer than the column.
 				if f.Type.CharLength >= utf8.RuneCountInString(search) {
-					conds = append(conds, fbtypes.QuoteIdent(f.Name)+" CONTAINING "+st.arg(&search))
+					conds = append(conds, fbtypes.QuoteIdent(f.Name)+" CONTAINING "+st.arg(search))
 				}
 			case slices.Contains(order, f.Name) && utf8.RuneCountInString(search) <= keyTextLen:
 				conds = append(conds, fmt.Sprintf("CAST(%s AS VARCHAR(%d)) STARTING WITH %s",
-					fbtypes.QuoteIdent(f.Name), keyTextLen, st.arg(&search)))
+					fbtypes.QuoteIdent(f.Name), keyTextLen, st.arg(search)))
 			}
 		}
 		if len(conds) == 0 {

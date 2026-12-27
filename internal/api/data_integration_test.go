@@ -111,3 +111,55 @@ func TestSaveRows(t *testing.T) {
 		})
 	}
 }
+
+// TestOctets: rows with UUID keys are found, edited and looked up, and small
+// numbers show all their digits.
+func TestOctets(t *testing.T) {
+	t.Parallel()
+	const one, two = "0x00000000000000000000000000000001", "0xff0000000000000000000000000000d0"
+	for _, cs := range []string{"WIN1251", "UTF8", "NONE"} {
+		everywhere(t, cs, func(t *testing.T, app testApp, conn Connection) {
+			execCommit(t, app, conn.ID, `create table goods (
+    id char(16) character set octets not null primary key,
+    mark varchar(8) character set octets,
+    rate numeric(18,8),
+    parent char(16) character set octets references goods (id)
+)`)
+			execCommit(t, app, conn.ID, "insert into goods values (x'00000000000000000000000000000001', x'd0b0', 0, null)")
+
+			save := func(edits ...RowEdit) SaveResult {
+				res, err := app.SaveRows(conn.ID, "data", "GOODS", edits, true)
+				require.NoError(t, err)
+				return res
+			}
+			res := save(
+				RowEdit{Op: "update", Key: []ColumnValue{{"ID", ptr(one)}}, Values: []ColumnValue{{"MARK", ptr("0xffd0")}}, Was: []CellValue{{"MARK", "0xd0b0"}}},
+				RowEdit{Op: "insert", Values: []ColumnValue{
+					{"ID", ptr("ff000000-0000-0000-0000-0000000000d0")}, {"MARK", ptr("0x")}, {"RATE", ptr("-0.00000125")}, {"PARENT", ptr(one)},
+				}},
+			)
+			require.Nil(t, res.Error)
+			rows := selectAll(t, app, conn.ID, "check", "select id, mark, rate, parent from goods order by id")
+			assert.Equal(t, [][]any{{one, "0xffd0", "0.00000000", nil}, {two, "0x", "-0.00000125", one}}, rows)
+			rows = selectAll(t, app, conn.ID, "check", "select octet_length(mark) from goods order by id")
+			assert.EqualValues(t, 2, rows[0][0], "bytes, not the text 0xffd0")
+
+			found, err := app.LookupRows(conn.ID, "lookup", "GOODS", []ColumnValue{{"ID", ptr(two)}}, two)
+			require.NoError(t, err)
+			require.Nil(t, found.Error)
+			require.NotNil(t, found.Current)
+			assert.Equal(t, two, found.Current[0])
+			assert.Len(t, found.Rows, 1)
+			found, err = app.LookupRows(conn.ID, "lookup", "GOODS", []ColumnValue{{"ID", nil}}, "abc")
+			require.NoError(t, err)
+			require.Nil(t, found.Error)
+
+			res = save(RowEdit{Op: "update", Key: []ColumnValue{{"ID", ptr(one)}}, Values: []ColumnValue{{"MARK", ptr("текст")}}})
+			require.NotNil(t, res.Error)
+			assert.Contains(t, res.Error.Message, "MARK: ожидаются байты")
+			res = save(RowEdit{Op: "delete", Key: []ColumnValue{{"ID", ptr(two)}}})
+			require.Nil(t, res.Error)
+			assert.Equal(t, 1, res.Applied)
+		})
+	}
+}
