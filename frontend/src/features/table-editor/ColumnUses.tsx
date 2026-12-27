@@ -1,7 +1,7 @@
 import { Dependencies } from '../../wailsjs/go/api/App';
 import { LoadError } from '../../shared/LoadError';
 import { useLoaded } from '../../shared/useLoaded';
-import { kindTitles } from '../object-editor/kindTitles';
+import { depOrigin } from '../object-editor/dependency';
 import { columnParts } from './columnView';
 import type { Column, Table } from './model';
 
@@ -42,16 +42,20 @@ export function ColumnUses({ connId, base, table, column, onOpen }: ColumnUsesPr
       ))}
       {objects.map((d) => (
         <div key={`${d.kind}:${d.name}`}>
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              onOpen(d.kind, d.name);
-            }}
-          >
-            {d.name}
-          </button>{' '}
-          <span className="muted">{kindTitles[d.kind] ?? d.kind}</span>
+          {d.known ? (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onOpen(d.kind, d.name);
+              }}
+            >
+              {d.name}
+            </button>
+          ) : (
+            <span>{d.name}</span>
+          )}{' '}
+          <span className="muted">{depOrigin(d)}</span>
         </div>
       ))}
       {error && <LoadError error={error} busy={busy} onRetry={retry} />}

@@ -9,4 +9,7 @@ export const kindTitles: Record<string, string> = {
   generator: 'генератор',
   exception: 'исключение',
   domain: 'домен',
+  index: 'индекс',
+  charset: 'кодировка',
+  collation: 'правило сортировки',
 };
