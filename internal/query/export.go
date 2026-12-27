@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -53,6 +54,9 @@ func (d *Doc) Export(tab, stmt string, params map[string]*string, w RowWriter) (
 		rows, err = d.export(ctx, st, prep.SQL, args, w)
 		return err
 	})
+	if st.asked.Load() && errors.Is(err, ErrCanceled) {
+		err = ErrStopped
+	}
 	return rows, err
 }
 
@@ -107,9 +111,8 @@ func (d *Doc) readKept(cur *cursor) error {
 // the next row.
 const stopGrace = time.Second
 
-// stopper stops an export between two rows, which keeps the transaction and
-// its changes. Before the first row, or when the next one does not come, it
-// cancels the statement, and that costs the transaction.
+// stopper stops an export between two rows. Before the first row, or when the
+// next one does not come, it cancels the statement.
 type stopper struct {
 	cancel  context.CancelFunc
 	reading atomic.Bool // rows are coming

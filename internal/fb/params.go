@@ -72,6 +72,8 @@ func (p Params) dsn() string {
 		q.Set("role", p.Role)
 	}
 
+	// A canceled statement leaves its transaction when the server answers.
+	q.Set("cancel_keep_conn", "true")
 	if p.CancelDrop > 0 {
 		q.Set("cancel_hard_drop", "true")
 		q.Set("cancel_hard_drop_grace", strconv.FormatInt(p.CancelDrop.Milliseconds(), 10))

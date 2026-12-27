@@ -96,14 +96,14 @@ func (d *Doc) run(res *Result, w *work, tab string, class sqlparse.Class, query 
 	d.state.DDL = d.state.DDL || class.DDL
 
 	ctx, cancel := context.WithCancel(d.ctx)
-	statsCtx, statsCancel := context.WithCancel(d.ctx) // apart: ctx may end with the step
-	defer statsCancel()
+	asked, ask := context.WithCancel(d.ctx) // apart: ctx may end with the step
+	defer ask()
 	defer d.running(func() {
 		cancel()
-		statsCancel()
+		ask()
 	})()
 
-	return d.measure(statsCtx, w, func() error {
+	return d.measure(asked, w, func() error {
 		started := time.Now()
 		if class.Action != sqlparse.Query {
 			defer cancel()
@@ -154,25 +154,4 @@ func (d *Doc) open(res *Result, w *work, tab string, rows *sql.Rows, cancel cont
 		return d.failed(err)
 	}
 	return nil
-}
-
-// failed returns err; when the connection broke (a cancelled statement) the
-// transaction is gone and the editor state is reset. Callers hold d.mu.
-func (d *Doc) failed(err error) error {
-	if d.tx == nil { // reset already
-		return err
-	}
-	if d.ctx.Err() == nil && !isBadConn(err) {
-		return err
-	}
-	d.closeCursors()
-	_ = d.tx.Rollback()
-	_ = d.att.Close()
-	d.release()
-	state := d.state
-	d.tx, d.att, d.state = nil, nil, TxState{}
-	if fb.ConnLost(err) {
-		d.reportLost(state, err)
-	}
-	return fmt.Errorf("%w (transaction rolled back)", err)
 }

@@ -24,13 +24,13 @@ func TestParamsDSN(t *testing.T) {
 			name:      "alias",
 			params:    Params{Host: "db", Port: 3050, Database: "employee", User: "SYSDBA", Password: "masterkey"},
 			wantPath:  "/employee",
-			wantQuery: url.Values{},
+			wantQuery: url.Values{"cancel_keep_conn": {"true"}},
 		},
 		{
 			name:      "unix path",
 			params:    Params{Host: "db", Port: 3050, Database: "/data/x.fdb", User: "u", Password: "p"},
 			wantPath:  "//data/x.fdb",
-			wantQuery: url.Values{},
+			wantQuery: url.Values{"cancel_keep_conn": {"true"}},
 		},
 		{
 			name: "windows path with spaces, reserved password, role and charset",
@@ -39,19 +39,19 @@ func TestParamsDSN(t *testing.T) {
 				Password: "p@ss:w#rd/?&=%+ ", Role: "RDB$ADMIN", Charset: "WIN1251",
 			},
 			wantPath:  `/C:\Data Bases\x.fdb`,
-			wantQuery: url.Values{"charset": {"WIN1251"}, "role": {"RDB$ADMIN"}},
+			wantQuery: url.Values{"charset": {"WIN1251"}, "role": {"RDB$ADMIN"}, "cancel_keep_conn": {"true"}},
 		},
 		{
 			name:      "cancel drop for background reads",
 			params:    Params{Host: "db", Port: 3050, Database: "x", User: "u", Password: "p", CancelDrop: 1500 * time.Millisecond},
 			wantPath:  "/x",
-			wantQuery: url.Values{"cancel_hard_drop": {"true"}, "cancel_hard_drop_grace": {"1500"}},
+			wantQuery: url.Values{"cancel_hard_drop": {"true"}, "cancel_hard_drop_grace": {"1500"}, "cancel_keep_conn": {"true"}},
 		},
 		{
 			name:      "rows at a time",
 			params:    Params{Host: "db", Port: 3050, Database: "x", User: "u", Password: "p", FetchSize: 5000},
 			wantPath:  "/x",
-			wantQuery: url.Values{"fetch_size": {"5000"}},
+			wantQuery: url.Values{"fetch_size": {"5000"}, "cancel_keep_conn": {"true"}},
 		},
 	}
 

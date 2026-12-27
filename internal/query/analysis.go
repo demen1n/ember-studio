@@ -86,6 +86,8 @@ func (w *work) add(s fb.Stats, tables map[int]fb.TableStats) {
 // too, through a procedure or a function: the counters tell, and without
 // them the transaction is taken for changed. Callers hold d.mu.
 func (d *Doc) measure(ctx context.Context, w *work, step func() error) error {
+	ctx, done := d.linger(ctx)
+	defer done()
 	before, statsErr := d.att.Counters(ctx)
 	if fb.ConnLost(statsErr) {
 		return d.failed(statsErr)
@@ -101,9 +103,9 @@ func (d *Doc) measure(ctx context.Context, w *work, step func() error) error {
 	after, statsErr := d.att.Counters(ctx)
 	switch {
 	case statsErr == nil:
-		done := after.Since(before)
-		w.add(done, after.TablesSince(before))
-		if done.Inserts+done.Updates+done.Deletes > 0 {
+		diff := after.Since(before)
+		w.add(diff, after.TablesSince(before))
+		if diff.Inserts+diff.Updates+diff.Deletes > 0 {
 			d.changed()
 		}
 	case fb.ConnLost(statsErr):

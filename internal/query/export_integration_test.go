@@ -29,9 +29,9 @@ func (r *recorder) Row(vals []any) error {
 	return nil
 }
 
-func count(t *testing.T, d *query.Doc, tab string) int64 {
+func count(t *testing.T, d *query.Doc) int64 {
 	t.Helper()
-	res, err := d.Execute(tab, "select count(*) from t", nil, 10)
+	res, err := d.Execute("other", "select count(*) from t", nil, 10)
 	require.NoError(t, err)
 	n, ok := res.Rows[0][0].(int64)
 	require.True(t, ok)
@@ -83,7 +83,7 @@ func TestExportKept(t *testing.T) {
 			require.Len(t, rows, 190)
 			assert.EqualValues(t, 399, rows[189][0])
 
-			assert.Equal(t, int64(301), count(t, d, "other"), "the block ran once")
+			assert.Equal(t, int64(301), count(t, d), "the block ran once")
 		})
 	}
 }
@@ -100,7 +100,7 @@ func TestExportReturning(t *testing.T) {
 	assert.Equal(t, int64(1), n)
 	require.Len(t, rec.rows, 1)
 	assert.Equal(t, "два", rec.rows[0][1])
-	assert.Equal(t, int64(2), count(t, d, "other"))
+	assert.Equal(t, int64(2), count(t, d))
 
 	_, err = d.Export("none", stmt, nil, &rec)
 	require.ErrorIs(t, err, query.ErrNoCursor)
@@ -161,7 +161,7 @@ func TestExportStops(t *testing.T) {
 				assert.Equal(t, 1, w.rows)
 				assert.True(t, d.State().Dirty)
 			}
-			assert.Equal(t, int64(301), count(t, d, "other"))
+			assert.Equal(t, int64(301), count(t, d))
 		})
 	}
 }

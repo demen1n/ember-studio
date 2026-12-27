@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/export"
+	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/query"
 )
 
@@ -80,6 +81,8 @@ func (a *App) Export(connID, docID, sql string, params map[string]*string, opt E
 	switch {
 	case errors.Is(failed, query.ErrStopped):
 		out.Canceled, failed = true, nil
+	case fb.Canceled(failed):
+		out.Error = canceledText(failed)
 	case failed != nil:
 		out.Error = failed.Error()
 	default:
