@@ -226,7 +226,7 @@ func TestCancel(t *testing.T) {
 			t.Run(srv.Name+"/"+tt.name, func(t *testing.T) {
 				t.Parallel()
 				d := openOn(t, srv)
-				before := count(t, d, "other")
+				before := count(t, d)
 				_, err := d.Execute("", "insert into t (id) values (77)", nil, 200)
 				require.NoError(t, err)
 
@@ -241,10 +241,10 @@ func TestCancel(t *testing.T) {
 				}
 				assert.True(t, d.State().Active)
 				assert.True(t, d.State().Dirty)
-				assert.Equal(t, before+1, count(t, d, "other"))
+				assert.Equal(t, before+1, count(t, d))
 				_, err = d.Commit()
 				require.NoError(t, err)
-				assert.Equal(t, before+1, count(t, d, "other"))
+				assert.Equal(t, before+1, count(t, d))
 			})
 		}
 	}
