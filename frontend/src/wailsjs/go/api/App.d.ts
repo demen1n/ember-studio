@@ -26,6 +26,8 @@ export function CancelExtract(arg1:string):Promise<void>;
 
 export function CancelImport(arg1:string,arg2:string):Promise<void>;
 
+export function CancelRecompile(arg1:string):Promise<void>;
+
 export function CancelScript(arg1:string,arg2:string):Promise<void>;
 
 export function CancelSearch(arg1:string):Promise<void>;
@@ -43,6 +45,8 @@ export function CompareSchemas(arg1:string,arg2:api.CompareSource,arg3:string,ar
 export function CompareScript(arg1:string,arg2:api.CompareSource,arg3:string,arg4:compare.Options):Promise<api.SyncScript>;
 
 export function CompileRoutine(arg1:string,arg2:meta.Routine,arg3:boolean):Promise<api.CompileResult>;
+
+export function CompiledObjects(arg1:string):Promise<Array<meta.Compiled>>;
 
 export function Complete(arg1:string,arg2:string,arg3:number,arg4:string):Promise<api.Completion>;
 
@@ -161,6 +165,10 @@ export function ProcedureCall(arg1:string,arg2:string):Promise<api.Call>;
 export function Profiles():Promise<Array<api.Profile>>;
 
 export function Quit():Promise<void>;
+
+export function RecompileObjects(arg1:string,arg2:string,arg3:Array<api.ObjectRef>,arg4:boolean):Promise<api.CompileReport>;
+
+export function RecompileScript(arg1:string,arg2:Array<api.ObjectRef>):Promise<Array<string>>;
 
 export function Reconnect(arg1:string,arg2:string):Promise<api.Connection>;
 

@@ -1,6 +1,6 @@
 import { config } from '../../wailsjs/go/models';
 import { newTab, newTabId } from '../sql-editor/queryTabs';
-import type { Doc, SqlDoc } from './useDocs';
+import type { Doc, SingleDoc, SqlDoc } from './useDocs';
 
 // Doc IDs also name the tab transaction on the Go side: unique per session.
 export const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
@@ -86,7 +86,8 @@ export function fromDraft(d: config.Draft): Doc | undefined {
     case 'search':
     case 'compare':
     case 'monitor':
-      return { id, type: d.type as 'search' | 'compare' | 'monitor' };
+    case 'validity':
+      return { id, type: d.type as SingleDoc['type'] };
     default:
       return undefined;
   }
@@ -131,6 +132,6 @@ export function join(
 // sameTab tells two tabs of one object or one tool.
 export function sameTab(a: Doc, b: Doc): boolean {
   if (a.type === 'object' && b.type === 'object') return a.kind === b.kind && a.name === b.name;
-  const single = a.type === 'search' || a.type === 'compare' || a.type === 'monitor';
-  return single && a.type === b.type;
+  const many = ['object', 'sql', 'script', 'import'];
+  return a.type === b.type && !many.includes(a.type);
 }

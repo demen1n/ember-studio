@@ -47,7 +47,7 @@ export type ScriptDoc = {
 export type ImportDoc = { id: string; type: 'import'; table: string };
 // SingleDoc is a tool with one tab per connection: the metadata search, the
 // comparison with another database, the monitoring.
-export type SingleDoc = { id: string; type: 'search' | 'compare' | 'monitor' };
+export type SingleDoc = { id: string; type: 'search' | 'compare' | 'monitor' | 'validity' };
 export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SingleDoc;
 
 function sqlDoc(title: string, text: string, autorun = false): SqlDoc {
@@ -67,6 +67,7 @@ const singleTitles: Record<SingleDoc['type'], string> = {
   search: 'Поиск',
   compare: 'Сравнение',
   monitor: 'Мониторинг',
+  validity: 'Недействительные объекты',
 };
 
 export function docTitle(d: Doc): string {
@@ -211,12 +212,6 @@ export function useDocs(profileId: string) {
   const openSearch = useCallback(() => {
     openSingle('search');
   }, [openSingle]);
-  const openCompare = useCallback(() => {
-    openSingle('compare');
-  }, [openSingle]);
-  const openMonitor = useCallback(() => {
-    openSingle('monitor');
-  }, [openSingle]);
 
   const openSql = useCallback((title: string, text: string, autorun = false) => {
     const doc = sqlDoc(title, text, autorun);
@@ -272,8 +267,7 @@ export function useDocs(profileId: string) {
     openImport,
     setImportTable,
     openSearch,
-    openCompare,
-    openMonitor,
+    openTool: openSingle,
     patchSql,
     renameObject,
     openScript,

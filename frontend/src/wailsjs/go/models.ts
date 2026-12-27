@@ -108,6 +108,56 @@ export namespace api {
 	        this.script = source["script"];
 	    }
 	}
+	export class CompileOutcome {
+	    kind: string;
+	    name: string;
+	    error: string;
+	    skipped: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new CompileOutcome(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.error = source["error"];
+	        this.skipped = source["skipped"];
+	    }
+	}
+	export class CompileReport {
+	    outcomes: CompileOutcome[];
+	    stopped: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new CompileReport(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.outcomes = this.convertValues(source["outcomes"], CompileOutcome);
+	        this.stopped = source["stopped"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class HistoryResult {
 	    saved: string;
 	    reason: string;
@@ -1035,6 +1085,20 @@ export namespace api {
 		    }
 		    return a;
 		}
+	}
+	export class ObjectRef {
+	    kind: string;
+	    name: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ObjectRef(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	    }
 	}
 	export class OrphansResult {
 	    count: number;
@@ -2781,6 +2845,24 @@ export namespace meta {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.collations = source["collations"];
+	    }
+	}
+	export class Compiled {
+	    kind: string;
+	    name: string;
+	    invalid: boolean;
+	    noBody: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Compiled(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.name = source["name"];
+	        this.invalid = source["invalid"];
+	        this.noBody = source["noBody"];
 	    }
 	}
 	export class DepVia {

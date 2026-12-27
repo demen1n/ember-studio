@@ -69,6 +69,26 @@ export function installJobs(options: BackendOptions) {
       path: o.toFile ? '/tmp/structure.sql' : '',
       warnings: o.toFile ? ['сортировки не извлекаются'] : [],
     }),
+    CompiledObjects: () => [
+      { kind: 'procedure', name: 'P_RECALC', invalid: false, noBody: false },
+      { kind: 'trigger', name: 'T_GOODS', invalid: true, noBody: false },
+    ],
+    RecompileScript: (_conn: string, objects: { name: string }[]) =>
+      objects.map((o) => `CREATE OR ALTER ${o.name}`),
+    RecompileObjects: (
+      _run: string,
+      _conn: string,
+      objects: { kind: string; name: string }[],
+      check: boolean,
+    ) => ({
+      outcomes: objects.map((o) => ({
+        ...o,
+        error: check && o.name === 'P_RECALC' ? 'Parameter mismatch' : '',
+        skipped: false,
+      })),
+      stopped: '',
+    }),
+    CancelRecompile: () => undefined,
     PlanGrant: () => objectPlan('GRANT'),
     PlanRevoke: () => objectPlan('REVOKE'),
     OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),

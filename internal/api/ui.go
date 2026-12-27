@@ -42,6 +42,8 @@ const (
 	EventTxChanged = "tx:changed"
 	// EventTxIdle carries a TxIdle.
 	EventTxIdle = "tx:idle"
+	// EventCompileProgress carries a CompileProgress.
+	EventCompileProgress = "compile:progress"
 	// EventClosing asks the frontend whether the window may close.
 	EventClosing = "app:closing"
 )

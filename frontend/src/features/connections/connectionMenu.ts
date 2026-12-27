@@ -2,7 +2,7 @@ import type { MenuItem } from '../../shared/ContextMenu';
 import type { api } from '../../wailsjs/go/models';
 
 // Tool is a tab that works with the whole connection.
-export type Tool = 'search' | 'monitor' | 'compare';
+export type Tool = 'search' | 'monitor' | 'compare' | 'validity';
 
 // ConnectionCommands act on an open connection.
 export interface ConnectionCommands {
@@ -35,6 +35,12 @@ export function connectionItems(c: api.Connection, busy: boolean, cmd: Connectio
       label: 'Сравнить структуру с другой базой…',
       onClick: () => {
         cmd.openTool(c.id, 'compare');
+      },
+    },
+    {
+      label: 'Недействительные объекты',
+      onClick: () => {
+        cmd.openTool(c.id, 'validity');
       },
     },
     {

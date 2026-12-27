@@ -1,0 +1,38 @@
+.validity-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.validity-view > .toolbar {
+  padding: var(--s-6) var(--s-8);
+}
+
+.validity-view .check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-6);
+}
+
+.validity-hint {
+  padding: 0 var(--s-12) var(--s-6);
+}
+
+.validity-grid th:first-child {
+  width: calc(var(--px) * 32);
+}
+
+.validity-grid th:nth-child(2) {
+  width: 28%;
+}
+
+.validity-grid th:nth-child(3) {
+  width: calc(var(--px) * 120);
+}
+
+.validity-bad {
+  color: var(--error);
+  white-space: pre-wrap;
+  user-select: text;
+}
