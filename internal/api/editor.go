@@ -163,6 +163,10 @@ func canceledText(err error) string {
 }
 
 func sqlError(err error, stmt string, utf8Conn bool) *SQLError {
+	if errors.Is(err, query.ErrTooLarge) {
+		return &SQLError{Message: "Результат занял бы больше 1 ГБ памяти, чтение остановлено. " +
+			"Уменьшите число строк или столбцов с BLOB.", Offset: -1}
+	}
 	if fb.Canceled(err) {
 		return &SQLError{Message: canceledText(err), Offset: -1}
 	}

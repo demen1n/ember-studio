@@ -5,10 +5,23 @@ import (
 	"fmt"
 
 	"github.com/demen1n/ember-studio/internal/config"
+	"github.com/demen1n/ember-studio/internal/query"
 )
 
 // ErrNotText is returned when a text view is asked for a binary BLOB.
 var ErrNotText = errors.New("binary blob")
+
+// errBlobNotHeld tells the user what to do about query.ErrBlobNotHeld.
+var errBlobNotHeld = errors.New("содержимое не загружено: BLOB этого результата заняли бы больше 256 МБ памяти; " +
+	"выберите эту строку отдельным запросом")
+
+func blobOf(d *query.Doc, tab string, row, col int) (any, error) {
+	v, err := d.Blob(tab, row, col)
+	if errors.Is(err, query.ErrBlobNotHeld) {
+		return nil, errBlobNotHeld
+	}
+	return v, err
+}
 
 // BlobText returns the full text of a text BLOB cell of the last result.
 func (a *App) BlobText(connID, docID string, row, col int) (_ string, err error) {
@@ -19,7 +32,7 @@ func (a *App) BlobText(connID, docID string, row, col int) (_ string, err error)
 		return "", err
 	}
 	d, tab := s.doc(docID)
-	v, err := d.Blob(tab, row, col)
+	v, err := blobOf(d, tab, row, col)
 	if err != nil {
 		return "", err
 	}
@@ -38,7 +51,7 @@ func (a *App) SaveBlob(connID, docID string, row, col int) (string, error) {
 		return "", err
 	}
 	d, tab := s.doc(docID)
-	v, err := d.Blob(tab, row, col)
+	v, err := blobOf(d, tab, row, col)
 	if err != nil {
 		return "", err
 	}

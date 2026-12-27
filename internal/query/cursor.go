@@ -20,7 +20,8 @@ type cursor struct {
 	cols    []Column
 	fetched int
 	done    bool         // nothing is left for fetch
-	blobs   map[cell]any // full values of BlobRef cells
+	blobs   map[cell]any // full values of BlobRef cells, nil for those not held
+	held    int          // bytes of blobs
 	work    *work        // of the statement and its fetches
 
 	// keep is set for statements that must not run again: an export writes
@@ -28,7 +29,16 @@ type cursor struct {
 	keep  bool
 	kept  [][]any // driver values
 	ended bool    // the server has no more rows
+	size  int     // bytes of the values in kept, about
 }
+
+// A result must not take all the memory. The full values of its BLOBs are held
+// up to maxHeld, one of any size is; without the others the rows still show.
+// Rows that are kept for an export cannot be left out: the reading fails.
+const (
+	maxHeld = 256 << 20
+	maxKept = 1 << 30
+)
 
 type cell struct{ row, col int }
 
@@ -98,6 +108,12 @@ func (c *cursor) next(vals, ptrs []any) (ok bool, err error) {
 		return false, fmt.Errorf("fetch: %w", err)
 	}
 	if c.keep {
+		for _, v := range vals {
+			c.size += valueSize + blobSize(v)
+		}
+		if c.size > maxKept {
+			return false, ErrTooLarge
+		}
 		c.kept = append(c.kept, slices.Clone(vals))
 	}
 	return true, nil
@@ -119,10 +135,34 @@ func (c *cursor) encodeRow(vals []any) []any {
 		var keep bool
 		row[i], keep = encode(v, c.cols[i].Type)
 		if keep {
-			c.blobs[cell{c.fetched, i}] = v
+			c.hold(cell{c.fetched, i}, v)
 		}
 	}
 	return row
+}
+
+// hold stores the full value of a BlobRef, if there is room. The values of
+// kept rows are in memory anyway.
+func (c *cursor) hold(at cell, v any) {
+	n := blobSize(v)
+	if !c.keep && c.held > 0 && c.held+n > maxHeld {
+		c.blobs[at] = nil
+		return
+	}
+	c.held += n
+	c.blobs[at] = v
+}
+
+const valueSize = 16 // of an interface in a row
+
+func blobSize(v any) int {
+	switch v := v.(type) {
+	case string:
+		return len(v)
+	case []byte:
+		return len(v)
+	}
+	return 0
 }
 
 func (c *cursor) close() {
