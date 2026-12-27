@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -37,6 +38,9 @@ func readable(ctx context.Context, t *testing.T, conn *fb.Conn, src string) (ok 
 		!strings.Contains(se.Message, "nexpected end of command"), se.Message
 }
 
+// sampleSince finds the first major version that reads a sample: name_fb4.sql.
+var sampleSince = regexp.MustCompile(`_fb(\d)\.sql$`)
+
 // TestSamplesOnServer checks that the samples are PSQL for the server too.
 func TestSamplesOnServer(t *testing.T) {
 	t.Parallel()
@@ -44,7 +48,7 @@ func TestSamplesOnServer(t *testing.T) {
 		ctx := t.Context()
 		conn := fbtest.Open(ctx, t, srv, "UTF8")
 		for _, f := range samples(t) {
-			if strings.HasSuffix(f, "_fb4.sql") && srv.Major < 4 {
+			if m := sampleSince.FindStringSubmatch(f); m != nil && strconv.Itoa(srv.Major) < m[1] {
 				continue
 			}
 			ok, msg := readable(ctx, t, conn, read(t, f))

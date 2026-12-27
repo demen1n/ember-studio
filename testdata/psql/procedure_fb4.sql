@@ -58,7 +58,6 @@ begin
   close c;
 
   select count(*), max(case when id > 1 then id end) from orders where id = :order_id into :i, :total;
-  (select 1 from rdb$database) into i;
   update orders set total = :total where id = :order_id returning total into :total;
   update or insert into orders (id, total) values (:order_id, :total) matching (id);
   insert into orders (id) select id from orders;

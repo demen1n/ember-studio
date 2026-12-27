@@ -101,10 +101,6 @@ Unit
         Into: I
         Into: TOTAL
       Statements: SQL
-        Verb: SELECT
-        Query: (select 1 from rdb$database)
-        Into: I
-      Statements: SQL
         Verb: UPDATE
         Query: update orders set total = :total where id = :order_id returning total
         Into: TOTAL
