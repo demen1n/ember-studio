@@ -85,11 +85,17 @@ func (l *loader) run(ctx context.Context) (err error) {
 		if isEOF(err) {
 			break
 		}
-		if err != nil {
+		var bad *BadRow
+		if err != nil && !errors.As(err, &bad) {
 			return err
 		}
 		l.res.Read++
-		if err := l.row(ctx, row); err != nil {
+		if bad != nil {
+			err = l.fail(row, l.src.Line(), bad)
+		} else {
+			err = l.row(ctx, row)
+		}
+		if err != nil {
 			return err
 		}
 		if l.res.Read%progressEvery == 0 {

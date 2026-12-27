@@ -194,6 +194,34 @@ func testDryRunAndErrors(t *testing.T, batched bool) {
 	assert.Zero(t, res.Committed)
 }
 
+// A broken row is an error of its own: it is reported, the rest is loaded.
+func TestBrokenRows(t *testing.T) {
+	t.Parallel()
+	srv := fbtest.Servers(t)[0]
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	conn := fbtest.Open(ctx, t, srv, "UTF8")
+	fbtest.Exec(ctx, t, conn, fmt.Sprintf(peopleDDL, "blob sub_type text"))
+
+	path := filepath.Join(t.TempDir(), "b.csv")
+	require.NoError(t, os.WriteFile(path, []byte("id;name\n1;Пётр\n\"2\" x;Анна\n3\n4;Олег\n5;Иван;лишнее\n"), 0o600))
+	file := importer.FileOptions{Path: path, Format: importer.FormatCSV, Delimiter: ";", Quote: true, Header: true}
+	job := importer.Job{Table: "PEOPLE", Fields: fields(ctx, t, conn, "PEOPLE"), ContinueOnError: true, BatchSize: 2, Map: []importer.FieldMap{
+		{Field: "ID", Source: importer.FromColumn, Column: 0},
+		{Field: "NAME", Source: importer.FromColumn, Column: 1},
+	}}
+	res := load(ctx, t, conn, file, job, true)
+	require.NoError(t, res.Err)
+	assert.Equal(t, importer.Progress{Read: 5, Loaded: 2, Failed: 3}, res.Progress)
+	require.Len(t, res.Errors, 3)
+	assert.Equal(t, []int{3, 4, 6}, []int{res.Errors[0].Line, res.Errors[1].Line, res.Errors[2].Line})
+	assert.EqualValues(t, 2, count(ctx, t, conn, "select count(*) from people where id in (1, 4)"))
+
+	job.ContinueOnError = false
+	res = load(ctx, t, conn, file, job, true)
+	require.ErrorContains(t, res.Err, "line 3")
+}
+
 // Types the driver converts itself in a batch, and time zones, which go as text.
 func TestBatchTypes(t *testing.T) {
 	t.Parallel()

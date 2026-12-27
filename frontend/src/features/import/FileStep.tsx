@@ -98,6 +98,11 @@ export function FileStep({ file, preview, onPick, onPaste, onChange }: FileStepP
           />
         </div>
       )}
+      {preview?.problem && (
+        <div className="warn-banner">
+          Файл читается с ошибками, первая: {preview.problem}. Проверьте разделитель и кавычки.
+        </div>
+      )}
       <div className="te-scroll">
         {preview && <PreviewTable columns={preview.columns} rows={preview.rows} />}
       </div>

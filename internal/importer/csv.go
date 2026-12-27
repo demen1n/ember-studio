@@ -1,8 +1,6 @@
 package importer
 
 import (
-	"bufio"
-	"encoding/csv"
 	"fmt"
 	"io"
 	"os"
@@ -12,11 +10,15 @@ import (
 
 type csvSource struct {
 	f       *os.File
-	read    func() ([]string, error)
+	r       *csvReader
 	cols    []string
-	pending []string // the first row of a file without a header
-	line    int
+	pending *csvRow // the first row of a file without a header
 	enc     string
+}
+
+type csvRow struct {
+	values []string
+	err    error
 }
 
 func openCSV(o FileOptions) (Source, error) {
@@ -35,74 +37,45 @@ func openCSV(o FileOptions) (Source, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &csvSource{f: f, enc: enc}
-	if o.Quote {
-		cr := csv.NewReader(r)
-		cr.Comma, cr.FieldsPerRecord, cr.LazyQuotes, cr.ReuseRecord = delim, -1, true, true
-		s.read = cr.Read
-	} else {
-		s.read = splitLines(r, string(delim))
-	}
-	first, err := s.read()
+	s := &csvSource{f: f, enc: enc, r: newCSVReader(r, string(delim), o.Quote)}
+	first, err := s.r.read()
 	switch {
 	case isEOF(err):
-		first = nil
-	case err != nil:
+		return s, nil
+	case err != nil && (o.Header || first == nil):
 		_ = f.Close()
-		return nil, fmt.Errorf("read source: %w", err)
+		return nil, fmt.Errorf("line %d: %w", max(s.r.row, 1), err)
 	}
-	s.line = 1
-	if o.Header {
-		s.cols = make([]string, len(first))
-		for i, c := range first {
-			s.cols[i] = strings.TrimSpace(c)
-		}
-	} else {
+	if !o.Header {
 		s.cols = numbered(len(first))
-		s.pending, s.line = append([]string(nil), first...), 0
+		s.pending = &csvRow{first, err}
+		return s, nil
+	}
+	s.cols = make([]string, len(first))
+	for i, c := range first {
+		s.cols[i] = strings.TrimSpace(c)
 	}
 	return s, nil
 }
 
-// splitLines reads lines split at a delimiter, without quoting.
-func splitLines(r io.Reader, sep string) func() ([]string, error) {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(make([]byte, 0, 64<<10), 16<<20)
-	return func() ([]string, error) {
-		if !sc.Scan() {
-			if err := sc.Err(); err != nil {
-				return nil, err
-			}
-			return nil, io.EOF
-		}
-		return strings.Split(strings.TrimSuffix(sc.Text(), "\r"), sep), nil
-	}
-}
-
 func (s *csvSource) Columns() []string { return s.cols }
-func (s *csvSource) Line() int         { return s.line }
+func (s *csvSource) Line() int         { return s.r.row }
 func (s *csvSource) Encoding() string  { return s.enc }
 func (s *csvSource) Close() error      { return s.f.Close() }
 
 func (s *csvSource) Next() ([]string, error) {
-	s.line++
-	if s.pending != nil {
-		row := s.pending
+	if p := s.pending; p != nil {
 		s.pending = nil
-		return row, nil
+		return p.values, p.err
 	}
-	for {
-		row, err := s.read()
-		if err != nil {
-			if isEOF(err) {
-				return nil, io.EOF
-			}
-			return nil, fmt.Errorf("line %d: %w", s.line, err)
-		}
-		if len(row) == 1 && strings.TrimSpace(row[0]) == "" {
-			s.line++ // a blank line
-			continue
-		}
-		return row, nil
+	row, err := s.r.read()
+	switch {
+	case isEOF(err):
+		return nil, io.EOF
+	case err != nil && row == nil:
+		return nil, fmt.Errorf("after line %d: %w", s.r.row, err)
+	case err != nil:
+		return row, err
 	}
+	return row, checkWidth(row, len(s.cols))
 }

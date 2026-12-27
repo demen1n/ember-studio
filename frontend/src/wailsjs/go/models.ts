@@ -2525,6 +2525,7 @@ export namespace importer {
 	    rows: string[][];
 	    encoding: string;
 	    sheets: string[];
+	    problem: string;
 	    lines: string[];
 	    bounds: number[];
 	
@@ -2538,6 +2539,7 @@ export namespace importer {
 	        this.rows = source["rows"];
 	        this.encoding = source["encoding"];
 	        this.sheets = source["sheets"];
+	        this.problem = source["problem"];
 	        this.lines = source["lines"];
 	        this.bounds = source["bounds"];
 	    }

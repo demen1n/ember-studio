@@ -38,7 +38,7 @@ type FileOptions struct {
 }
 
 // Source is a file read row by row. Next returns io.EOF after the last
-// row; Line is the row number in the file of the last row read.
+// row, and a *BadRow with a row that is broken but can be passed over; Line is the row number in the file of the last row read.
 type Source interface {
 	Columns() []string
 	Next() ([]string, error)
@@ -80,6 +80,7 @@ type Preview struct {
 	Rows     [][]string `json:"rows"`
 	Encoding string     `json:"encoding"` // the one used, after detection
 	Sheets   []string   `json:"sheets"`   // XLSX
+	Problem  string     `json:"problem"`  // the first broken row, with its line
 	// Fixed width: the lines as they are and the bounds used, guessed when
 	// none were given.
 	Lines  []string `json:"lines"`
@@ -103,10 +104,15 @@ func ReadPreview(o FileOptions, n int) (Preview, error) {
 	}
 	for range n {
 		row, err := src.Next()
-		if err != nil {
-			if isEOF(err) {
-				break
+		var bad *BadRow
+		switch {
+		case isEOF(err):
+			return p, nil
+		case errors.As(err, &bad):
+			if p.Problem == "" {
+				p.Problem = fmt.Sprintf("line %d: %v", src.Line(), bad)
 			}
+		case err != nil:
 			return p, err
 		}
 		p.Rows = append(p.Rows, append([]string(nil), row...))
