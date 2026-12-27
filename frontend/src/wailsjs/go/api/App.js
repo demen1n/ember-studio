@@ -238,6 +238,10 @@ export function PlanDropTable(arg1, arg2) {
   return window['go']['api']['App']['PlanDropTable'](arg1, arg2);
 }
 
+export function PlanRestore(arg1, arg2, arg3) {
+  return window['go']['api']['App']['PlanRestore'](arg1, arg2, arg3);
+}
+
 export function PlanRun(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['PlanRun'](arg1, arg2, arg3, arg4);
 }

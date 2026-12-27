@@ -4,6 +4,7 @@ import {
   NewTable,
   OpenTable,
   PlanDropTable,
+  PlanRestore,
   PlanTable,
   PlanTableAction,
   TableEditorInfo,
@@ -24,7 +25,15 @@ export interface TableEvents {
 // Review is a plan waiting for the person to accept it.
 export interface Review {
   plan: api.TablePlan;
-  action: 'alter' | 'drop' | TableAction;
+  action: 'alter' | 'drop' | 'restore' | TableAction;
+}
+
+// Halfway is a change run step by step that failed: some constraints may have
+// been dropped and not created again.
+interface Halfway {
+  orig: Table;
+  edited: Table;
+  restore?: api.TableRestore; // unset when the server did not tell
 }
 
 interface Status {
@@ -32,9 +41,15 @@ interface Status {
   text: string;
 }
 
+// after tells what a failed run has left in the table.
+function after(steps: boolean, done: ScriptDone): string {
+  if (steps) return ' — выполненные до неё операции остались';
+  return done.unknown > 0 ? '' : ' — таблица осталась прежней';
+}
+
 // useTableEditor keeps the server version of a table and the edited one,
-// builds the ALTER script between them and runs it as a script with
-// AUTODDL: each statement is committed at once.
+// builds the ALTER script between them and runs it: in one transaction where
+// the server can, else each statement is committed at once.
 export function useTableEditor(connId: string, docId: string, name: string, events: TableEvents) {
   const [info, setInfo] = useState<api.TableEditorInfo>();
   const [base, setBase] = useState<Table | null>(null); // null for a new table
@@ -46,7 +61,12 @@ export function useTableEditor(connId: string, docId: string, name: string, even
   const [status, setStatus] = useState<Status>();
   const [busy, setBusy] = useState(false);
   const eventsRef = useRef(events);
-  const running = useRef<Review['action']>('alter');
+  const [halfway, setHalfway] = useState<Halfway>();
+  const running = useRef<{ action: Review['action']; steps: boolean; orig: Table | null }>({
+    action: 'alter',
+    steps: true,
+    orig: null,
+  });
   useEffect(() => {
     eventsRef.current = events;
   });
@@ -102,6 +122,21 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     [connId],
   );
 
+  // checkLost asks the server what a change that failed half way has dropped.
+  const checkLost = useCallback(
+    async (h: Halfway) => {
+      try {
+        const restore = await PlanRestore(connId, toGo(h.orig), toGo(h.edited));
+        setHalfway(restore.lost.length > 0 ? { ...h, restore } : undefined);
+        return restore;
+      } catch (e) {
+        setHalfway(h);
+        throw e;
+      }
+    },
+    [connId],
+  );
+
   const tableRef = useRef(table);
   useEffect(() => {
     tableRef.current = table;
@@ -110,23 +145,32 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     (done: ScriptDone, firstError?: ScriptEvent) => {
       setBusy(false);
       const ok = done.failed === 0 && !done.canceled && !done.error;
-      if (running.current === 'drop') {
+      const { action, steps, orig } = running.current;
+      if (action === 'drop') {
         if (ok) eventsRef.current.onDropped();
         else setStatus({ ok: false, text: firstError?.error?.message ?? done.error });
         return;
       }
       setStatus(
         ok
-          ? { ok: true, text: titles[running.current].done }
+          ? { ok: true, text: titles[action].done }
           : {
               ok: false,
-              text: `ошибка: ${firstError?.error?.message ?? (done.error || 'прервано')} — выполненные до неё операции остались`,
+              text: `ошибка: ${firstError?.error?.message ?? (done.error || 'прервано')}${after(steps, done)}`,
             },
       );
       const t = tableRef.current;
-      if (t) reload(t.name, ok);
+      if (!t) return;
+      // A restore leaves the edits: they are still to be applied.
+      reload(t.name, ok && action !== 'restore');
+      if (action === 'restore' && ok) setHalfway(undefined);
+      if (action === 'alter') {
+        if (ok || !steps || !orig) setHalfway(undefined);
+        // An error leaves the button that asks again.
+        else checkLost({ orig, edited: t }).catch(() => undefined);
+      }
     },
-    [reload],
+    [reload, checkLost],
   );
   const runner = useScriptRun(connId, docId, false, { onDone });
 
@@ -182,14 +226,14 @@ export function useTableEditor(connId: string, docId: string, name: string, even
   );
 
   const apply = useCallback(
-    (script: string) => {
+    (script: string, steps: boolean) => {
       if (!review) return;
-      running.current = review.action;
+      running.current = { action: review.action, steps, orig: base };
       setReview(undefined);
       setBusy(true);
-      runner.run(script, { continueOnError: false, autoDDL: true });
+      runner.run(script, { continueOnError: false, autoDDL: steps });
     },
-    [review, runner],
+    [base, review, runner],
   );
 
   // takeServer drops the edits for the version somebody else made.
@@ -200,6 +244,24 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     setTable(t);
     setReview(undefined);
   }, []);
+
+  // planRestore opens the script that brings back what is lost, read anew.
+  const planRestore = useCallback(() => {
+    if (!halfway) return;
+    setBusy(true);
+    checkLost(halfway)
+      .then(
+        (r) => {
+          if (r.lost.length > 0) setReview({ plan: r.plan, action: 'restore' });
+        },
+        (e: unknown) => {
+          setStatus({ ok: false, text: errorText(e) });
+        },
+      )
+      .finally(() => {
+        setBusy(false);
+      });
+  }, [halfway, checkLost]);
 
   const revert = useCallback(() => {
     if (initial) setTable(initial);
@@ -222,6 +284,8 @@ export function useTableEditor(connId: string, docId: string, name: string, even
     plan,
     planDrop,
     planAction,
+    halfway,
+    planRestore,
     apply,
     takeServer,
     revert,

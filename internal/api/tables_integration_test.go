@@ -147,3 +147,58 @@ func TestTableEditorDomainType(t *testing.T) {
 	require.Len(t, plan.Plan.Statements, 1)
 	assert.Contains(t, plan.Plan.Statements[0].SQL, "TYPE D_NAME")
 }
+
+// TestTableChangeFails: SET NOT NULL meets a NULL after the foreign key was
+// dropped to be created again.
+func TestTableChangeFails(t *testing.T) {
+	t.Parallel()
+	everywhere(t, "UTF8", func(t *testing.T, app testApp, conn Connection) {
+		ui := &recordUI{}
+		app.ui = ui
+		for _, sql := range []string{
+			"create table r (id integer not null primary key)",
+			"create table t (id integer, r_id integer, constraint fk_r foreign key (r_id) references r (id))",
+			"insert into t values (null, null)",
+		} {
+			execCommit(t, app, conn.ID, sql)
+		}
+		// The attachment that ran the inserts keeps the index of the key in use.
+		_, err := app.Reconnect(conn.ID, "")
+		require.NoError(t, err)
+		orig, err := app.OpenTable(conn.ID, "T")
+		require.NoError(t, err)
+		edited := *orig
+		edited.Columns = append([]ddl.Column{}, orig.Columns...)
+		edited.Columns[0].NotNull = true
+		edited.ForeignKeys = append([]ddl.ForeignKey{}, orig.ForeignKeys...)
+		edited.ForeignKeys[0].OnDelete = "CASCADE"
+		plan, err := app.PlanTable(conn.ID, orig, edited)
+		require.NoError(t, err)
+		require.Empty(t, plan.Plan.Blocked)
+		require.False(t, plan.Plan.Steps)
+
+		// In one transaction nothing changes.
+		_, _, done := runScript(t, app, ui, conn.ID, plan.Script, script.Options{})
+		require.Contains(t, done.Error, "NULL")
+		restore, err := app.PlanRestore(conn.ID, *orig, edited)
+		require.NoError(t, err)
+		assert.Empty(t, restore.Lost)
+
+		// Step by step the key is gone, and comes back. The attachment of the
+		// failed run has the index in use, too.
+		_, err = app.Reconnect(conn.ID, "")
+		require.NoError(t, err)
+		_, _, done = runScript(t, app, ui, conn.ID, plan.Script, script.Options{AutoDDL: true})
+		require.NotZero(t, done.Failed)
+		restore, err = app.PlanRestore(conn.ID, *orig, edited)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"FK_R"}, restore.Lost)
+		_, _, done = runScript(t, app, ui, conn.ID, restore.Plan.Script, script.Options{})
+		require.Zero(t, done.Failed, done.Error)
+		require.Empty(t, done.Error)
+		require.NoError(t, app.RefreshMetadata(conn.ID))
+		now, err := app.OpenTable(conn.ID, "T")
+		require.NoError(t, err)
+		assert.Equal(t, orig, now)
+	})
+}

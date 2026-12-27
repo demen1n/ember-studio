@@ -3,12 +3,12 @@ import { useState } from 'react';
 import type { ddl } from '../../wailsjs/go/models';
 import type { Review } from './useTableEditor';
 import { Icon } from '../../shared/Icon';
-import { scriptOf, selectable, titles } from './actions';
+import { scriptOf, selectable, titles, together } from './actions';
 
 interface ApplyDialogProps {
   review: Review;
   prod: boolean;
-  onApply: (script: string) => void;
+  onApply: (script: string, steps: boolean) => void;
   onTakeServer: (server: ddl.Table) => void;
   onCancel: () => void;
 }
@@ -22,6 +22,9 @@ export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: A
   const plan = tp.plan;
   const [accepted, setAccepted] = useState(false);
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
+  const [wantSteps, setWantSteps] = useState(false);
+  const canTogether = together(action);
+  const steps = !canTogether || plan.steps || wantSteps;
   const choice = selectable(action);
   const toggle = (i: number) => {
     const next = new Set(skipped);
@@ -92,10 +95,34 @@ export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: A
         )}
         {!tp.changed && !blocked && (
           <div className="muted">
-            Операции выполняются по одной, каждая подтверждается сразу (AUTODDL). При ошибке
-            выполненные до неё останутся.
+            {steps
+              ? 'Операции выполняются по одной, каждая подтверждается сразу (AUTODDL). При ошибке выполненные до неё останутся.'
+              : 'Все операции выполняются одной транзакцией: при ошибке таблица останется прежней.'}
+            {action === 'alter' &&
+              steps &&
+              ' Если ограничения и индексы окажутся сняты и не созданы заново, их можно будет вернуть.'}
             {prod && <strong> Подключение PROD.</strong>}
           </div>
+        )}
+        {canTogether && plan.statements.length > 1 && !blocked && !tp.changed && (
+          <label
+            className="check"
+            title={
+              plan.steps
+                ? 'Firebird не переименует столбец, пока удаление CHECK или вычисляемого выражения не подтверждено'
+                : 'Для случая, когда сервер не выполняет эти операции вместе'
+            }
+          >
+            <input
+              type="checkbox"
+              checked={steps}
+              disabled={plan.steps}
+              onChange={(e) => {
+                setWantSteps(e.target.checked);
+              }}
+            />
+            По одной операции
+          </label>
         )}
         {dangers.length > 0 && !blocked && !tp.changed && (
           <label className="check te-accept">
@@ -126,7 +153,7 @@ export function ApplyDialog({ review, prod, onApply, onTakeServer, onCancel }: A
             className={dangers.length > 0 ? 'danger' : 'primary'}
             disabled={!canApply}
             onClick={() => {
-              onApply(script);
+              onApply(script, steps);
             }}
           >
             {title.run}

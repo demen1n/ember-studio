@@ -10,12 +10,18 @@ interface Titles {
   empty: string; // when there is nothing to do
 }
 
-export const titles: Record<'alter' | 'drop' | TableAction, Titles> = {
+export const titles: Record<'alter' | 'drop' | 'restore' | TableAction, Titles> = {
   alter: {
     question: 'Применить изменения?',
     run: 'Применить',
     done: 'изменения применены',
     empty: 'Изменений нет.',
+  },
+  restore: {
+    question: 'Вернуть снятые ограничения и индексы?',
+    run: 'Вернуть',
+    done: 'ограничения и индексы возвращены',
+    empty: 'Всё на месте.',
   },
   drop: { question: 'Удалить таблицу?', run: 'Удалить', done: 'таблица удалена', empty: '' },
   triggersOff: {
@@ -49,6 +55,12 @@ export const titles: Record<'alter' | 'drop' | TableAction, Titles> = {
     empty: '',
   },
 };
+
+// together tells the actions that run in one transaction where the server
+// can: a failure leaves the table as it was.
+export function together(action: keyof typeof titles): boolean {
+  return action === 'alter' || action === 'restore';
+}
 
 // selectable tells the actions whose statements do not depend on each other:
 // some of them may be left out.

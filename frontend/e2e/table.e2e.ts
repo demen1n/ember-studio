@@ -196,3 +196,43 @@ test('a text of several lines is edited in a window and keeps their ends', async
   const [save] = await studio.calls('SaveRows');
   expect(save?.args[3]).toMatchObject([{ values: [{ column: 'NAME', value: 'one\r\ntwo!' }] }]);
 });
+
+async function changeTable(studio: Studio) {
+  await studio.connect('Склад');
+  await studio.tree('GOODS').dblclick();
+  const type = studio.page.locator('tr[data-column="1"] td.type input').first();
+  await type.fill('varchar(120)');
+  await studio.page.keyboard.press('Enter');
+  await studio.button(/^Применить/).click();
+}
+
+test('a change of a table that failed leaves it as it was', async ({ studio }) => {
+  await studio.open({ failedAlter: { steps: false } });
+  await changeTable(studio);
+  const dialog = studio.dialog('Применить изменения?');
+  await expect(dialog).toContainText('одной транзакцией');
+  await dialog.getByRole('button', { name: 'Применить' }).click();
+
+  await expect(studio.page.getByText('таблица осталась прежней')).toBeVisible();
+  const [run] = await studio.calls('RunScript');
+  expect(run?.args.slice(3)).toEqual([false, false]);
+  expect(await studio.calls('PlanRestore')).toHaveLength(0);
+});
+
+test('a change that stopped half way offers to bring back what it dropped', async ({ studio }) => {
+  await studio.open({ failedAlter: { steps: true } });
+  await changeTable(studio);
+  const dialog = studio.dialog('Применить изменения?');
+  await expect(dialog.getByLabel('По одной операции')).toBeChecked();
+  await expect(dialog.getByLabel('По одной операции')).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Применить' }).click();
+
+  const banner = studio.page.locator('.warn-banner');
+  await expect(banner).toContainText('не созданы заново: FK_GOODS');
+  await banner.getByRole('button', { name: 'Вернуть…' }).click();
+  const restore = studio.dialog('Вернуть снятые ограничения и индексы?');
+  await restore.getByRole('button', { name: 'Вернуть' }).click();
+  await expect(banner).toBeHidden();
+  const runs = await studio.calls('RunScript');
+  expect(runs.map((r) => r.args[4])).toEqual([true, false]);
+});

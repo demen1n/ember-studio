@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect, test as base } from '@playwright/test';
 
 import { type BackendOptions, type Call, installBackend } from './backend';
+import { installTables } from './tables';
 
 // Studio is the program on the screen, in the words of its user.
 export class Studio {
@@ -24,6 +25,7 @@ export class Studio {
       }
     });
     await this.page.addInitScript(installBackend, options);
+    await this.page.addInitScript(installTables, options);
     await this.page.goto('/');
   }
 
