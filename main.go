@@ -61,6 +61,7 @@ func run() error {
 		LogDir:    logDir,
 	}, log)
 
+	allowForeground()
 	return wails.Run(&options.App{
 		Title:     "Ember Studio",
 		Width:     1280,
@@ -70,11 +71,12 @@ func run() error {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 30, A: 1},
-		OnStartup:        app.Startup,
-		OnBeforeClose:    app.BeforeClose,
-		OnShutdown:       app.Shutdown,
-		Bind:             []any{app},
-		Logger:           api.NewWailsLogger(app),
+		BackgroundColour:   &options.RGBA{R: 30, G: 30, B: 30, A: 1},
+		SingleInstanceLock: api.SingleInstance(app),
+		OnStartup:          app.Startup,
+		OnBeforeClose:      app.BeforeClose,
+		OnShutdown:         app.Shutdown,
+		Bind:               []any{app},
+		Logger:             api.NewWailsLogger(app),
 	})
 }
