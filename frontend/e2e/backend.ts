@@ -18,6 +18,8 @@ export interface BackendOptions {
   // The first page of a query is not all: Fetch gives one more row.
   moreRows?: boolean;
   delays?: Record<string, number>; // ms before a method answers
+  // The first change of a table fails, run step by step or in one transaction.
+  failedAlter?: { steps: boolean };
   // The connection is lost while the server runs a COMMIT.
   commitUnknown?: boolean;
 }
@@ -39,6 +41,7 @@ export interface E2E {
 declare global {
   interface Window {
     e2e: E2E;
+    e2eTables?: Record<string, unknown>; // see tables.ts
   }
 }
 
@@ -391,7 +394,8 @@ export function installBackend(options: BackendOptions) {
             // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
             return Promise.reject('Соединение с сервером потеряно');
           }
-          const f = backend[name] as ((...a: unknown[]) => unknown) | undefined;
+          const f = (backend[name] ?? window.e2eTables?.[name]) as
+            ((...a: unknown[]) => unknown) | undefined;
           if (!f) {
             missing.push(name);
             return Promise.reject(new Error(`the mock backend has no ${name}`));

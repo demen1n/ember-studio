@@ -130,6 +130,8 @@ export function Plan(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<a
 
 export function PlanDropTable(arg1:string,arg2:string):Promise<api.TablePlan>;
 
+export function PlanRestore(arg1:string,arg2:ddl.Table,arg3:ddl.Table):Promise<api.TableRestore>;
+
 export function PlanRun(arg1:string,arg2:number,arg3:number,arg4:number):Promise<api.RunPlan>;
 
 export function PlanTable(arg1:string,arg2:ddl.Table,arg3:ddl.Table):Promise<api.TablePlan>;

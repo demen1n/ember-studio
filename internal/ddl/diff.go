@@ -36,6 +36,7 @@ func Diff(from, to *Table, major int) Plan {
 	d.dropConstraints()
 	d.columns()
 	d.addConstraints()
+	p.Steps = d.needsSteps()
 	switch {
 	case from.Security == to.Security:
 	case to.Security == "":
@@ -47,6 +48,29 @@ func Diff(from, to *Table, major int) Plan {
 		p.add(comment("TABLE", d.t, to.Description))
 	}
 	return p
+}
+
+// needsSteps: Firebird does not rename a column while something that names it
+// in its text, a check or an expression, is there, and what the transaction
+// has dropped goes only with the commit. The text is not parsed: any one
+// dropped will do.
+func (d *differ) needsSteps() bool {
+	renames := false
+	for o, n := range d.rename {
+		renames = renames || o != n
+	}
+	if !renames {
+		return false
+	}
+	return slices.ContainsFunc(d.old.Checks, func(o Check) bool { return !slices.Contains(d.new.Checks, o) }) ||
+		slices.ContainsFunc(d.old.Indices, func(o Index) bool {
+			return (o.Expression != "" || o.Condition != "") &&
+				!slices.ContainsFunc(d.new.Indices, func(n Index) bool { return d.sameIndex(o, n) })
+		}) ||
+		slices.ContainsFunc(d.old.Columns, func(o Column) bool {
+			n := d.matched[o.Name]
+			return o.Computed != "" && (n == nil || n.Computed != o.Computed)
+		})
 }
 
 func create(t *Table, p *Plan) {

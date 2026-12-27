@@ -121,6 +121,21 @@ func Exec(ctx context.Context, t testing.TB, conn *fb.Conn, stmts ...string) {
 	}
 }
 
+// ExecTx runs the statements in one transaction and commits it.
+func ExecTx(ctx context.Context, t testing.TB, conn *fb.Conn, stmts ...string) {
+	t.Helper()
+
+	tx, err := conn.BeginTx(ctx)
+	require.NoError(t, err)
+	for _, st := range stmts {
+		if _, err := tx.ExecContext(ctx, st); err != nil {
+			_ = tx.Rollback()
+			require.NoError(t, err, "statement:\n%s", st)
+		}
+	}
+	require.NoError(t, tx.Commit())
+}
+
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

@@ -137,6 +137,26 @@ func TestOperations(t *testing.T) {
 			col(t, "TITLE").Name = "CAPTION"
 			t.Indices[slices.IndexFunc(t.Indices, func(ix Index) bool { return ix.Name == "IX_TITLE" })].Columns = []string{"CAPTION"}
 		}},
+		{name: "rename column of a check", edit: func(t *Table) {
+			t.Columns = without(t.Columns, func(c Column) bool { return c.Name == "TOTAL" })
+			col(t, "QTY").Name = "AMOUNT"
+			t.Checks[0].Condition = "amount > 0"
+		}},
+		{name: "rename columns of keys", edit: func(t *Table) {
+			col(t, "ID").Name, t.PrimaryKey.Columns = "NUM", []string{"NUM"}
+			col(t, "CUSTOMER_ID").Name, t.ForeignKeys[0].Columns = "CLIENT", []string{"CLIENT"}
+		}},
+		{name: "change of everything", edit: func(t *Table) {
+			t.PrimaryKey.Columns = []string{"ID", "SEQ"}
+			col(t, "TITLE").Type.Length, col(t, "TITLE").NotNull = 80, true
+			t.Checks[0].Condition = "qty >= 0"
+			t.ForeignKeys[0].OnDelete = "CASCADE"
+			t.Indices[0].Descending = !t.Indices[0].Descending
+			t.Columns = append(t.Columns, Column{Name: "EXTRA", Type: TypeSpec{Name: "INTEGER"}})
+			t.Uniques = append(t.Uniques, Key{Name: "UQ_EXTRA", Columns: []string{"EXTRA"}})
+			t.Checks = append(t.Checks, Check{Name: "CHK_EXTRA", Condition: "extra > 0"})
+			t.Indices = append(t.Indices, Index{Name: "IX_EXTRA", Active: true, Expression: "extra * 2"})
+		}},
 		{name: "widen types", edit: func(t *Table) {
 			col(t, "TITLE").Type.Length = 80
 			col(t, "QTY").Type.Name = "BIGINT"
@@ -228,7 +248,12 @@ func TestOperations(t *testing.T) {
 				for _, s := range p.Statements {
 					sqls = append(sqls, s.SQL)
 				}
-				fbtest.Exec(ctx, t, conn, sqls...)
+				// As the editor does it: together where the server can.
+				if p.Steps {
+					fbtest.Exec(ctx, t, conn, sqls...)
+				} else {
+					fbtest.ExecTx(ctx, t, conn, sqls...)
+				}
 
 				got := readTable(ctx, t, conn, "ORDERS")
 				if !assert.Equal(t, normalized(to), normalized(got)) {
@@ -295,7 +320,8 @@ func TestCreateAndDrop(t *testing.T) {
 			for _, s := range p.Statements {
 				sqls = append(sqls, s.SQL)
 			}
-			fbtest.Exec(ctx, t, conn, sqls...)
+			assert.False(t, p.Steps)
+			fbtest.ExecTx(ctx, t, conn, sqls...)
 			got := readTable(ctx, t, conn, "New Table")
 			if !assert.Equal(t, normalized(want), normalized(got)) {
 				t.Logf("script:\n%s", p.Script())

@@ -81,25 +81,26 @@ func (d *differ) indices() {
 	}
 }
 
-// sameKey compares keys; a key over a column whose type changes is
-// re-created: the server does not change the type of a key column.
+// sameKey compares keys; a key over a column whose type or name changes is
+// re-created: the server changes neither in a column of a key.
 func (d *differ) sameKey(o, n Key) bool {
-	return o.Name == n.Name && slices.Equal(d.renamed(o.Columns), n.Columns) && !d.retyped(o.Columns)
+	return o.Name == n.Name && slices.Equal(d.renamed(o.Columns), n.Columns) && !d.touched(o.Columns)
 }
 
 func (d *differ) sameFK(o, n ForeignKey) bool {
-	self := o.RefTable == d.old.Name && d.retyped(o.RefColumns)
+	self := o.RefTable == d.old.Name && d.touched(o.RefColumns)
 	return o.Name == n.Name && slices.Equal(d.renamed(o.Columns), n.Columns) && o.RefTable == n.RefTable &&
 		slices.Equal(o.RefColumns, n.RefColumns) && o.OnUpdate == n.OnUpdate && o.OnDelete == n.OnDelete &&
-		!d.retyped(o.Columns) && !self
+		!d.touched(o.Columns) && !self
 }
 
-// retyped reports whether the type of one of the old columns changes.
-func (d *differ) retyped(cols []string) bool {
+// touched reports whether the type or the name of one of the old columns
+// changes.
+func (d *differ) touched(cols []string) bool {
 	return slices.ContainsFunc(cols, func(name string) bool {
 		n := d.matched[name]
 		o := d.oldColumn(name)
-		return n != nil && o != nil && TypeChanges(o, n)
+		return n != nil && o != nil && (o.Name != n.Name || TypeChanges(o, n))
 	})
 }
 

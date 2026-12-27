@@ -138,6 +138,34 @@ func (a *App) PlanTable(connID string, orig *ddl.Table, edited ddl.Table) (_ Tab
 	return out, nil
 }
 
+// TableRestore is how to bring back what a change that stopped half way took
+// from a table. Lost names it; it is empty when nothing is gone.
+type TableRestore struct {
+	Plan TablePlan `json:"plan"`
+	Lost []string  `json:"lost"`
+}
+
+// PlanRestore looks what a failed change of the opened version of a table
+// into the edited one has dropped and not created again.
+func (a *App) PlanRestore(connID string, orig, edited ddl.Table) (_ TableRestore, err error) {
+	sp := a.op("table.restore", connID)
+	defer func() { sp.End(err, errAttrs) }()
+	sess, err := a.session(connID)
+	if err != nil {
+		return TableRestore{}, err
+	}
+	s, err := a.schema(connID, true)
+	if err != nil {
+		return TableRestore{}, err
+	}
+	now, err := tableModel(s, orig.Name)
+	if err != nil {
+		return TableRestore{}, err
+	}
+	p, lost := ddl.Restore(&orig, &edited, now, sess.conn.Info().Version.Major)
+	return TableRestore{Plan: TablePlan{Plan: listed(p), Script: p.Script()}, Lost: nonNil(lost)}, nil
+}
+
 // PlanDropTable returns the script that drops a table.
 func (a *App) PlanDropTable(connID, name string) (TablePlan, error) {
 	sess, err := a.session(connID)

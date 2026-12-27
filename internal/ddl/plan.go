@@ -15,6 +15,9 @@ type Plan struct {
 	Statements []Statement `json:"statements"`
 	Blocked    []string    `json:"blocked"`
 	Warnings   []string    `json:"warnings"`
+	// Steps is set when the statements do not work in one transaction: each
+	// must be committed before the next.
+	Steps bool `json:"steps"`
 }
 
 // Script joins the statements into a script for the runner.

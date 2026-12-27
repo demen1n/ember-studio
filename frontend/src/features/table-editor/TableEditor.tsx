@@ -165,6 +165,16 @@ export function TableEditor(props: TableEditorProps) {
           </span>
         )}
       </div>
+      {e.halfway && (
+        <div className="warn-banner" role="alert">
+          {e.halfway.restore
+            ? `Изменение остановилось на полпути. Сняты и не созданы заново: ${e.halfway.restore.lost.join(', ')}.`
+            : 'Изменение остановилось на полпути. Не удалось узнать, все ли ограничения и индексы на месте.'}{' '}
+          <button type="button" disabled={e.busy} onClick={e.planRestore}>
+            {e.halfway.restore ? 'Вернуть…' : 'Проверить'}
+          </button>
+        </div>
+      )}
       {menu && (
         <ContextMenu
           {...menu}
