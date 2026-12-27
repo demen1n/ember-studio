@@ -20,7 +20,7 @@ export function QuitDialog({ losses, onShow, onAccept, onCancel }: QuitDialogPro
           <>
             <div>
               Незакоммиченные транзакции будут откачены, несохранённые правки пропадут,
-              выполняющиеся скрипты и загрузки остановятся.
+              выполняющиеся запросы, скрипты и загрузки остановятся.
             </div>
             <div className="quit-losses">
               {losses.map((c) => {

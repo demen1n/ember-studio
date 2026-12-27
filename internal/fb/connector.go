@@ -35,13 +35,15 @@ type limitedConnector struct {
 	limit time.Duration
 }
 
-// openDB returns a pool for the parameters; it connects on the first use.
-func openDB(p Params) (*sql.DB, error) {
-	c, err := firebirdsql.NewConnector(p.dsn())
+// openDB returns a pool for the parameters, and its sockets; it connects on
+// the first use.
+func openDB(p Params) (*sql.DB, *sockets, error) {
+	socks := newSockets()
+	c, err := firebirdsql.NewConnector(p.dsn(), firebirdsql.WithDialer(socks.dial))
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", p.Target(), err)
+		return nil, nil, fmt.Errorf("open %s: %w", p.Target(), err)
 	}
-	return sql.OpenDB(limitedConnector{Connector: c, limit: connectLimit}), nil
+	return sql.OpenDB(limitedConnector{Connector: c, limit: connectLimit}), socks, nil
 }
 
 // Connect implements driver.Connector.

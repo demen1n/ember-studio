@@ -10,7 +10,7 @@ import { asEnv, envLabel } from './env';
 interface ConnectionListProps {
   connections: api.Connection[];
   activeId: string;
-  busyId?: string; // being reopened
+  busyId?: string; // being closed or reopened
   uncommitted: (connId: string) => boolean;
   commands: ConnectionCommands;
 }
@@ -51,7 +51,12 @@ export function ConnectionList(p: ConnectionListProps) {
                   <Icon name="lock" />
                 </span>
               )}
-              {p.busyId === c.id && <span className="tab-running" title="Переподключение…" />}
+              {p.busyId === c.id && (
+                <span
+                  className="tab-running"
+                  title="Соединение закрывается или открывается заново…"
+                />
+              )}
               <button
                 type="button"
                 title="Действия с соединением"

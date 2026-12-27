@@ -21,8 +21,12 @@ var (
 	ErrMissingParam = errors.New("missing parameter value")
 	ErrNoCursor     = errors.New("no open result")
 	ErrNoBlob       = errors.New("no such blob")
+	ErrBusy         = errors.New("the server has not stopped the statement")
 	ErrBroken       = errors.New("a failed save could not be undone: the transaction can only be rolled back")
 )
+
+// abortPoll is how often Abort looks whether the call has ended.
+const abortPoll = 20 * time.Millisecond
 
 // Attacher gives an editor its own server connection.
 type Attacher interface {
@@ -166,6 +170,22 @@ func (d *Doc) Break() {
 // Close rolls back and releases the editor state.
 func (d *Doc) Close() error {
 	return d.Rollback()
+}
+
+// Abort interrupts the running call, if any, and rolls back. The server may
+// not answer, or not end the statement on a cancel: after wait Abort gives up
+// with ErrBusy and the transaction stays.
+func (d *Doc) Abort(wait time.Duration) error {
+	for deadline := time.Now().Add(wait); !d.mu.TryLock(); {
+		if time.Now().After(deadline) {
+			return ErrBusy
+		}
+		d.Cancel() // again: the call may have several steps
+		time.Sleep(abortPoll)
+	}
+	defer d.mu.Unlock()
+	_, err := d.end(false)
+	return err
 }
 
 // end finishes the transaction; the results of all tabs are closed.

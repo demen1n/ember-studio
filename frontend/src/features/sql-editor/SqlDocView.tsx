@@ -1,8 +1,9 @@
-import { type KeyboardEvent, useCallback, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
+import { report } from '../../shared/report';
 import { runsIn } from '../script-runner/runs';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import { StopScriptDialog } from '../script-runner/StopScriptDialog';
@@ -35,6 +36,7 @@ interface SqlDocViewProps {
   initialTx?: TxView; // of a view started again after a crash
   onPatch: (id: string, patch: (d: SqlDoc) => SqlDoc) => void;
   onTx: (id: string, tx: TxView) => void;
+  onBusy: (id: string, busy: boolean) => void; // a statement of the editor runs
   onOpenObject: (kind: string, name: string) => void;
 }
 
@@ -52,11 +54,16 @@ export function SqlDocView({
   initialTx = noTx,
   onPatch,
   onTx,
+  onBusy,
   onOpenObject,
 }: SqlDocViewProps) {
   const [tx, setTxState] = useState<TxView>(initialTx);
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const busyTab = Object.keys(running).find((k) => running[k]);
+  const busy = busyTab !== undefined;
+  useEffect(() => {
+    onBusy(doc.id, busy);
+  }, [doc.id, busy, onBusy]);
   // Tabs that ran statements in the open transaction: closing one asks.
   // After a crash it is not known which ones did: all of them ask.
   const [used, setUsed] = useState<Record<string, boolean>>(() =>
@@ -118,7 +125,9 @@ export function SqlDocView({
   const drop = (tabId: string) => {
     const without = (m: Record<string, boolean>) =>
       Object.fromEntries(Object.entries(m).filter(([k]) => k !== tabId));
-    CloseDoc(connId, `${doc.id}/${tabId}`, false).catch(() => undefined);
+    CloseDoc(connId, `${doc.id}/${tabId}`, false).catch((e: unknown) => {
+      report('close query', e);
+    });
     scriptRuns.forget(`${doc.id}/${tabId}`);
     setRunning(without);
     setUsed(without);

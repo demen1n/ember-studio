@@ -80,6 +80,7 @@ export function Workspace(props: WorkspaceProps) {
   const [treeOpen, setTreeOpen] = useStoredFlag('explorer', true);
   const asking = docs.docs.find((d) => d.id === closing.asking);
   const stopping = docs.docs.find((d) => d.id === closing.stopping);
+  const unclosed = docs.docs.find((d) => d.id === closing.failed);
   const [fileError, setFileError] = useState('');
   const [querySlot, setQuerySlot] = useState<HTMLElement | null>(null);
   const [focusSeq, setFocusSeq] = useState(0);
@@ -176,6 +177,12 @@ export function Workspace(props: WorkspaceProps) {
           {error || fileError}
         </div>
       )}
+      {/* The dialog that asks shows the error itself. */}
+      {closing.error && !asking && unclosed && (
+        <div className="error-banner" role="alert" onClick={closing.clearError} title="Скрыть">
+          Вкладка «{docTitle(unclosed)}» не закрыта: {closing.error}
+        </div>
+      )}
       <div className="workspace-body">
         <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
           <ConnectionList
@@ -244,6 +251,7 @@ export function Workspace(props: WorkspaceProps) {
                           initialTx={restarted ? closing.txOf(d.id) : undefined}
                           onPatch={docs.patchSql}
                           onTx={closing.onTx}
+                          onBusy={closing.onBusy}
                           onOpenObject={docs.openObject}
                         />
                       )}
@@ -389,6 +397,7 @@ export function Workspace(props: WorkspaceProps) {
       {stopping && (
         <StopScriptDialog
           title={docTitle(stopping)}
+          query={closing.stoppingQuery}
           onStop={closing.acceptStop}
           onCancel={closing.cancelStop}
         />

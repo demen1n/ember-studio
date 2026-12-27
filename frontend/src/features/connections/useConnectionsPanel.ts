@@ -29,7 +29,7 @@ export function useConnectionsPanel() {
   const [editing, setEditing] = useState<Editing>({ mode: 'closed' });
   const [askPassword, setAskPassword] = useState<AskPassword>();
   const [dropping, setDropping] = useState<Dropping>();
-  const [busy, setBusy] = useState<string>(); // connection being reopened
+  const [busy, setBusy] = useState<string>(); // connection being closed or reopened
   const [error, setError] = useState('');
   const [picking, setPicking] = useState(false); // the dialog of one more connection
   const [connecting, setConnecting] = useState<api.Profile[]>([]);
@@ -79,7 +79,12 @@ export function useConnectionsPanel() {
   function drop(conn: api.Connection, reconnect: boolean) {
     setDropping(undefined);
     if (reconnect) reopen(conn);
-    else void run(() => conns.disconnect(conn.id));
+    else {
+      setBusy(conn.id); // the server may take seconds to stop a statement
+      void run(() => conns.disconnect(conn.id)).finally(() => {
+        setBusy(undefined);
+      });
+    }
   }
 
   // request asks first when tabs of the connection have changes.

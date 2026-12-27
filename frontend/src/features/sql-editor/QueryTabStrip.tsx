@@ -92,7 +92,7 @@ export function QueryTabStrip(p: QueryTabStripProps) {
           {!single && (
             <button
               type="button"
-              title="Закрыть вкладку (Ctrl+W)"
+              title={p.running(t.id) ? 'Сначала прервите запрос' : 'Закрыть вкладку (Ctrl+W)'}
               disabled={p.running(t.id)}
               onClick={(e) => {
                 e.stopPropagation();

@@ -303,6 +303,10 @@ export function installBackend(options: BackendOptions) {
     },
     Commit: (_conn: string, docId: string) => end(docId),
     Rollback: (_conn: string, docId: string) => end(docId),
+    AbortDoc: (_conn: string, docId: string) => {
+      end(docId);
+      return null;
+    },
     CloseDoc: (_conn: string, docId: string) => {
       if (!docId.includes('/')) end(docId);
       return null;

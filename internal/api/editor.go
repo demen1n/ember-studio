@@ -284,7 +284,43 @@ func (a *App) CloseDoc(connID, docID string, commit bool) (err error) {
 		}
 		return err
 	}
+	d.Cancel()
 	return d.Close()
+}
+
+// errNotStopped tells why an editor stays open.
+var errNotStopped = errors.New("сервер не прервал запрос вовремя. " +
+	"Повторите позже или отключитесь от базы, тогда соединение будет разорвано")
+
+// AbortDoc stops the running statement of an editor and ends its transaction
+// with a rollback, to close the editor. When the server does not stop the
+// statement in time, it fails and the editor stays: the user must see what
+// still runs.
+func (a *App) AbortDoc(connID, docID string) (err error) {
+	sp := a.op("tx.abort", connID)
+	defer func() { sp.End(err, errAttrs) }()
+	s, err := a.session(connID)
+	if errors.Is(err, ErrUnknownConnection) {
+		return nil // already disconnected, everything rolled back
+	}
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	d, ok := s.docs[docID]
+	s.mu.Unlock()
+	if !ok {
+		return nil
+	}
+	if err := d.Abort(stopWait); errors.Is(err, query.ErrBusy) {
+		return errNotStopped
+	} else if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	delete(s.docs, docID)
+	s.mu.Unlock()
+	return nil
 }
 
 // PlanResult is the plan of a statement, or why there is none.

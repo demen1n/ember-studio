@@ -20,7 +20,11 @@ import (
 	"github.com/demen1n/ember-studio/internal/query"
 )
 
-const connectTimeout = 15 * time.Second
+const (
+	connectTimeout = 15 * time.Second
+	// stopWait is how long closing waits for the server to stop what runs.
+	stopWait = 3 * time.Second
+)
 
 // ErrUnknownConnection is returned for a connection ID that is not open.
 var ErrUnknownConnection = errors.New("unknown connection")
@@ -86,20 +90,30 @@ func (s *session) doc(docID string) (*query.Doc, string) {
 	return d, tab
 }
 
-// close rolls back the tab transactions and closes the connection.
-func (s *session) close() error {
+// close stops everything that runs, rolls back the tab transactions and closes
+// the connection. What the server does not stop within stopWait loses its
+// socket; dropped counts such attachments.
+func (s *session) close() (dropped int, err error) {
 	s.stopBeat() // it may hold an editor waiting for a silent server
 	s.mu.Lock()
 	docs := s.docs
 	s.docs = map[string]*query.Doc{}
 	s.mu.Unlock()
 
+	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
+	defer cancel()
+	s.cancel() // first: a transaction ends only after its statement
 	for _, d := range docs {
-		_ = d.Close()
+		go func() {
+			var err error // the connection goes anyway
+			defer diag.Recover(&err)
+			err = d.Close()
+		}()
 	}
-	s.cancel()
 	s.meta.Close()
-	return errors.Join(s.bg.Close(), s.conn.Close())
+	n1, err1 := s.bg.Shutdown(ctx)
+	n2, err2 := s.conn.Shutdown(ctx)
+	return n1 + n2, errors.Join(err1, err2)
 }
 
 // TestConnection connects with the form values, reads the server info and
@@ -178,13 +192,15 @@ func (a *App) Reconnect(connID, password string) (_ Connection, err error) {
 	}
 	a.mu.Unlock()
 	if !open { // disconnected meanwhile
-		_ = s.close()
+		_, _ = s.close()
 		return Connection{}, fmt.Errorf("%w: %s", ErrUnknownConnection, connID)
 	}
 
 	go a.keepAlive(s)
 
-	if err := old.close(); err != nil {
+	dropped, err := old.close()
+	sp.Add("dropped", dropped)
+	if err != nil {
 		a.log.Warn("close replaced connection", append([]any{"conn", connID}, errAttrs(err)...)...)
 	}
 	logOpened(sp, s.view, charset)
@@ -257,7 +273,7 @@ func (a *App) session(connID string) (*session, error) {
 	return s, nil
 }
 
-// Disconnect closes an open connection.
+// Disconnect closes an open connection. Its running statements are stopped.
 func (a *App) Disconnect(connID string) (err error) {
 	sp := a.op("conn.close", connID)
 	defer func() { sp.End(err, errAttrs) }()
@@ -269,7 +285,9 @@ func (a *App) Disconnect(connID string) (err error) {
 	if !ok {
 		return fmt.Errorf("%w: %s", ErrUnknownConnection, connID)
 	}
-	return s.close()
+	dropped, err := s.close()
+	sp.Add("dropped", dropped)
+	return err
 }
 
 // Connections returns the open connections, oldest first.
@@ -293,11 +311,20 @@ func (a *App) closeAll() {
 	a.conns = make(map[string]*session)
 	a.mu.Unlock()
 
+	var wg sync.WaitGroup // together: each may wait for its server
 	for id, s := range conns {
-		if err := s.close(); err != nil {
-			a.log.Warn("close connection", "conn", id, "err", err)
-		}
+		wg.Go(func() {
+			defer a.logPanic("close connection")
+			dropped, err := s.close()
+			if err != nil {
+				a.log.Warn("close connection", append([]any{"conn", id}, errAttrs(err)...)...)
+			}
+			if dropped > 0 {
+				a.log.Warn("statements not stopped by the server", "conn", id, "dropped", dropped)
+			}
+		})
 	}
+	wg.Wait()
 }
 
 func params(p config.Profile, password string) fb.Params {

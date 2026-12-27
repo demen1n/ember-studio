@@ -12,6 +12,8 @@ import {ddl} from '../models';
 import {search} from '../models';
 import {history} from '../models';
 
+export function AbortDoc(arg1:string,arg2:string):Promise<void>;
+
 export function AutoMapImport(arg1:Array<string>,arg2:Array<importer.Field>):Promise<Array<importer.FieldMap>>;
 
 export function BlobText(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
