@@ -22,8 +22,12 @@ var (
 	ErrNoCursor     = errors.New("no open result")
 	ErrNoBlob       = errors.New("no such blob")
 	ErrStopped      = errors.New("stopped")
-	ErrBusy         = errors.New("the server has not stopped the statement")
-	ErrBroken       = errors.New("a failed save could not be undone: the transaction can only be rolled back")
+	// ErrCanceled: the statement was stopped, the transaction goes on.
+	ErrCanceled = errors.New("statement canceled")
+	// ErrRolledBack: the transaction has ended with its connection.
+	ErrRolledBack = errors.New("transaction rolled back")
+	ErrBusy       = errors.New("the server has not stopped the statement")
+	ErrBroken     = errors.New("a failed save could not be undone: the transaction can only be rolled back")
 )
 
 // abortPoll is how often Abort looks whether the call has ended.
@@ -309,7 +313,9 @@ func (d *Doc) Plan(stmt string, detailed bool) (string, error) {
 	defer cancel()
 	defer d.running(cancel)()
 
-	plan, err := d.att.Plan(ctx, prep.SQL, detailed)
+	pctx, done := d.linger(ctx)
+	defer done()
+	plan, err := d.att.Plan(pctx, prep.SQL, detailed)
 	if err != nil {
 		return "", d.failed(err)
 	}

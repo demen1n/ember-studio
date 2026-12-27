@@ -54,6 +54,19 @@ func ConnLost(err error) bool {
 	return errors.As(err, &ne) && ne.Op != "dial"
 }
 
+// canceledCode is what a statement stopped by a cancel fails with.
+const canceledCode = 335544794
+
+// Canceled reports the error of a canceled call: its context ended, or the
+// server says that it has stopped the statement.
+func Canceled(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var fe *firebirdsql.FbError
+	return errors.As(err, &fe) && slices.Contains(fe.GDSCodes, canceledCode)
+}
+
 // LostKind names the reason of a lost connection for the log, without
 // addresses: a server code, a system error number or how the socket ended.
 func LostKind(err error) string {

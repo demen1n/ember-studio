@@ -150,7 +150,22 @@ func isUTF8(charset string) bool {
 	return strings.EqualFold(charset, "UTF8") || strings.EqualFold(charset, "UNICODE_FSS")
 }
 
+// canceledText tells what has become of the transaction of a canceled
+// statement.
+func canceledText(err error) string {
+	switch {
+	case errors.Is(err, query.ErrCanceled):
+		return "Запрос прерван. Транзакция и её изменения остались."
+	case errors.Is(err, query.ErrRolledBack):
+		return "Запрос прерван вместе с соединением: сервер не ответил. Транзакция откачена, её изменения потеряны."
+	}
+	return "Запрос прерван."
+}
+
 func sqlError(err error, stmt string, utf8Conn bool) *SQLError {
+	if fb.Canceled(err) {
+		return &SQLError{Message: canceledText(err), Offset: -1}
+	}
 	se, ok := fb.AsServerError(err)
 	if !ok {
 		return &SQLError{Message: err.Error(), Offset: -1}

@@ -36,7 +36,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
         className={`stop${p.running ? ' running' : ''}`}
         disabled={!p.running}
         onClick={p.onCancel}
-        title="Прервать выполнение"
+        title="Прервать запрос. Транзакция и её изменения остаются"
         aria-label="Прервать"
       >
         <Icon name="stop" />

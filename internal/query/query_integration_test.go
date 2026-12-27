@@ -3,7 +3,6 @@
 package query_test
 
 import (
-	"context"
 	"strings"
 	"testing"
 	"time"
@@ -197,31 +196,69 @@ func TestRejected(t *testing.T) {
 	require.ErrorIs(t, err, query.ErrMissingParam)
 }
 
+// TestCancel: a canceled statement leaves the transaction and the changes
+// made before it.
 func TestCancel(t *testing.T) {
 	t.Parallel()
-	d := open(t)
-
-	go func() {
-		time.Sleep(300 * time.Millisecond)
-		d.Cancel()
-	}()
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		_, err := d.Execute("", `execute block as declare n bigint = 0; begin while (n < 10000000000) do n = n + 1; end`, nil, 200)
-		done <- err
-	}()
-	select {
-	case err := <-done:
-		require.Error(t, err)
-	case <-ctx.Done():
-		t.Fatal("cancel did not interrupt the statement")
+	const slow = "select count(*) from rdb$fields a, rdb$fields b, rdb$fields c, rdb$fields d"
+	run := func(stmt string) func(d *query.Doc) error {
+		return func(d *query.Doc) error {
+			_, err := d.Execute("", stmt, nil, 200)
+			return err
+		}
 	}
-	assert.False(t, d.State().Active)
+	tests := []struct {
+		name string
+		call func(d *query.Doc) error
+		want error
+	}{
+		{"block", run("execute block as declare n bigint = 0; begin while (n < 10000000000) do n = n + 1; end"), query.ErrCanceled},
+		{"insert", run("insert into t (id) " + slow), query.ErrCanceled},
+		{"select", run(slow), query.ErrCanceled},
+		{"returning", run("insert into t (id) values ((" + slow + ")) returning id"), query.ErrCanceled},
+		{"export", func(d *query.Doc) error {
+			_, err := d.Export("", slow, nil, discard{})
+			return err
+		}, query.ErrStopped},
+	}
+	for _, srv := range fbtest.Servers(t) {
+		for _, tt := range tests {
+			t.Run(srv.Name+"/"+tt.name, func(t *testing.T) {
+				t.Parallel()
+				d := openOn(t, srv)
+				before := count(t, d, "other")
+				_, err := d.Execute("", "insert into t (id) values (77)", nil, 200)
+				require.NoError(t, err)
 
-	_, err := d.Execute("", "select 1 from rdb$database", nil, 200)
-	require.NoError(t, err)
+				time.AfterFunc(300*time.Millisecond, d.Cancel)
+				done := make(chan error, 1)
+				go func() { done <- tt.call(d) }()
+				select {
+				case err := <-done:
+					require.ErrorIs(t, err, tt.want)
+				case <-time.After(20 * time.Second):
+					t.Fatal("cancel did not interrupt the statement")
+				}
+				assert.True(t, d.State().Active)
+				assert.True(t, d.State().Dirty)
+				assert.Equal(t, before+1, count(t, d, "other"))
+				_, err = d.Commit()
+				require.NoError(t, err)
+				assert.Equal(t, before+1, count(t, d, "other"))
+			})
+		}
+	}
+}
+
+// TestCancelSelect: stopping a query does not make a transaction look changed.
+func TestCancelSelect(t *testing.T) {
+	t.Parallel()
+	d := open(t)
+	time.AfterFunc(300*time.Millisecond, d.Cancel)
+	_, err := d.Execute("", "select count(*) from rdb$fields a, rdb$fields b, rdb$fields c, rdb$fields d", nil, 200)
+	require.ErrorIs(t, err, query.ErrCanceled)
+	assert.True(t, d.State().Active)
+	assert.False(t, d.State().Dirty)
 }
 
 func TestPlan(t *testing.T) {
