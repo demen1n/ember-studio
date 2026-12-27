@@ -99,6 +99,7 @@ export function installBackend(options: BackendOptions) {
     groups: [
       { kind: 'table', title: 'Таблицы', items: [item('GOODS'), item('STOCK')] },
       { kind: 'procedure', title: 'Процедуры', items: [item('P_RECALC')] },
+      { kind: 'view', title: 'Представления', items: [item('V_GOODS')] },
     ],
   };
   const typeOf = (name: string, length: number, precision: number, scale: number) => ({
@@ -330,8 +331,8 @@ export function installBackend(options: BackendOptions) {
     RelationDetails: (_conn: string, kind: string, name: string) => ({
       kind,
       name,
-      description: '',
-      fields: [],
+      description: kind === 'view' ? 'Товары в наличии' : '',
+      fields: kind === 'view' ? [{ position: 1, name: 'PRICE', type: 'NUMERIC(15, 2)' }] : [],
       keys: [],
       indices: [],
       triggers: [],

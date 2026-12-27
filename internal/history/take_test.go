@@ -23,6 +23,7 @@ func TestTake(t *testing.T) {
 		{"line ends", meta.KindProcedure, 0, "CREATE PROCEDURE TEA\r\nAS BEGIN END", "CREATE OR ALTER PROCEDURE TEA\nAS BEGIN END"},
 		{"alter, comment", meta.KindFunction, 0, "/* create */ ALTER FUNCTION F", "/* create */ CREATE OR ALTER FUNCTION F"},
 		{"create or alter", meta.KindFunction, 0, "CREATE OR ALTER FUNCTION F", "CREATE OR ALTER FUNCTION F"},
+		{"view", meta.KindView, 0, "CREATE VIEW V (A) AS\r\nSELECT 1", "CREATE OR ALTER VIEW V (A) AS\nSELECT 1"},
 		{"package", meta.KindPackage, 0, "RECREATE PACKAGE P AS", "CREATE OR ALTER PACKAGE P AS"},
 		{"package body", meta.KindPackage, 1, "CREATE PACKAGE BODY P AS", "RECREATE PACKAGE BODY P AS"},
 		{"body for header", meta.KindPackage, 0, "CREATE PACKAGE BODY P AS", ""},

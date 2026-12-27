@@ -57,7 +57,7 @@ func TestTriggerHeader(t *testing.T) {
 
 func TestTemplates(t *testing.T) {
 	t.Parallel()
-	for _, k := range []Kind{KindProcedure, KindFunction, KindPackage, KindTrigger} {
+	for _, k := range []Kind{KindProcedure, KindFunction, KindPackage, KindTrigger, KindView} {
 		r, err := Template(k)
 		require.NoError(t, err, k)
 		assert.NotEmpty(t, r.Parts, k)
