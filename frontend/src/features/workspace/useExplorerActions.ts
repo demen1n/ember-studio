@@ -4,6 +4,9 @@ import { DropDDL, ObjectDDL, ProcedureCall, SelectQuery } from '../../wailsjs/go
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 import { errorText } from '../../shared/errors';
 import type { ExplorerActions } from '../explorer/ExplorerTree';
+import { computeStatistics, switchObject } from '../object-actions/actions';
+import type { Ask } from '../object-actions/context';
+import { templates } from './templates';
 import type { Goto } from './useDocs';
 
 interface Docs {
@@ -13,7 +16,7 @@ interface Docs {
 }
 
 // useExplorerActions turns explorer commands into tabs of the workspace.
-export function useExplorerActions(connId: string, docs: Docs) {
+export function useExplorerActions(connId: string, docs: Docs, ask: Ask) {
   const [error, setError] = useState('');
 
   const actions = useMemo<Omit<ExplorerActions, 'refresh'>>(() => {
@@ -26,7 +29,9 @@ export function useExplorerActions(connId: string, docs: Docs) {
     return {
       open: docs.openObject,
       create: (kind) => {
-        docs.openObject(kind, '');
+        const text = templates[kind];
+        if (text) docs.openSql('SQL', text);
+        else docs.openObject(kind, '');
       },
       openData: (_kind, name) => {
         run(
@@ -47,6 +52,12 @@ export function useExplorerActions(connId: string, docs: Docs) {
           }),
         );
       },
+      switchObject: (kind, name, on) => {
+        ask(switchObject(connId, kind, name, on));
+      },
+      statistics: (kind, name) => {
+        ask(computeStatistics(connId, kind, name));
+      },
       createScript: (kind, name) => {
         run(
           ObjectDDL(connId, kind, name).then((sql) => {
@@ -65,7 +76,7 @@ export function useExplorerActions(connId: string, docs: Docs) {
         run(ClipboardSetText(name));
       },
     };
-  }, [connId, docs]);
+  }, [connId, docs, ask]);
 
   return {
     actions,

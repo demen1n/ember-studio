@@ -21,6 +21,7 @@ const (
 	objExpressionIdx  = 6
 	objException      = 7
 	objField          = 9
+	objIndex          = 10 // named in a PLAN
 	objCharset        = 11
 	objGenerator      = 14
 	objFunction       = 15
@@ -41,6 +42,7 @@ var depTypes = map[Kind][]int{
 	KindTable: {objRelation, objView}, KindView: {objRelation, objView}, KindTrigger: {objTrigger},
 	KindProcedure: {objProcedure}, KindFunction: {objFunction}, KindPackage: {objPackageHeader, objPackageBody},
 	KindException: {objException}, KindGenerator: {objGenerator}, KindDomain: {objField, objValidation},
+	KindIndex: {objExpressionIdx, objIndexCondition, objIndex},
 }
 
 // Dependency is an object related to another one.
@@ -128,6 +130,11 @@ func (s *Schema) Dependencies(ctx context.Context, q Querier, kind Kind, name st
 		s.addDomains(&d, name)
 	case KindDomain:
 		s.addColumns(&d, name)
+	case KindIndex:
+		if ix := s.index(name); ix != nil {
+			d.Uses = addDep(d.Uses, Dependency{Kind: KindTable, Name: ix.Table, Fields: ix.Fields, Known: s.Has(KindTable, ix.Table)})
+			sortDeps(d.Uses)
+		}
 	default:
 	}
 	return d, nil
@@ -319,7 +326,7 @@ func (s *Schema) depKind(typ int, name string) Kind {
 		return KindGenerator
 	case objField, objValidation:
 		return KindDomain
-	case objExpressionIdx, objIndexCondition:
+	case objExpressionIdx, objIndexCondition, objIndex:
 		return KindIndex
 	case objCharset:
 		return KindCharset

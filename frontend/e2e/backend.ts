@@ -100,6 +100,9 @@ export function installBackend(options: BackendOptions) {
       { kind: 'table', title: 'Таблицы', items: [item('GOODS'), item('STOCK')] },
       { kind: 'procedure', title: 'Процедуры', items: [item('P_RECALC')] },
       { kind: 'view', title: 'Представления', items: [item('V_GOODS')] },
+      { kind: 'generator', title: 'Генераторы', items: [item('G_ID')] },
+      { kind: 'exception', title: 'Исключения', items: [item('E_STOP')] },
+      { kind: 'index', title: 'Индексы', items: [item('IX_NAME')] },
     ],
   };
   const typeOf = (name: string, length: number, precision: number, scale: number) => ({
@@ -201,18 +204,6 @@ export function installBackend(options: BackendOptions) {
   const backend: Record<string, (...args: never[]) => unknown> = {
     Version: () => 'e2e',
     CountRows: () => ({ rows: 1234567 }),
-    Grants: (): Plain<api.ObjectGrants> => ({
-      rows: [
-        {
-          kind: 'role',
-          grantee: 'R_READ',
-          privileges: ['SELECT'],
-          option: false,
-          grantors: ['SYSDBA'],
-        },
-      ],
-      script: 'GRANT SELECT ON GOODS TO ROLE R_READ;\n',
-    }),
     ObjectDDL: (_conn: string, _kind: string, name: string) => `CREATE TABLE ${name} (ID INTEGER)`,
     Settings: () => ({
       theme: 'light',

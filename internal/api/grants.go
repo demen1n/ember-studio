@@ -21,6 +21,8 @@ type GrantRow struct {
 type ObjectGrants struct {
 	Rows   []GrantRow `json:"rows"`
 	Script string     `json:"script"`
+	// Allowed are the privileges that such an object has.
+	Allowed []string `json:"allowed"`
 }
 
 // Grants reads who may do what with an object. The privileges of its owner
@@ -40,7 +42,9 @@ func (a *App) Grants(connID, kind, name string) (_ ObjectGrants, err error) {
 	if err != nil {
 		return ObjectGrants{}, err
 	}
-	return objectGrants(grants), nil
+	out := objectGrants(grants)
+	out.Allowed = meta.PrivilegesOn(meta.Kind(kind))
+	return out, nil
 }
 
 func objectGrants(grants []meta.Grant) ObjectGrants {

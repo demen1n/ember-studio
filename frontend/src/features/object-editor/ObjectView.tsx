@@ -1,7 +1,7 @@
 import { RoutineEditor } from '../routine-editor/RoutineEditor';
 import type { Goto } from '../workspace/useDocs';
 import { TableEditor } from '../table-editor/TableEditor';
-import { DdlView } from './DdlView';
+import { ObjectCard } from './ObjectCard';
 
 interface ObjectViewProps {
   connId: string;
@@ -77,13 +77,14 @@ export function ObjectView(props: ObjectViewProps) {
     );
   }
   return (
-    <div className="object-card">
-      <div className="object-header">
-        <strong>{name}</strong> <span className="muted">{kind}</span>
-      </div>
-      <div className="object-body">
-        <DdlView connId={connId} kind={kind} name={name} />
-      </div>
-    </div>
+    <ObjectCard
+      connId={connId}
+      kind={kind}
+      name={name}
+      onOpenObject={onOpenObject}
+      onDirty={(d) => {
+        onDirty(docId, d);
+      }}
+    />
   );
 }

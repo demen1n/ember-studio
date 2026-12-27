@@ -1,6 +1,11 @@
 package ddl
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+
+	"github.com/demen1n/ember-studio/internal/fbtypes"
+)
 
 // Actions on a whole table, from its menu in the editor.
 
@@ -34,6 +39,41 @@ func ClearTable(name string, triggers, refs []string) Plan {
 	}
 	if len(refs) > 0 {
 		p.warn("На таблицу ссылаются внешние ключи: " + strings.Join(refs, ", "))
+	}
+	return p
+}
+
+// SetGenerator is the plan that gives a generator its current value: the
+// next one is that plus the increment. ALTER SEQUENCE ... RESTART WITH is not
+// used: what it sets differs between Firebird 3 and 4.
+func SetGenerator(name string, value int64) Plan {
+	var p Plan
+	p.add("SET GENERATOR " + q(name) + " TO " + strconv.FormatInt(value, 10))
+	return p
+}
+
+// SetMessage is the plan that changes the text of an exception.
+func SetMessage(name, message string) Plan {
+	var p Plan
+	p.add("ALTER EXCEPTION " + q(name) + " " + fbtypes.QuoteString(message))
+	return p
+}
+
+// Statistics is the plan that computes the selectivity of indices anew, each
+// in a transaction of its own: a stop keeps what is done.
+func Statistics(indices []string) Plan {
+	p := Plan{Steps: true}
+	for _, n := range indices {
+		p.add("SET STATISTICS INDEX " + q(n))
+	}
+	return p
+}
+
+// Statements is the plan of ready statements.
+func Statements(list []string) Plan {
+	var p Plan
+	for _, sql := range list {
+		p.add(sql)
 	}
 	return p
 }

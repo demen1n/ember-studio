@@ -180,6 +180,23 @@ func (g *Grant) setObject(s *Schema, objectType int64, privilege, field string) 
 	return g.ObjectKind != "" && g.Privilege != ""
 }
 
+// PrivilegesOn lists the privileges that may be granted on an object of a
+// kind, nil when there are none.
+func PrivilegesOn(kind Kind) []string {
+	switch kind {
+	case KindTable, KindView:
+		return []string{"SELECT", "INSERT", "UPDATE", "DELETE", "REFERENCES"}
+	case KindProcedure, KindFunction, KindPackage:
+		return []string{"EXECUTE"}
+	case KindGenerator, KindException:
+		return []string{"USAGE"}
+	case KindRole:
+		return []string{Member}
+	default:
+		return nil
+	}
+}
+
 // CompareGrants orders grants by grantee, object and privilege, so that
 // those of one statement are adjacent.
 func CompareGrants(a, b Grant) int {
