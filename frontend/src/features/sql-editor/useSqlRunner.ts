@@ -9,9 +9,11 @@ import {
   PlanRun,
   Rollback,
 } from '../../wailsjs/go/api/App';
-import type { api, fb, query } from '../../wailsjs/go/models';
+import { api, type fb, type query } from '../../wailsjs/go/models';
+import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { getSettings } from '../../app/settings';
 import { errorText } from '../../shared/errors';
+import { type ExportProgress, exported, exporting } from './exportText';
 import { clearMarkers, markError, selectionOffsets } from './markers';
 import type { CodeEditor } from './SqlEditor';
 
@@ -196,16 +198,26 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       if (!last.current) {
         return;
       }
-      setMessage('Экспорт…');
+      setMessage(exporting(0));
+      setRunning(true);
+      const off = EventsOn('export:progress', (p: ExportProgress) => {
+        if (p.connId === connId && p.docId === docId) setMessage(exporting(p.rows));
+      });
       try {
         const l = last.current;
-        const out = await Export(connId, docId, l.sql, l.params, format, getSettings().dateFormat);
-        setMessage(out.path ? `Сохранено строк: ${String(out.rows)} → ${out.path}` : '');
+        const { dateFormat, decimalMark } = getSettings();
+        const opt = new api.ExportOptions({ format, dateFormat, decimalMark });
+        const out = await Export(connId, docId, l.sql, l.params, opt);
+        setTx(out.tx);
+        setMessage(exported(out));
       } catch (e) {
         setMessage(errorText(e));
+      } finally {
+        off();
+        setRunning(false);
       }
     },
-    [connId, docId],
+    [connId, docId, setTx],
   );
 
   return {

@@ -21,8 +21,8 @@ type Settings struct {
 	// DateFormat is how grids, the clipboard and export show dates: dmy
 	// (dd.mm.yyyy, the default) or iso (yyyy-mm-dd).
 	DateFormat string `json:"dateFormat"`
-	// DecimalMark separates the fraction in numbers copied as a table for a
-	// spreadsheet: comma (the default) or point.
+	// DecimalMark separates the fraction in numbers for a spreadsheet, in CSV
+	// and copied as a table: comma (the default) or point.
 	DecimalMark string `json:"decimalMark"`
 	// TriggerView is how the trigger editor opens: text (the default), the
 	// whole statement, or form, the header apart from the body.

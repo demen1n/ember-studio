@@ -186,3 +186,16 @@ test('closed query tabs do not stay in memory', async ({ studio }) => {
     })
     .toBeLessThanOrEqual(1);
 });
+
+test('an export counts the rows and is stopped', async ({ studio }) => {
+  await studio.run('select * from goods');
+  await expect(studio.cell(1, 1)).toHaveText('Гайка М6');
+  await studio.button('CSV').click();
+
+  await expect(studio.page.getByText(/Экспорт… строк: 1\s500/)).toBeVisible();
+  await studio.button('Прервать').click();
+  await expect(studio.page.getByText('Экспорт прерван, файл не записан')).toBeVisible();
+  await expect(studio.cell(1, 1)).toHaveText('Гайка М6');
+  const [call] = await studio.calls('Export');
+  expect(call?.args[4]).toEqual({ format: 'csv', dateFormat: 'dmy', decimalMark: 'comma' });
+});

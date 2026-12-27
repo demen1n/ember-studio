@@ -41,7 +41,7 @@ export interface E2E {
 declare global {
   interface Window {
     e2e: E2E;
-    e2eTables?: Record<string, unknown>; // see tables.ts
+    e2eJobs?: Record<string, unknown>; // see jobs.ts
   }
 }
 
@@ -199,7 +199,6 @@ export function installBackend(options: BackendOptions) {
 
   const backend: Record<string, (...args: never[]) => unknown> = {
     Version: () => 'e2e',
-    Cancel: () => null,
     CountRows: () => ({ rows: 1234567 }),
     Grants: (): Plain<api.ObjectGrants> => ({
       rows: [
@@ -394,7 +393,7 @@ export function installBackend(options: BackendOptions) {
             // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
             return Promise.reject('Соединение с сервером потеряно');
           }
-          const f = (backend[name] ?? window.e2eTables?.[name]) as
+          const f = (backend[name] ?? window.e2eJobs?.[name]) as
             ((...a: unknown[]) => unknown) | undefined;
           if (!f) {
             missing.push(name);
@@ -405,8 +404,8 @@ export function installBackend(options: BackendOptions) {
             return new Promise((r) => setTimeout(r, wait)).then(() => f(...args));
           }
           return new Promise((resolve) => {
-            resolve(structuredClone(f(...args)));
-          });
+            resolve(f(...args));
+          }).then((v) => structuredClone(v));
         },
     },
   );

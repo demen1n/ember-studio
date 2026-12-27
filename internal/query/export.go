@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/sqlparse"
@@ -26,6 +27,7 @@ func repeatable(c sqlparse.Class) bool {
 // w. A SELECT runs again in the editor transaction and the open result is
 // not touched. Other statements do not run again: the open result is read
 // to its end, and Fetch still returns the rows it has not returned yet.
+// After Cancel it returns ErrStopped if the transaction is as it was.
 func (d *Doc) Export(tab, stmt string, params map[string]*string, w RowWriter) (rows int64, err error) {
 	if !repeatable(sqlparse.Classify(stmt)) {
 		return d.exportKept(tab, w)
@@ -44,10 +46,11 @@ func (d *Doc) Export(tab, stmt string, params map[string]*string, w RowWriter) (
 
 	ctx, cancel := context.WithCancel(d.ctx)
 	defer cancel()
-	defer d.running(cancel)()
+	st := &stopper{cancel: cancel}
+	defer d.running(st.stop)()
 
 	err = d.measure(ctx, &work{}, func() error {
-		rows, err = d.export(ctx, cancel, prep.SQL, args, w)
+		rows, err = d.export(ctx, st, prep.SQL, args, w)
 		return err
 	})
 	return rows, err
@@ -61,30 +64,22 @@ func (d *Doc) exportKept(tab string, w RowWriter) (int64, error) {
 	if cur == nil || !cur.keep {
 		return 0, ErrNoCursor
 	}
-	ctx, cancel := context.WithCancel(d.ctx)
-	defer cancel()
-	defer d.running(func() {
-		cur.cancel()
-		cancel()
-	})()
-
 	if !cur.ended {
-		err := d.measure(ctx, cur.work, func() error {
-			started := time.Now()
-			err := cur.readRest()
-			cur.work.fetch += time.Since(started)
-			return err
-		})
-		if err != nil {
+		if err := d.readKept(cur); err != nil {
 			d.closeCursor(tab)
 			return 0, d.failed(err)
 		}
 	}
 
+	var stopped atomic.Bool
+	defer d.running(func() { stopped.Store(true) })()
 	if err := w.Header(cur.cols); err != nil {
 		return 0, err
 	}
 	for i, row := range cur.kept {
+		if stopped.Load() {
+			return int64(i), ErrStopped
+		}
 		if err := w.Row(row); err != nil {
 			return int64(i), err
 		}
@@ -92,13 +87,51 @@ func (d *Doc) exportKept(tab string, w RowWriter) (int64, error) {
 	return int64(len(cur.kept)), nil
 }
 
-func (d *Doc) export(ctx context.Context, cancel context.CancelFunc, query string, args []any, w RowWriter) (int64, error) {
+// readKept reads the open result to its end.
+func (d *Doc) readKept(cur *cursor) error {
+	ctx, cancel := context.WithCancel(d.ctx)
+	defer cancel()
+	defer d.running(func() {
+		cur.cancel()
+		cancel()
+	})()
+	return d.measure(ctx, cur.work, func() error {
+		started := time.Now()
+		err := cur.readRest()
+		cur.work.fetch += time.Since(started)
+		return err
+	})
+}
+
+// stopGrace is how long an export that is asked to stop may take to come to
+// the next row.
+const stopGrace = time.Second
+
+// stopper stops an export between two rows, which keeps the transaction and
+// its changes. Before the first row, or when the next one does not come, it
+// cancels the statement, and that costs the transaction.
+type stopper struct {
+	cancel  context.CancelFunc
+	reading atomic.Bool // rows are coming
+	asked   atomic.Bool
+}
+
+func (s *stopper) stop() {
+	s.asked.Store(true)
+	if s.reading.Load() {
+		time.AfterFunc(stopGrace, s.cancel)
+		return
+	}
+	s.cancel()
+}
+
+func (d *Doc) export(ctx context.Context, st *stopper, query string, args []any, w RowWriter) (int64, error) {
 	r, err := d.tx.QueryContext(ctx, query, args...)
 	if err != nil {
 		return 0, d.failed(err)
 	}
 	defer r.Close() //nolint:errcheck // read errors are reported by rows.Err
-	cur, err := newCursor(r, cancel)
+	cur, err := newCursor(r, st.cancel)
 	if err != nil {
 		return 0, d.failed(err)
 	}
@@ -106,10 +139,10 @@ func (d *Doc) export(ctx context.Context, cancel context.CancelFunc, query strin
 	if err := w.Header(cur.cols); err != nil {
 		return 0, err
 	}
-	return d.stream(cur, w)
+	return d.stream(cur, st, w)
 }
 
-func (d *Doc) stream(cur *cursor, w RowWriter) (int64, error) {
+func (d *Doc) stream(cur *cursor, st *stopper, w RowWriter) (int64, error) {
 	vals := make([]any, len(cur.cols))
 	ptrs := make([]any, len(cur.cols))
 	for i := range vals {
@@ -118,6 +151,10 @@ func (d *Doc) stream(cur *cursor, w RowWriter) (int64, error) {
 
 	var n int64
 	for cur.rows.Next() {
+		st.reading.Store(true)
+		if st.asked.Load() {
+			return n, ErrStopped
+		}
 		if err := cur.rows.Scan(ptrs...); err != nil {
 			return n, fmt.Errorf("fetch: %w", err)
 		}

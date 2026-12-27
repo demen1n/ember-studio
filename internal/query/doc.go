@@ -21,6 +21,7 @@ var (
 	ErrMissingParam = errors.New("missing parameter value")
 	ErrNoCursor     = errors.New("no open result")
 	ErrNoBlob       = errors.New("no such blob")
+	ErrStopped      = errors.New("stopped")
 	ErrBusy         = errors.New("the server has not stopped the statement")
 	ErrBroken       = errors.New("a failed save could not be undone: the transaction can only be rolled back")
 )

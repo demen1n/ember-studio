@@ -129,3 +129,39 @@ end`, nil, 10)
 		})
 	}
 }
+
+// stopping asks for a stop at the first row.
+type stopping struct {
+	discard
+	d    *query.Doc
+	rows int
+}
+
+func (s *stopping) Row([]any) error {
+	if s.rows++; s.rows == 1 {
+		s.d.Cancel()
+	}
+	return nil
+}
+
+// TestExportStops: an export that is stopped leaves the changes of the
+// transaction.
+func TestExportStops(t *testing.T) {
+	t.Parallel()
+	for _, srv := range fbtest.Servers(t) {
+		t.Run(srv.Name, func(t *testing.T) {
+			t.Parallel()
+			d := openOn(t, srv)
+			_, err := d.Execute("", insertBlock, nil, 10)
+			require.NoError(t, err)
+			for _, stmt := range []string{insertBlock, "select a.id from t a cross join t b cross join t c"} {
+				w := &stopping{d: d}
+				_, err = d.Export("", stmt, nil, w)
+				require.ErrorIs(t, err, query.ErrStopped)
+				assert.Equal(t, 1, w.rows)
+				assert.True(t, d.State().Dirty)
+			}
+			assert.Equal(t, int64(301), count(t, d, "other"))
+		})
+	}
+}

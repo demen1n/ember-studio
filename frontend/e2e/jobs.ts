@@ -1,8 +1,8 @@
 import type { BackendOptions } from './backend';
 
-// installTables adds the changes of tables to the mock backend. Like
-// installBackend it runs in the page and uses nothing from outside.
-export function installTables(options: BackendOptions) {
+// installJobs adds to the mock backend what runs for some time and reports:
+// changes of tables and exports. Like installBackend it runs in the page and uses nothing from outside.
+export function installJobs(options: BackendOptions) {
   let runs = 0;
   const plan = (steps: boolean) => ({
     plan: {
@@ -18,7 +18,23 @@ export function installTables(options: BackendOptions) {
     changed: false,
     server: null,
   });
-  window.e2eTables = {
+  let stop: (() => void) | undefined;
+  window.e2eJobs = {
+    // It goes on until it is stopped.
+    Export: (connId: string, docId: string) =>
+      new Promise((resolve) => {
+        const tx = { active: true, dirty: false, ddl: false, started: null, broken: false };
+        stop = () => {
+          resolve({ path: '', rows: 1500, shortened: 0, canceled: true, error: '', tx });
+        };
+        setTimeout(() => {
+          window.e2e.emit('export:progress', { connId, docId, rows: 1500 });
+        }, 50);
+      }),
+    Cancel: () => {
+      stop?.();
+      return null;
+    },
     PlanTable: () => plan(options.failedAlter?.steps ?? false),
     PlanRestore: () => ({ plan: plan(false), lost: ['FK_GOODS'] }),
     RunScript: (_conn: string, runId: string) => {
