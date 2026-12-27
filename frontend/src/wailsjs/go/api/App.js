@@ -30,6 +30,10 @@ export function CancelImport(arg1, arg2) {
   return window['go']['api']['App']['CancelImport'](arg1, arg2);
 }
 
+export function CancelRecompile(arg1) {
+  return window['go']['api']['App']['CancelRecompile'](arg1);
+}
+
 export function CancelScript(arg1, arg2) {
   return window['go']['api']['App']['CancelScript'](arg1, arg2);
 }
@@ -64,6 +68,10 @@ export function CompareScript(arg1, arg2, arg3, arg4) {
 
 export function CompileRoutine(arg1, arg2, arg3) {
   return window['go']['api']['App']['CompileRoutine'](arg1, arg2, arg3);
+}
+
+export function CompiledObjects(arg1) {
+  return window['go']['api']['App']['CompiledObjects'](arg1);
 }
 
 export function Complete(arg1, arg2, arg3, arg4) {
@@ -300,6 +308,14 @@ export function Profiles() {
 
 export function Quit() {
   return window['go']['api']['App']['Quit']();
+}
+
+export function RecompileObjects(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['RecompileObjects'](arg1, arg2, arg3, arg4);
+}
+
+export function RecompileScript(arg1, arg2) {
+  return window['go']['api']['App']['RecompileScript'](arg1, arg2);
 }
 
 export function Reconnect(arg1, arg2) {

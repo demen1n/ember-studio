@@ -30,6 +30,7 @@ const icons = {
   search: 'search',
   compare: 'compare',
   monitor: 'activity',
+  validity: 'exception',
 } as const;
 
 function docIcon(d: Doc): IconName {

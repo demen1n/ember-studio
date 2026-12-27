@@ -13,6 +13,7 @@ import type { ConnectionCommands, Tool } from '../connections/connectionMenu';
 import { asEnv } from '../connections/env';
 import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
+import { ValidityView } from '../validity/ValidityView';
 import { MonitorView } from '../monitoring/MonitorView';
 import { ImportTarget } from '../import/ImportTarget';
 import { ImportWizard } from '../import/ImportWizard';
@@ -103,7 +104,7 @@ export function Workspace(props: WorkspaceProps) {
   }, [gen, reset]);
 
   // Requests of other workspaces and of the status bar.
-  const { openObject, openSearch, openScript, openMonitor, openCompare, setActiveId } = docs;
+  const { openObject, openSearch, openScript, setActiveId } = docs;
   useEffect(() => {
     if (openRequest?.connId !== connection.id) return;
     const r = openRequest;
@@ -111,7 +112,7 @@ export function Workspace(props: WorkspaceProps) {
       openScript({ name: r.name, path: '', encoding: 'UTF-8', text: r.text });
     } else if (r.type === 'object') openObject(r.kind, r.name, r.goto);
     else if (r.type === 'tab') setActiveId(r.docId);
-    else ({ search: openSearch, monitor: openMonitor, compare: openCompare })[r.tool]();
+    else docs.openTool(r.tool);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request is handled once
   }, [openRequest]);
 
@@ -323,6 +324,14 @@ export function Workspace(props: WorkspaceProps) {
                             prod={env === 'prod'}
                             readOnly={connection.readOnly}
                             visible={!hidden && d.id === active?.id}
+                          />
+                        )}
+                        {d.type === 'validity' && (
+                          <ValidityView
+                            connId={connection.id}
+                            prod={env === 'prod'}
+                            readOnly={connection.readOnly}
+                            onOpenObject={docs.openObject}
                           />
                         )}
                         {d.type === 'object' && (
