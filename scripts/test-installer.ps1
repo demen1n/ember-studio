@@ -5,8 +5,8 @@ $ErrorActionPreference = 'Stop'
 
 $setup = (Get-ChildItem build/bin/*-installer.exe | Select-Object -First 1).FullName
 $dir = 'C:\shared tools'
-$exe = "$dir\ember-studio.exe"
-$own = 'ember-studio.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'uninstall.exe'
+$exe = "$dir\Ember Studio.exe"
+$own = 'Ember Studio.exe', 'LICENSE', 'THIRD_PARTY_NOTICES.txt', 'uninstall.exe'
 
 function Check($ok, $what) {
     if (-not $ok) { throw "FAILED: $what" }
@@ -54,6 +54,6 @@ Check (Test-Path "$dir\sub\mine.txt") 'a folder of the user stays'
 # The default folder has nothing else: it goes too.
 Install '/S'
 $default = "$env:ProgramFiles\Ember Studio\Ember Studio"
-Check (Test-Path "$default\ember-studio.exe") 'after a removal the default folder is offered'
+Check (Test-Path "$default\Ember Studio.exe") 'after a removal the default folder is offered'
 Uninstall $default { -not (Test-Path "$env:ProgramFiles\Ember Studio") }
 Check (-not (Test-Path "$env:ProgramFiles\Ember Studio")) 'an empty folder is removed'
