@@ -46,13 +46,6 @@ export function selectTab<T extends QueryTabs>(d: T, id: string): T {
   return d.tabs.some((t) => t.id === id) ? { ...d, activeTab: id } : d;
 }
 
-// stepTab opens the next (+1) or previous (-1) tab, round the end.
-export function stepTab<T extends QueryTabs>(d: T, delta: number): T {
-  const n = d.tabs.length;
-  const i = d.tabs.findIndex((t) => t.id === d.activeTab);
-  return { ...d, activeTab: d.tabs[(((i + delta) % n) + n) % n]?.id ?? d.activeTab };
-}
-
 export function renameTab<T extends QueryTabs>(d: T, id: string, title: string): T {
   const t = title.trim();
   if (!t) return d;

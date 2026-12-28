@@ -5,6 +5,7 @@ import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import { newTab, type QueryTab, type QueryTabs } from '../sql-editor/queryTabs';
+import { step } from './tabStrip';
 import { type Closed, remember, reopen } from './closedTabs';
 import { blockTarget, type DebugTarget, sameTarget, targetName } from '../debugger/target';
 import { join, nextId } from './drafts';
@@ -311,6 +312,13 @@ export function useDocs(profileId: string) {
     closed.current = remember(closed.current, c);
   }, []);
 
+  // stepTab shows the next (+1) or previous (-1) tab of the strip.
+  const stepTab = useCallback((by: -1 | 1, from: string | undefined) => {
+    const got = step(opened.current, from, by);
+    setDocs(got.docs);
+    setActiveId(got.activeId);
+  }, []);
+
   // reopenClosed opens the tab closed last and returns its ID.
   const reopenClosed = useCallback(() => {
     const [last, ...rest] = closed.current;
@@ -342,6 +350,7 @@ export function useDocs(profileId: string) {
     editObject,
     queryClosed,
     reopenClosed,
+    stepTab,
     openScript,
     patchScript,
     close,

@@ -23,6 +23,8 @@ export function Cancel(arg1:string,arg2:string):Promise<void>;
 
 export function CancelCompare(arg1:string):Promise<void>;
 
+export function CancelConnect(arg1:string):Promise<void>;
+
 export function CancelExtract(arg1:string):Promise<void>;
 
 export function CancelImport(arg1:string,arg2:string):Promise<void>;

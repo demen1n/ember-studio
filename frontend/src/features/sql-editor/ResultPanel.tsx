@@ -12,7 +12,9 @@ import type { BlobRef } from '../results/blob';
 import { QueryGrid } from '../results/QueryGrid';
 import type { Page } from '../results/useResultBuffer';
 import { type Summary, summaryLine } from './summary';
-import type { ShownResult } from './useSqlRunner';
+import { ErrorView } from './ErrorView';
+import { RunningNote } from './RunningNote';
+import type { RunError, ShownResult } from './useSqlRunner';
 import { Icon } from '../../shared/Icon';
 
 interface ResultPanelProps {
@@ -20,9 +22,11 @@ interface ResultPanelProps {
   docId: string;
   result?: ShownResult;
   summary?: Summary; // of result
-  error?: api.SQLError;
-  message: string;
+  error?: RunError;
+  onShowError: (offset: number) => void;
+  note: { text: string; failed: boolean };
   running: boolean;
+  cancelling: boolean;
   fetch: (n: number) => Promise<{ rows: unknown[][]; more: boolean }>;
   tab: ResultTab;
   onTab: (tab: ResultTab) => void;
@@ -55,8 +59,10 @@ export function ResultPanel({
   result,
   summary,
   error,
-  message,
+  onShowError,
+  note,
   running,
+  cancelling,
   fetch,
   tab,
   onTab,
@@ -93,15 +99,19 @@ export function ResultPanel({
 
   const status = (
     <>
-      {running && !message && <span>Выполняется…</span>}
+      {running && <RunningNote cancelling={cancelling} />}
       {!running && summary && !error && <span className="stats">{summaryLine(summary)}</span>}
-      {message && (
-        <span className="message" title={message}>
-          {message}
+      {note.text && (
+        <span
+          className={`message${note.failed ? ' failed' : ''}`}
+          role={note.failed ? 'alert' : undefined}
+          title={note.text}
+        >
+          {note.text}
         </span>
       )}
       {gridError && (
-        <span className="message" title={gridError}>
+        <span className="message failed" role="alert" title={gridError}>
           {gridError}
         </span>
       )}
@@ -176,14 +186,7 @@ export function ResultPanel({
               </span>
             </div>
           )}
-          {error && (
-            <div className="sql-error">
-              <div className="codes">
-                SQLCODE {error.sqlCode} · GDSCODE {error.gdsCode} · SQLSTATE {error.sqlState}
-              </div>
-              <pre>{error.message}</pre>
-            </div>
-          )}
+          {error && <ErrorView error={error} onShow={onShowError} />}
           {!error && result && !rows && summary && (
             <div className="result-summary" role="status">
               <strong>{summary.title}</strong>

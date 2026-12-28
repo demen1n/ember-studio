@@ -37,6 +37,13 @@ export interface ShownResult {
   stats?: fb.Stats; // work on the server, when reported
 }
 
+// RunError is why a statement gave no result.
+export interface RunError {
+  message: string;
+  codes?: string; // of the server
+  at?: number; // UTF-16 offset in the text of the editor
+}
+
 export interface TxView {
   active: boolean;
   dirty: boolean;
@@ -47,17 +54,27 @@ export interface TxView {
 
 export const noTx: TxView = { active: false, dirty: false };
 
+const errorCodes = (e: api.SQLError) =>
+  `SQLCODE ${String(e.sqlCode)} · GDSCODE ${String(e.gdsCode)} · SQLSTATE ${e.sqlState}`;
+
 // useSqlRunner runs statements of one query tab in the editor transaction.
 // docId is `<editor>/<tab>`; onTx reports the transaction to the editor.
 export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) => void) {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<ShownResult>();
-  const [error, setError] = useState<api.SQLError>();
+  const [error, setError] = useState<RunError>();
+  const [cancelling, setCancelling] = useState(false);
   // The work of the last statement, failed ones too; it grows with the
   // fetched pages, as more tells whether there are some left.
   const [analysis, setAnalysis] = useState<query.Analysis>();
   const [more, setMore] = useState(false);
-  const [message, setMessage] = useState('');
+  const [note, setNote] = useState({ text: '', failed: false });
+  const setMessage = useCallback((text: string) => {
+    setNote({ text, failed: false });
+  }, []);
+  const setFailure = useCallback((text: string) => {
+    setNote({ text, failed: true });
+  }, []);
   const [lastSql, setLastSql] = useState('');
   const last = useRef<{ sql: string; params: ParamValues }>(undefined);
   const paramValues = useRef<ParamValues>({});
@@ -77,7 +94,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       const sel = selectionOffsets(editor);
       const plan = await PlanRun(sel.text, sel.cursor, sel.start, sel.end);
       if (plan.error) {
-        setMessage(plan.error);
+        setError({ message: plan.error });
         return;
       }
       let params: ParamValues = {};
@@ -103,10 +120,10 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
         setAnalysis(res.result.analysis ?? undefined);
         setMore(!res.error && res.result.more);
         if (res.error) {
-          setError(res.error);
-          if (res.error.offset >= 0) {
-            markError(editor, plan.start + res.error.offset, res.error.message);
-          }
+          const { message, offset } = res.error;
+          const at = offset >= 0 ? plan.start + offset : undefined;
+          setError({ message, codes: errorCodes(res.error), at });
+          if (at !== undefined) markError(editor, at, message);
           return;
         }
         last.current = { sql: plan.sql, params };
@@ -123,13 +140,14 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
           stats: r.stats ?? undefined,
         });
       } catch (e) {
-        setMessage(errorText(e));
+        setError({ message: errorText(e) });
       } finally {
         executing.current = false;
+        setCancelling(false);
         setRunning(false);
       }
     },
-    [connId, docId, setTx],
+    [connId, docId, setTx, setMessage],
   );
 
   // A second F9 may come before the first shows as running: it must not run
@@ -139,14 +157,15 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
       if (started.current) return;
       started.current = true;
       try {
+        setMessage('');
         await runOnce(editor, ask);
       } catch (e) {
-        setMessage(errorText(e));
+        setError({ message: errorText(e) });
       } finally {
         started.current = false;
       }
     },
-    [runOnce],
+    [runOnce, setMessage],
   );
 
   // planDebug returns the EXECUTE BLOCK at the cursor or selected, if it can
@@ -156,11 +175,14 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     clearMarkers(editor);
     try {
       const plan = await PlanDebug(sel.text, sel.cursor, sel.start, sel.end);
-      setMessage(plan.error);
-      if (!plan.error) return plan.sql;
+      if (!plan.error) {
+        setError(undefined);
+        return plan.sql;
+      }
+      setError({ message: plan.error, at: plan.sql ? plan.start : undefined });
       if (plan.sql) markError(editor, plan.start, plan.error);
     } catch (e) {
-      setMessage(errorText(e));
+      setError({ message: errorText(e) });
     }
     return undefined;
   }, []);
@@ -171,10 +193,10 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
         setTx(await (commit ? Commit(connId, docId) : Rollback(connId, docId)));
         setMessage(commit ? 'Транзакция подтверждена' : 'Транзакция откачена');
       } catch (e) {
-        setMessage(errorText(e));
+        setFailure(errorText(e));
       }
     },
-    [connId, docId, setTx],
+    [connId, docId, setTx, setMessage, setFailure],
   );
 
   // clearData drops a result with rows when the editor transaction ends, as
@@ -214,8 +236,12 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   }, [connId, docId]);
 
   const cancel = useCallback(() => {
-    Cancel(connId, docId).catch(() => undefined);
-  }, [connId, docId]);
+    setCancelling(true);
+    Cancel(connId, docId).catch((e: unknown) => {
+      setCancelling(false);
+      setFailure(errorText(e));
+    });
+  }, [connId, docId, setFailure]);
 
   const exportAs = useCallback(
     async (format: 'csv' | 'xlsx') => {
@@ -235,13 +261,14 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
         setTx(out.tx);
         setMessage(exported(out));
       } catch (e) {
-        setMessage(errorText(e));
+        setFailure(errorText(e));
       } finally {
         off();
+        setCancelling(false);
         setRunning(false);
       }
     },
-    [connId, docId, setTx],
+    [connId, docId, setTx, setMessage, setFailure],
   );
 
   return {
@@ -250,7 +277,8 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     analysis,
     more,
     error,
-    message,
+    note,
+    cancelling,
     setTx,
     lastSql,
     run,

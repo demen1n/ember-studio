@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { OpenScriptFile, SaveScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
+import { ErrorBanner } from '../../shared/ErrorBanner';
 import { errorText } from '../../shared/errors';
 import { clearMarkers, markError, selectRange } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
@@ -146,7 +147,7 @@ export function ScriptDocView(props: ScriptDocViewProps) {
           {doc.path || 'не сохранён'} · {doc.encoding}
         </span>
       </div>
-      {fileError && <div className="error-banner">{fileError}</div>}
+      {fileError && <ErrorBanner text={fileError} />}
       <div className="sql-doc-main">
         <div className="sql-doc-editor">
           <SqlEditor

@@ -30,6 +30,8 @@ const (
 // ErrUnknownConnection is returned for a connection ID that is not open.
 var ErrUnknownConnection = errors.New("unknown connection")
 
+var errConnectCanceled = errors.New("подключение отменено")
+
 // ServerInfo is what "test connection" shows.
 type ServerInfo struct {
 	Version string `json:"version"`
@@ -220,6 +222,7 @@ func (a *App) Reconnect(connID, password string) (_ Connection, err error) {
 
 // open connects to the profile and makes a session numbered seq; the
 // caller registers it. It also returns the connection character set.
+// CancelConnect(profileID) stops it.
 func (a *App) open(profileID, password string, seq uint64) (*session, string, error) {
 	p, err := a.profiles.Get(profileID)
 	if err != nil {
@@ -232,8 +235,15 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 
 	ctx, cancel := context.WithTimeout(a.ctx, connectTimeout)
 	defer cancel()
+	defer a.connecting(profileID, cancel)()
 	prm := params(p, pw)
 	conn, err := fb.Open(ctx, prm)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		if err == nil {
+			_ = conn.Close()
+		}
+		return nil, "", errConnectCanceled
+	}
 	if err != nil {
 		return nil, "", err
 	}
@@ -265,6 +275,28 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 		a.ui.Emit(EventTxChanged, TxChanged{ConnID: s.view.ID, DocID: editor})
 	}
 	return s, prm.Charset, nil
+}
+
+// connecting registers a connection being opened for CancelConnect; the
+// returned function takes it out.
+func (a *App) connecting(profileID string, cancel context.CancelFunc) func() {
+	key := connectKey(profileID)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.running[key] = cancel
+	return func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		delete(a.running, key)
+	}
+}
+
+func connectKey(profileID string) string { return "connect/" + profileID }
+
+// CancelConnect stops opening a connection to the profile; Connect or
+// Reconnect returns the error.
+func (a *App) CancelConnect(profileID string) {
+	a.cancelRun(connectKey(profileID))
 }
 
 func logOpened(sp *diag.Span, v Connection, charset string) {

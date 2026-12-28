@@ -71,12 +71,14 @@ func run() error {
 		AssetServer: &assetserver.Options{
 			Assets: assets,
 		},
-		BackgroundColour:   &options.RGBA{R: 30, G: 30, B: 30, A: 1},
-		SingleInstanceLock: api.SingleInstance(app),
-		OnStartup:          app.Startup,
-		OnBeforeClose:      app.BeforeClose,
-		OnShutdown:         app.Shutdown,
-		Bind:               []any{app},
-		Logger:             api.NewWailsLogger(app),
+		BackgroundColour: &options.RGBA{R: 30, G: 30, B: 30, A: 1},
+		// Copy and paste of the input fields; elsewhere the runtime hides it.
+		EnableDefaultContextMenu: true,
+		SingleInstanceLock:       api.SingleInstance(app),
+		OnStartup:                app.Startup,
+		OnBeforeClose:            app.BeforeClose,
+		OnShutdown:               app.Shutdown,
+		Bind:                     []any{app},
+		Logger:                   api.NewWailsLogger(app),
 	})
 }

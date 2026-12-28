@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { OpenScriptFile } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
-import { errorText } from '../../shared/errors';
 import { ErrorBoundary } from '../../shared/ErrorBoundary';
 import { Lazy } from '../../shared/Lazy';
 import { Splitter } from '../../shared/Splitter';
@@ -37,6 +35,8 @@ import { CloseDialogs } from './CloseDialogs';
 import { useExplorerActions } from './useExplorerActions';
 import { useVisits } from './useVisits';
 import { isEditKept } from './drafts';
+import { useNewTabs } from './useNewTabs';
+import { WorkspaceErrors } from './WorkspaceErrors';
 import { useWorkspaceKeys } from './useWorkspaceKeys';
 
 // OpenRequest asks a workspace to show something: an object found by a search
@@ -85,9 +85,7 @@ export function Workspace(props: WorkspaceProps) {
   const active = docs.active;
   const [treeW, setTreeW] = useStoredSize('explorer', 280, 160, 800);
   const [treeOpen, setTreeOpen] = useStoredFlag('explorer', true);
-  const asking = docs.docs.find((d) => d.id === closing.asking);
-  const unclosed = docs.docs.find((d) => d.id === closing.failed);
-  const [fileError, setFileError] = useState('');
+  const opening = useNewTabs(docs);
   const [querySlot, setQuerySlot] = useState<HTMLElement | null>(null);
   const [focusSeq, setFocusSeq] = useState(0);
 
@@ -124,25 +122,7 @@ export function Workspace(props: WorkspaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request is handled once
   }, [openRequest]);
 
-  const newSql = () => {
-    docs.openSql('SQL', '');
-  };
-  const newScript = () => {
-    docs.openScript();
-  };
-  const newImport = () => {
-    docs.openImport('');
-  };
-  const openScriptFile = () => {
-    OpenScriptFile().then(
-      (f: api.ScriptFile | null) => {
-        if (f) docs.openScript(f);
-      },
-      (e: unknown) => {
-        setFileError(errorText(e));
-      },
-    );
-  };
+  const { newSql, newScript, newImport, openScriptFile } = opening;
 
   const palette = usePalette(!hidden);
   const showTab = useCallback(
@@ -155,34 +135,37 @@ export function Workspace(props: WorkspaceProps) {
   const reopen = () => {
     if (docs.reopenClosed()) setFocusSeq((n) => n + 1);
   };
-  useWorkspaceKeys(!hidden, { search: openSearch, reopen });
+  const queries = active?.type === 'sql' ? active.tabs.length : 0;
+  useWorkspaceKeys(!hidden, {
+    search: openSearch,
+    reopen,
+    step: (by) => {
+      docs.stepTab(by, active?.id);
+      setFocusSeq((n) => n + 1);
+    },
+    close:
+      active && queries < 2
+        ? () => {
+            closing.request(active.id);
+          }
+        : undefined,
+  });
   const go = useVisits(!hidden, docs.docs, active, showTab, openObject);
 
   return (
     <ObjectActions.Provider value={host.ask}>
       <div className={`workspace env-${env}`} hidden={hidden}>
-        {docs.error && (
-          <div className="error-banner" onClick={docs.clearError} title="Скрыть">
-            {docs.error}
-          </div>
-        )}
-        {(error || fileError) && (
-          <div
-            className="error-banner"
-            onClick={() => {
-              clearError();
-              setFileError('');
-            }}
-          >
-            {error || fileError}
-          </div>
-        )}
-        {/* The dialog that asks shows the error itself. */}
-        {closing.error && !asking && unclosed && (
-          <div className="error-banner" role="alert" onClick={closing.clearError} title="Скрыть">
-            Вкладка «{docTitle(unclosed)}» не закрыта: {closing.error}
-          </div>
-        )}
+        <WorkspaceErrors
+          tabs={docs.error}
+          onHideTabs={docs.clearError}
+          action={error || opening.error}
+          onHideAction={() => {
+            clearError();
+            opening.clearError();
+          }}
+          closing={closing}
+          docs={docs.docs}
+        />
         <div className="workspace-body">
           <div className="side-pane" style={{ width: treeW }} hidden={!treeOpen}>
             <ConnectionList
@@ -223,6 +206,8 @@ export function Workspace(props: WorkspaceProps) {
               onQuerySlot={setQuerySlot}
               onSelect={showTab}
               onClose={closing.request}
+              onCloseMany={closing.closeMany}
+              onReopen={reopen}
               onNewSql={newSql}
               onNewScript={newScript}
               onOpenScript={openScriptFile}

@@ -9,7 +9,6 @@ import {
   renameTab,
   selectTab,
   setTabText,
-  stepTab,
 } from './queryTabs';
 
 const tab = (id: string, title = id) => ({ id, title, text: '' });
@@ -49,14 +48,6 @@ describe('closeTab', () => {
   test('the only tab stays', () => {
     expect(ids(closeTab(doc('a', 'a'), 'a'))).toBe('a');
   });
-});
-
-test.each([
-  ['a', 1, 'b'],
-  ['c', 1, 'a'],
-  ['a', -1, 'c'],
-])('stepTab from %s by %i', (active, delta, want) => {
-  expect(stepTab(doc(active, 'a', 'b', 'c'), delta).activeTab).toBe(want);
 });
 
 test.each([

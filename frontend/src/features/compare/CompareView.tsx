@@ -1,3 +1,4 @@
+import { ErrorBanner } from '../../shared/ErrorBanner';
 import { EmptyState } from '../../shared/EmptyState';
 import { useState } from 'react';
 
@@ -179,7 +180,7 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
         <div className="warn-banner">Откройте второе подключение: с ним и будет сравнение.</div>
       )}
       <CompareOptionsBar options={options} onChange={setOptions} />
-      {c.error !== '' && <div className="error-banner">{c.error}</div>}
+      {c.error !== '' && <ErrorBanner text={c.error} />}
       {made && !c.running && <ScriptSummary s={made} target={target?.name ?? ''} />}
       {c.report && (
         <div className="import-step">

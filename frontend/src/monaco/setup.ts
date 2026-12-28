@@ -1,4 +1,6 @@
 // Monaco is bundled into the exe: no CDN, the corporate network may be closed.
+import './language';
+
 import { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor/editor';
 // monaco-editor/editor is the bare API: the suggest widget, hover, snippets,

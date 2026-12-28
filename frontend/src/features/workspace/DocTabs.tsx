@@ -17,6 +17,8 @@ interface DocTabsProps {
   onQuerySlot: (el: HTMLElement | null) => void;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  onCloseMany: (docs: Doc[]) => void;
+  onReopen: () => void;
   onNewSql: () => void;
   onNewScript: () => void;
   onOpenScript: () => void;
@@ -44,6 +46,7 @@ const named = (text: string) => ({ title: text, 'aria-label': text });
 export function DocTabs(props: DocTabsProps) {
   const { docs, activeId, prod, losses, onQuerySlot, onSelect, onClose } = props;
   const [menu, setMenu] = useState<MenuPlace>();
+  const [tabMenu, setTabMenu] = useState<MenuPlace & { doc: Doc }>();
   const strip = useRef<HTMLDivElement>(null);
 
   // A tab opened from the tree may be outside of the scrolled strip.
@@ -104,6 +107,10 @@ export function DocTabs(props: DocTabsProps) {
                     onClose(d.id);
                   }
                 }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setTabMenu({ x: e.clientX, y: e.clientY, doc: d });
+                }}
                 title={docTitle(d)}
               >
                 <Icon name={docIcon(d)} />
@@ -146,6 +153,42 @@ export function DocTabs(props: DocTabsProps) {
       >
         <Icon name="down" />
       </button>
+      {tabMenu && (
+        <ContextMenu
+          {...tabMenu}
+          items={[
+            {
+              label: 'Закрыть',
+              hint: 'Ctrl+W',
+              onClick: () => {
+                onClose(tabMenu.doc.id);
+              },
+            },
+            {
+              label: 'Закрыть другие',
+              disabled: docs.length < 2,
+              onClick: () => {
+                props.onCloseMany(docs.filter((d) => d.id !== tabMenu.doc.id));
+              },
+            },
+            {
+              label: 'Закрыть все',
+              onClick: () => {
+                props.onCloseMany(docs);
+              },
+            },
+            {
+              label: 'Вернуть закрытую',
+              hint: 'Ctrl+Shift+T',
+              divider: true,
+              onClick: props.onReopen,
+            },
+          ]}
+          onClose={() => {
+            setTabMenu(undefined);
+          }}
+        />
+      )}
       {menu && (
         <ContextMenu
           {...menu}

@@ -27,6 +27,15 @@ export function markError(editor: CodeEditor, offset: number, message: string) {
   editor.revealPositionInCenterIfOutsideViewport(pos);
 }
 
+// showLine puts the cursor at a UTF-16 offset of the text.
+export function showLine(editor: CodeEditor, offset: number) {
+  const pos = editor.getModel()?.getPositionAt(offset);
+  if (!pos) return;
+  editor.setPosition(pos);
+  editor.revealPositionInCenterIfOutsideViewport(pos);
+  editor.focus();
+}
+
 export function clearMarkers(editor: CodeEditor) {
   const model = editor.getModel();
   if (model) {

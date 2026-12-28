@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { QueryTab } from './queryTabs';
+import { ContextMenu } from '../../shared/ContextMenu';
+import type { MenuPlace } from '../../shared/menuAt';
 import { Icon } from '../../shared/Icon';
 
 interface QueryTabStripProps {
@@ -10,6 +12,7 @@ interface QueryTabStripProps {
   onSelect: (id: string) => void;
   onAdd: () => void;
   onClose: (id: string) => void;
+  onCloseOthers: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onMove: (id: string, to: string) => void;
 }
@@ -20,6 +23,7 @@ const dragType = 'application/x-ember-query-tab';
 // renames a tab, dragging moves it, a middle click closes it.
 export function QueryTabStrip(p: QueryTabStripProps) {
   const [editing, setEditing] = useState<string>();
+  const [menu, setMenu] = useState<MenuPlace & { id: string }>();
   const cancelled = useRef(false); // Escape: blur without renaming
   const single = p.tabs.length === 1;
   const root = useRef<HTMLDivElement>(null);
@@ -59,6 +63,10 @@ export function QueryTabStrip(p: QueryTabStripProps) {
           }}
           onAuxClick={(e) => {
             if (e.button === 1 && !single && !p.running(t.id)) p.onClose(t.id);
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu({ x: e.clientX, y: e.clientY, id: t.id });
           }}
           title={`${t.title} — двойной щелчок: переименовать`}
         >
@@ -113,6 +121,38 @@ export function QueryTabStrip(p: QueryTabStripProps) {
         <Icon name="plus" size={14} />
         <span>Запрос</span>
       </button>
+      {menu && (
+        <ContextMenu
+          {...menu}
+          items={[
+            {
+              label: 'Закрыть запрос',
+              hint: 'Ctrl+W',
+              disabled: single || p.running(menu.id),
+              onClick: () => {
+                p.onClose(menu.id);
+              },
+            },
+            {
+              label: 'Закрыть другие запросы',
+              disabled: single,
+              onClick: () => {
+                p.onCloseOthers(menu.id);
+              },
+            },
+            {
+              label: 'Переименовать',
+              divider: true,
+              onClick: () => {
+                setEditing(menu.id);
+              },
+            },
+          ]}
+          onClose={() => {
+            setMenu(undefined);
+          }}
+        />
+      )}
     </div>
   );
 }

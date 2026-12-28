@@ -1,3 +1,4 @@
+import { ErrorBanner } from '../../shared/ErrorBanner';
 import { Tabs } from '../../shared/Tabs';
 import { FileStep } from './FileStep';
 import { LoadStep } from './LoadStep';
@@ -61,7 +62,7 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
           </button>
         )}
       </div>
-      {w.error !== '' && <div className="error-banner">{w.error}</div>}
+      {w.error !== '' && <ErrorBanner text={w.error} />}
       <div className="te-body">
         {run ? (
           <RunView

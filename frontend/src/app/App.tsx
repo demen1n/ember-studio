@@ -10,6 +10,7 @@ import { type OpenRequest, Workspace } from '../features/workspace/Workspace';
 import { ExtractDialog } from '../features/extract/ExtractDialog';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import type { api } from '../wailsjs/go/models';
+import { ErrorBanner } from '../shared/ErrorBanner';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { Modal } from '../shared/Modal';
 import { report } from '../shared/report';
@@ -87,11 +88,7 @@ export function App() {
 
   return (
     <div className="app">
-      {panel.error && (
-        <div className="error-banner" onClick={panel.clearError} title="Скрыть">
-          {panel.error}
-        </div>
-      )}
+      {panel.error && <ErrorBanner text={panel.error} onHide={panel.clearError} />}
       <main className="app-main">
         {panel.connections.map((c) => (
           <ErrorBoundary
@@ -134,6 +131,8 @@ export function App() {
         busyId={panel.busy}
         offline={!!panel.active && !!panel.offline[panel.active.id]}
         connecting={panel.connecting}
+        reopening={panel.reopening}
+        onCancelConnect={panel.cancelConnect}
         openTx={panel.uncommitted}
         commands={commands}
         onShowTx={(t) => {

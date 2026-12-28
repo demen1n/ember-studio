@@ -9,7 +9,7 @@ import { EndTxDialog } from './EndTxDialog';
 import { useTxKeys } from '../../shared/useTxKeys';
 import type { api } from '../../wailsjs/go/models';
 import { HistoryView } from './HistoryView';
-import { clearMarkers, markError, selectRange } from './markers';
+import { clearMarkers, markError, selectRange, showLine } from './markers';
 import { ParamsDialog } from './ParamsDialog';
 import { PlanPanel } from './PlanPanel';
 import type { QueryTab } from './queryTabs';
@@ -239,6 +239,7 @@ export function QueryTabView({
     <div ref={root} tabIndex={-1} className="sql-doc">
       <SqlToolbar
         running={runner.running}
+        cancelling={runner.cancelling}
         locked={locked}
         tx={tx}
         queries={queries}
@@ -284,8 +285,12 @@ export function QueryTabView({
             result={runner.result}
             summary={summary}
             error={runner.error}
-            message={runner.message}
+            onShowError={(at) => {
+              if (editor.current) showLine(editor.current, at);
+            }}
+            note={runner.note}
             running={runner.running}
+            cancelling={runner.cancelling}
             fetch={runner.fetch}
             tab={tab}
             onTab={showTab}

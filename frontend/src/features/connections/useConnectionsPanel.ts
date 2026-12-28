@@ -1,5 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
+import { CancelConnect } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { lossesByConn, type LostTab } from '../workspace/tabState';
@@ -31,6 +32,7 @@ export function useConnectionsPanel() {
   const [removing, setRemoving] = useState<api.Profile>(); // waits for a yes
   const [dropping, setDropping] = useState<Dropping>();
   const [busy, setBusy] = useState<string>(); // connection being closed or reopened
+  const [reopening, setReopening] = useState<api.Profile>(); // of a reconnect
   const [error, setError] = useState('');
   const [picking, setPicking] = useState(false); // the dialog of one more connection
   const [connecting, setConnecting] = useState<api.Profile[]>([]);
@@ -46,6 +48,21 @@ export function useConnectionsPanel() {
     }
   }
 
+  // Those the user stopped: their error is not news.
+  const stopped = useRef(new Set<string>());
+  function opening(profileId: string, action: () => Promise<unknown>) {
+    stopped.current.delete(profileId);
+    return run(() =>
+      action().catch((e: unknown) => {
+        if (!stopped.current.has(profileId)) throw e;
+      }),
+    );
+  }
+  function cancelConnect(profileId: string) {
+    stopped.current.add(profileId);
+    void run(() => CancelConnect(profileId));
+  }
+
   function connect(p: api.Profile, password = '') {
     if (connecting.some((x) => x.id === p.id)) return;
     if (!p.hasPassword && password === '') {
@@ -55,7 +72,7 @@ export function useConnectionsPanel() {
     setAskPassword(undefined);
     setPicking(false);
     setConnecting((list) => [...list, p]);
-    void run(() => conns.connect(p.id, password)).finally(() => {
+    void opening(p.id, () => conns.connect(p.id, password)).finally(() => {
       setConnecting((list) => list.filter((x) => x.id !== p.id));
     });
   }
@@ -72,8 +89,10 @@ export function useConnectionsPanel() {
     }
     setAskPassword(undefined);
     setBusy(conn.id);
-    void run(() => conns.reconnect(conn.id, password)).finally(() => {
+    setReopening(p);
+    void opening(p.id, () => conns.reconnect(conn.id, password)).finally(() => {
       setBusy(undefined);
+      setReopening(undefined);
     });
   }
 
@@ -137,7 +156,9 @@ export function useConnectionsPanel() {
     losses: lossesByConn(conns.connections, tabStates),
     picking,
     setPicking,
-    connecting: connecting.map((p) => p.name),
+    connecting,
+    reopening,
+    cancelConnect,
     dropping,
     acceptDrop: () => {
       if (dropping) drop(dropping.conn, dropping.reconnect);

@@ -186,6 +186,17 @@
   color: var(--error);
 }
 
+.status-line .message.failed,
+.query-grid-footer .message.failed {
+  color: var(--error);
+}
+
+.sql-error-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-12);
+}
+
 .sql-error .codes {
   color: var(--muted);
 }
