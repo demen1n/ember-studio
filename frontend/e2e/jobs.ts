@@ -191,6 +191,8 @@ export function installJobs(options: BackendOptions) {
     OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),
     NewRoutine: () => ({ ...view, name: '', stamp: '' }),
     CheckRoutine: () => ({ changed: false, server: null }),
+    ReplacedRoutine: (_conn: string, r: { name: string; parts: { sql: string }[] }) =>
+      r.name !== 'V_GOODS' && r.parts[0]?.sql.includes('VIEW V_GOODS') ? view : null,
     HistoryPlan: () => ({ create: false, sql: 'INSERT' }),
     CompileRoutine: () => ({
       error: null,

@@ -7,6 +7,7 @@ import {
   JoinTrigger,
   NewRoutine,
   OpenRoutine,
+  ReplacedRoutine,
   SplitTrigger,
 } from '../../wailsjs/go/api/App';
 import { type api, type history, meta } from '../../wailsjs/go/models';
@@ -27,6 +28,7 @@ export interface CompileError {
 export interface Review {
   server?: meta.Routine; // undefined when the object was dropped
   changed: boolean; // changed on the server since it was opened
+  replaces?: meta.Routine; // another object with the name in the text: it would be lost
   plan?: api.HistoryPlan; // how the version will be kept; undefined if it could not be read
 }
 
@@ -141,20 +143,27 @@ export function useRoutine(
     setStatus({ kind: 'warn', text });
   }, []);
 
-  const compileNow = useCallback(
-    (createHistory: boolean) => {
-      if (!base) return;
-      setReview(undefined);
-      setBusy(true);
-      const r = meta.Routine.createFrom({
+  // source is what a compile sends.
+  const source = useMemo(
+    () =>
+      base &&
+      meta.Routine.createFrom({
         kind: base.kind,
         name: base.name,
         stamp: base.stamp,
         readOnly: base.readOnly,
         parts: base.parts.map((p, i) => ({ title: p.title, sql: parts[i] })),
         trigger: form,
-      });
-      CompileRoutine(connId, r, createHistory)
+      }),
+    [base, parts, form],
+  );
+
+  const compileNow = useCallback(
+    (createHistory: boolean) => {
+      if (!source) return;
+      setReview(undefined);
+      setBusy(true);
+      CompileRoutine(connId, source, createHistory)
         .then((res) => {
           if (res.error) {
             setStatus({ kind: 'error', text: res.error.message });
@@ -188,30 +197,45 @@ export function useRoutine(
           setBusy(false);
         });
     },
-    [base, parts, form, view, connId, name, events, take],
+    [source, parts, form, view, connId, name, events, take],
   );
 
   // startCompile shows the diff with the server version first; a new
-  // object compiles at once, unless the history table is to be created.
+  // object compiles at once, unless the history table is to be created or
+  // its name is in use: then the object that would be replaced is shown.
   const startCompile = useCallback(() => {
-    if (!base || busy || base.readOnly) return;
+    if (!base || !source || busy || base.readOnly) return;
     setBusy(true);
     const plan = HistoryPlan(connId).catch(() => undefined); // not a reason to stop a compile
-    Promise.all([CheckRoutine(connId, kind, base.name, base.stamp), plan])
-      .then(([c, p]) => {
-        setBusy(false);
-        if (!base.name) {
-          if (p?.create) setReview({ changed: false, plan: p });
-          else compileNow(false);
-          return;
-        }
-        setReview({ changed: c.changed, server: c.changed ? c.server : base, plan: p });
-      })
+    Promise.all([
+      CheckRoutine(connId, kind, base.name, base.stamp),
+      plan,
+      ReplacedRoutine(connId, source),
+    ])
+      .then(
+        ([c, p, replaces]: [
+          api.RoutineCheck,
+          api.HistoryPlan | undefined,
+          meta.Routine | null,
+        ]) => {
+          setBusy(false);
+          if (replaces) {
+            setReview({ changed: false, replaces, plan: p });
+            return;
+          }
+          if (!base.name) {
+            if (p?.create) setReview({ changed: false, plan: p });
+            else compileNow(false);
+            return;
+          }
+          setReview({ changed: c.changed, server: c.changed ? c.server : base, plan: p });
+        },
+      )
       .catch((e: unknown) => {
         setBusy(false);
         fail(e);
       });
-  }, [base, busy, compileNow, connId, kind]);
+  }, [base, source, busy, compileNow, connId, kind]);
 
   // switchView shows a trigger the other way, with its edits, and keeps the
   // choice for the next ones. Text that the form cannot hold stays text.

@@ -374,6 +374,10 @@ export function RelationDetails(arg1, arg2, arg3) {
   return window['go']['api']['App']['RelationDetails'](arg1, arg2, arg3);
 }
 
+export function ReplacedRoutine(arg1, arg2) {
+  return window['go']['api']['App']['ReplacedRoutine'](arg1, arg2);
+}
+
 export function ResultSource(arg1, arg2) {
   return window['go']['api']['App']['ResultSource'](arg1, arg2);
 }

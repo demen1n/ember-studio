@@ -242,29 +242,6 @@ func dropSecurity(old meta.Security, name, source string) []string {
 	return []string{"ALTER TRIGGER " + fbtypes.QuoteIdent(name) + " DROP SQL SECURITY"}
 }
 
-// createdName finds the object name of CREATE [OR ALTER] PROCEDURE X,
-// RECREATE FUNCTION X, ALTER PACKAGE [BODY] X, CREATE VIEW X and the like.
-func createdName(sql string) (string, bool) {
-	var toks []sqlparse.Token
-	for _, t := range sqlparse.Lex(sql) {
-		if t.Kind != sqlparse.Space && t.Kind != sqlparse.Comment {
-			toks = append(toks, t)
-		}
-	}
-	for i, t := range toks {
-		if !t.Is("PROCEDURE") && !t.Is("FUNCTION") && !t.Is("PACKAGE") && !t.Is("TRIGGER") && !t.Is("VIEW") {
-			continue
-		}
-		if i+1 < len(toks) && toks[i+1].Is("BODY") {
-			i++
-		}
-		if i+1 < len(toks) {
-			return toks[i+1].Name()
-		}
-	}
-	return "", false
-}
-
 // partError converts a compile error; the position is moved past head,
 // the generated part of the statement.
 func partError(err error, stmt, head string, utf8Conn bool) *SQLError {
