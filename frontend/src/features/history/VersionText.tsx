@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
+import { useObjectMarks } from '../../monaco/useObjectMarks';
 import { LoadError } from '../../shared/LoadError';
 import { DiffView } from '../../shared/DiffView';
 import type { history } from '../../wailsjs/go/models';
@@ -51,6 +52,7 @@ export function VersionText(props: VersionTextProps) {
   const other = against === 'previous' ? previous : others.find((v) => v.id === against);
   // The chosen version may be the one selected in the list now, or missing.
   const mode = against === 'none' || against === 'server' ? against : other ? 'version' : 'none';
+  const mark = useObjectMarks(connId);
   const text = useVersionText(connId, version.id);
   const otherText = useVersionText(connId, mode === 'version' ? other?.id : undefined);
 
@@ -151,7 +153,13 @@ export function VersionText(props: VersionTextProps) {
       {!error && !ready && <EmptyState />}
       {!error && ready && mode === 'none' && (
         <div className="text">
-          <Editor language="sql" theme={theme} value={own} options={{ ...options, ...font }} />
+          <Editor
+            language="sql"
+            theme={theme}
+            value={own}
+            onMount={mark}
+            options={{ ...options, ...font }}
+          />
         </div>
       )}
       {!error && ready && mode !== 'none' && (
@@ -161,7 +169,7 @@ export function VersionText(props: VersionTextProps) {
             <span>{right.title}</span>
           </div>
           <div className="text">
-            <DiffView original={left.sql} modified={right.sql} />
+            <DiffView original={left.sql} modified={right.sql} connId={connId} />
           </div>
         </>
       )}

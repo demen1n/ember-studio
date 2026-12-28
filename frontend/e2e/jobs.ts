@@ -190,6 +190,10 @@ export function installJobs(options: BackendOptions) {
     PlanRevoke: () => objectPlan('REVOKE'),
     OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),
     NewRoutine: () => ({ ...view, name: '', stamp: '' }),
+    ObjectNames: (_conn: string, text: string) => ({
+      objects: [],
+      domains: [...text.matchAll(/DOM\$\w+/g)].flatMap((m) => [m.index, m.index + m[0].length]),
+    }),
     CheckRoutine: () => ({ changed: false, server: null }),
     ReplacedRoutine: (_conn: string, r: { name: string; parts: { sql: string }[] }) =>
       r.name !== 'V_GOODS' && r.parts[0]?.sql.includes('VIEW V_GOODS') ? view : null,

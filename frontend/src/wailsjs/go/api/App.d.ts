@@ -139,7 +139,7 @@ export function ObjectDDL(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function ObjectHistory(arg1:string,arg2:string,arg3:string):Promise<api.ObjectHistory>;
 
-export function ObjectNames(arg1:string,arg2:string):Promise<Array<number>>;
+export function ObjectNames(arg1:string,arg2:string):Promise<api.ObjectMarks>;
 
 export function OpenLogs():Promise<void>;
 

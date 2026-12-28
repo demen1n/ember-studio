@@ -230,7 +230,12 @@ export function CompareView({ connId, connections, onOpenScript }: CompareViewPr
                 <span>Источник — {sourceName}</span>
               </div>
               <div className="compare-editor">
-                <DiffView original={current.target} modified={current.source} />
+                <DiffView
+                  original={current.target}
+                  modified={current.source}
+                  connId={connId}
+                  originalConnId={target?.id}
+                />
               </div>
             </>
           ) : (

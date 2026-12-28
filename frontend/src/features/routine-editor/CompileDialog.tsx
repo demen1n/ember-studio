@@ -7,6 +7,7 @@ import { routineText, viewOf } from './source';
 import type { Review } from './useRoutine';
 
 interface CompileDialogProps {
+  connId: string;
   review: Review;
   edited: string;
   view: TriggerView; // of the edited text: the server version is shown the same way
@@ -19,6 +20,7 @@ interface CompileDialogProps {
 // compile and warns when somebody changed the object meanwhile, or when the
 // name in the text belongs to another object.
 export function CompileDialog({
+  connId,
   review,
   edited,
   view,
@@ -55,7 +57,7 @@ export function CompileDialog({
         <span>В редакторе</span>
       </div>
       <div className="diff-view">
-        <DiffView original={original} modified={edited} />
+        <DiffView original={original} modified={edited} connId={connId} />
       </div>
       {plan?.create && (
         <div className="warn-banner">

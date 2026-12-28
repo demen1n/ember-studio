@@ -6,10 +6,13 @@ import (
 )
 
 // Span is a name of a database object in a text, in byte offsets.
-type Span struct{ Start, End int }
+type Span struct {
+	Start, End int
+	Domain     bool // a domain where a data type is written
+}
 
 // Objects finds the names of database objects in text: relations, routines,
-// packages, generators and exceptions. Columns and aliases are not objects.
+// packages, generators, exceptions and domains. Columns and aliases are not objects.
 func (x *Index) Objects(text string) []Span {
 	var out []Span
 	for _, s := range sqlparse.Split(text) {
@@ -21,7 +24,12 @@ func (x *Index) Objects(text string) []Span {
 				inFrom[r.start] = true
 			}
 		}
+		types := typePositions(toks)
 		for i, t := range toks {
+			if types[i] && x.isDomain(t) {
+				out = append(out, Span{Start: s.Start + t.Start, End: s.Start + t.End, Domain: true})
+				continue
+			}
 			if x.isObject(sc, toks, i, inFrom[t.Start]) {
 				out = append(out, Span{Start: s.Start + t.Start, End: s.Start + t.End})
 			}
@@ -60,6 +68,11 @@ func (x *Index) isObject(sc scope, toks []sqlparse.Token, i int, isRef bool) boo
 	}
 	_, isField := x.fieldOfScope(sc, w)
 	return !isField
+}
+
+func (x *Index) isDomain(t sqlparse.Token) bool {
+	w, ok := name(t)
+	return ok && x.domByName[w] != nil
 }
 
 func (x *Index) isPackaged(sc scope, pkg sqlparse.Token, member string) bool {

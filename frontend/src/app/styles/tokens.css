@@ -58,6 +58,7 @@
   --on-solid: #fff;
   --focus: #6f9fd8;
   --link: #8ab4f8;
+  --sql-type: #6fc7c1; /* as in monaco/themes.ts */
   --input-bg: #14171d;
   --control-border: #3d4654;
   --button-bg: #272d37;
@@ -110,6 +111,7 @@
   --on-solid: #fff;
   --focus: #2c6cb8;
   --link: #1d5fae;
+  --sql-type: #0b6f6b; /* as in monaco/themes.ts */
   --input-bg: #fff;
   --control-border: #bcc5d1;
   --button-bg: #fff;

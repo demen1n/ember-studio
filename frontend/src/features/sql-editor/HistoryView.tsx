@@ -8,6 +8,10 @@ import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { statTerms } from '../../shared/statTerms';
 
+// Constants: a new object on a render makes the grid build its columns again.
+const defaultColDef = { resizable: true, sortable: true };
+const rowSelection = { mode: 'singleRow', checkboxes: false, enableClickSelection: true } as const;
+
 interface HistoryViewProps {
   profileId: string;
   revision: number; // grows after every run
@@ -113,9 +117,9 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
           theme={gridTheme}
           columnDefs={columns}
           rowData={items}
-          defaultColDef={{ resizable: true, sortable: true }}
+          defaultColDef={defaultColDef}
           rowClassRules={rowClassRules}
-          rowSelection={{ mode: 'singleRow', checkboxes: false, enableClickSelection: true }}
+          rowSelection={rowSelection}
           onSelectionChanged={(e) => {
             setSelected(e.api.getSelectedRows()[0]);
           }}

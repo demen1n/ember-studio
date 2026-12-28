@@ -212,7 +212,8 @@ export function installBackend(options: BackendOptions) {
   const backend: Record<string, (...args: never[]) => unknown> = {
     Version: () => 'e2e',
     CountRows: () => ({ rows: 1234567 }),
-    ObjectDDL: (_conn: string, _kind: string, name: string) => `CREATE TABLE ${name} (ID INTEGER)`,
+    ObjectDDL: (_conn: string, _kind: string, name: string) =>
+      `CREATE TABLE ${name} (ID INTEGER, PRICE DOM$PRICE)`,
     Settings: () => ({
       theme: 'light',
       scale: 0,
@@ -258,7 +259,6 @@ export function installBackend(options: BackendOptions) {
       return null;
     },
     Explorer: () => explorer,
-    ObjectNames: () => [],
     Complete: () => ({ from: 0, items: [], loading: false }),
     Hover: () => '',
     Definition: () => null,

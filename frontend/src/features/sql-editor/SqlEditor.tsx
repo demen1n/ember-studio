@@ -6,11 +6,11 @@ import { flushSync } from 'react-dom';
 import { addFormatAction } from './formatAction';
 import { changeCase } from './letterCase';
 import { joinLines, splitIndent, splitList } from './lists';
-import { markObjects } from './objectMarks';
 import { bindModel, definitionAt } from './providers';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 import { addAction } from '../../monaco/addAction';
+import { markObjects } from '../../monaco/objectMarks';
 
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor;
 

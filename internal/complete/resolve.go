@@ -67,6 +67,10 @@ func (x *Index) resolve(text string, offset int) (target, bool) {
 	if !ok {
 		return target{}, false
 	}
+	// Where a type is written, a domain goes before a variable or a table of its name.
+	if d := x.domByName[w.name]; d != nil && w.qualifier == "" && typePositions(toks)[w.idx] {
+		return target{kind: KindDomain, name: w.name, dom: d}, true
+	}
 	sc := scanScope(toks)
 	if w.qualifier != "" {
 		return x.resolveQualified(sc, w.qualifier, w.name)

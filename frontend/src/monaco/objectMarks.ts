@@ -1,24 +1,27 @@
-// Underlines the names of database objects in an SQL editor. The Go side
-// finds them: it knows the metadata and what is an alias or a column.
+// Marks the names of database objects in an SQL text: all are underlined,
+// domains have the colour of types too. The Go side finds them: it knows the
+// metadata and what is an alias or a column.
 import * as monaco from 'monaco-editor/editor';
 
-import { latestOnly } from './latest';
-import type { CodeEditor } from './SqlEditor';
-import { report } from '../../shared/report';
-import { ObjectNames } from '../../wailsjs/go/api/App';
-import { EventsOn } from '../../wailsjs/runtime/runtime';
+import { latestOnly } from '../shared/latest';
+import { report } from '../shared/report';
+import { ObjectNames } from '../wailsjs/go/api/App';
+import type { api } from '../wailsjs/go/models';
+import { EventsOn } from '../wailsjs/runtime/runtime';
 
 const delay = 250; // ms after the last change
 const maxLength = 1_000_000; // a longer text is a data script: not worth it
 
-const options: monaco.editor.IModelDecorationOptions = {
-  inlineClassName: 'sql-object',
+const mark = (inlineClassName: string): monaco.editor.IModelDecorationOptions => ({
+  inlineClassName,
   stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-};
+});
+const object = mark('sql-object');
+const domain = mark('sql-object sql-domain');
 
-// markObjects keeps the underlines of an editor up to date; the returned
+// markObjects keeps the marks of an editor up to date; the returned
 // function stops it.
-export function markObjects(ed: CodeEditor, connId: string): () => void {
+export function markObjects(ed: monaco.editor.ICodeEditor, connId: string): () => void {
   const marks = ed.createDecorationsCollection();
   const stop = new AbortController();
   const stopped = () => stop.signal.aborted;
@@ -32,9 +35,9 @@ export function markObjects(ed: CodeEditor, connId: string): () => void {
       return;
     }
     const version = model.getVersionId();
-    let at: number[];
+    let found: api.ObjectMarks;
     try {
-      at = await ObjectNames(connId, model.getValue());
+      found = await ObjectNames(connId, model.getValue());
     } catch (e) {
       report('objects', e);
       return;
@@ -42,13 +45,17 @@ export function markObjects(ed: CodeEditor, connId: string): () => void {
     // After a change the offsets are wrong; its own update is on the way.
     if (stopped() || model.isDisposed() || model.getVersionId() !== version) return;
     const list: monaco.editor.IModelDeltaDecoration[] = [];
-    for (let i = 0; i + 1 < at.length; i += 2) {
-      const range = monaco.Range.fromPositions(
-        model.getPositionAt(at[i] ?? 0),
-        model.getPositionAt(at[i + 1] ?? 0),
-      );
-      list.push({ range, options });
-    }
+    const add = (at: number[], options: monaco.editor.IModelDecorationOptions) => {
+      for (let i = 0; i + 1 < at.length; i += 2) {
+        const range = monaco.Range.fromPositions(
+          model.getPositionAt(at[i] ?? 0),
+          model.getPositionAt(at[i + 1] ?? 0),
+        );
+        list.push({ range, options });
+      }
+    };
+    add(found.objects, object);
+    add(found.domains, domain);
     marks.set(list);
   });
 

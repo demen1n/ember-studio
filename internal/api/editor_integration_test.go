@@ -248,7 +248,8 @@ func TestEditorCompletion(t *testing.T) {
 	marks, err := app.ObjectNames(conn.ID, text)
 	require.NoError(t, err)
 	from := len([]rune("select 'ё', k. from "))
-	assert.Equal(t, []int{from, from + len([]rune(`"Клиенты"`))}, marks)
+	assert.Equal(t, []int{from, from + len([]rune(`"Клиенты"`))}, marks.Objects)
+	assert.Empty(t, marks.Domains)
 
 	h, err := app.Hover(conn.ID, text, len([]rune(`select 'ё', k. from "Клие`)))
 	require.NoError(t, err)

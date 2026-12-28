@@ -23,6 +23,9 @@ import { rowNumbers, useGridCopy } from './useGridCopy';
 import { useResultBuffer, type Page } from './useResultBuffer';
 import { fitOnFirstData } from './fitColumns';
 
+// Constants: a new object on a render makes the grid build its columns again.
+const defaultColDef = { resizable: true, sortable: false, minWidth: 60 };
+
 interface QueryGridProps {
   columns: query.Column[];
   first: Page;
@@ -168,7 +171,7 @@ export function QueryGrid(props: QueryGridProps) {
             localeText={gridLocale}
             theme={gridTheme}
             columnDefs={columnDefs}
-            defaultColDef={{ resizable: true, sortable: false, minWidth: 60 }}
+            defaultColDef={defaultColDef}
             rowModelType="infinite"
             datasource={datasource}
             pinnedBottomRowData={totalsRow}
