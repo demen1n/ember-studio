@@ -15,6 +15,7 @@ type DataColumn struct {
 	Field    string `json:"field"` // the table column; "" for an expression
 	Editable bool   `json:"editable"`
 	Key      bool   `json:"key"`
+	Binary   bool   `json:"binary"` // a BLOB that takes files, not text
 }
 
 // DataSource tells how the rows of a result map onto one table. ReadOnly
@@ -97,6 +98,7 @@ func dataSource(t *meta.Table, fields []string, readOnly bool) DataSource {
 			Field:    f.Name,
 			Key:      slices.Contains(src.Key, f.Name),
 			Editable: f.Computed == "" && (f.Identity == nil || !f.Identity.Always) && !isBinaryBlob(f),
+			Binary:   f.Computed == "" && isBinaryBlob(f),
 		}
 	}
 	switch {

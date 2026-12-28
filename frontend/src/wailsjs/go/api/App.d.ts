@@ -17,6 +17,8 @@ export function AbortDoc(arg1:string,arg2:string):Promise<void>;
 
 export function AutoMapImport(arg1:Array<string>,arg2:Array<importer.Field>):Promise<Array<importer.FieldMap>>;
 
+export function BlobImage(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
+
 export function BlobText(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
 export function Cancel(arg1:string,arg2:string):Promise<void>;
@@ -147,9 +149,13 @@ export function OpenScriptFile():Promise<api.ScriptFile>;
 
 export function OpenTable(arg1:string,arg2:string):Promise<ddl.Table>;
 
+export function OpenTextFile():Promise<api.ScriptFile>;
+
 export function ParamHints(arg1:string,arg2:string):Promise<Array<api.ParamHint>>;
 
 export function PasteImport():Promise<importer.FileOptions>;
+
+export function PickBlobFile(arg1:string):Promise<api.PickedFile>;
 
 export function PickImportFile():Promise<importer.FileOptions>;
 
@@ -212,6 +218,8 @@ export function SaveRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.RowE
 export function SaveScriptFile(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.ScriptFile>;
 
 export function SaveSettings(arg1:config.Settings):Promise<void>;
+
+export function SaveTextFile(arg1:string):Promise<string>;
 
 export function SearchMetadata(arg1:string,arg2:Array<string>,arg3:search.Options):Promise<Array<api.SearchResult>>;
 

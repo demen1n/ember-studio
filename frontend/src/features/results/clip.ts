@@ -1,7 +1,7 @@
 // Cells as a table for the clipboard: tab-separated text for editors, and
 // HTML for spreadsheets, which tells text from numbers.
 import type { Row } from './blob';
-import { isBlobRef } from './blob';
+import { isBlobRef, isFileRef } from './blob';
 import { type DateFormat, hasDate, showDate } from './dates';
 import { type DecimalMark, isNumericType } from './numbers';
 
@@ -39,6 +39,7 @@ function plain(v: unknown): string {
 // cellText is a value in a table; NULL is an empty cell. A time loses a
 // fraction of zeros: with it a spreadsheet sees no time.
 export function cellText(v: unknown, type: string, o: Omit<ClipOptions, 'header'>): string {
+  if (isFileRef(v)) return `[файл ${v.name}]`;
   if (isBlobRef(v)) return `[BLOB, байт: ${String(v.size)}]`;
   const s = plain(v);
   if (isNumericType(type)) return o.decimal === 'comma' ? s.replace('.', ',') : s;

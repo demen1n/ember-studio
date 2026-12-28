@@ -7,6 +7,8 @@ import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
 
 import { isBlobRef } from '../results/blob';
+import { CellDialog, type CellTarget } from '../results/CellDialog';
+import { sortKeys } from '../results/sortKeys';
 import { CellView } from '../results/CellView';
 import { dateColumn } from '../results/dates';
 import { isNumericType } from '../results/numbers';
@@ -17,13 +19,13 @@ import { ConflictDialog } from './ConflictDialog';
 import { lookupsOf } from './lookup';
 import { LookupCell } from './LookupCell';
 import { LookupDialog, type LookupTarget } from './LookupDialog';
-import { cellChanged, type DataRow, hasLines, type SortKey, typed } from './model';
-import { ReadTx } from './ReadTx';
+import { cellChanged, type DataRow, hasLines, rowIndex, type SortKey, typed } from './model';
+import { DataToolbar } from './DataToolbar';
 import { SaveProdDialog } from './SaveProdDialog';
-import { TextDialog, type TextTarget } from './TextDialog';
+import type { DataExport } from './useDataExport';
+import { useRowActions } from './useRowActions';
 import type { useDataEditor } from './useDataEditor';
 import { useTableTxKeys } from './useTableTxKeys';
-import { Icon } from '../../shared/Icon';
 import { fitOnFirstData } from '../results/fitColumns';
 
 export type DataEditor = ReturnType<typeof useDataEditor>;
@@ -38,19 +40,21 @@ interface DataGridProps {
   onReload: () => void;
   totals?: TotalsView;
   count?: ReactNode; // beside the number of rows read
+  exporter?: DataExport;
   txOpen?: boolean; // the data tab of a table shows and ends its transaction
 }
 
-const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);
+const nearEnd = 40; // rows left below when the next ones are read
 
 // DataGrid shows a result and edits it: cells, new rows, deleted rows,
 // NULL and long text. Changes are marked until they are saved.
 export function DataGrid(props: DataGridProps) {
-  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen, totals, count } = props;
+  const { connId, docId, columns, ed, prod, onSort, onReload, txOpen, totals, count, exporter } =
+    props;
   const gridTheme = useGridTheme();
   const gridApi = useRef<GridApi<DataRow>>(undefined);
   const root = useRef<HTMLDivElement>(null);
-  const [text, setText] = useState<TextTarget>();
+  const [cell, setCell] = useState<CellTarget & { rowId: string }>();
   const [lookup, setLookup] = useState<LookupTarget>();
   const [confirm, setConfirm] = useState(false);
   const [fns, setFns] = useState<ChosenFns>({});
@@ -68,13 +72,20 @@ export function DataGrid(props: DataGridProps) {
     !readOnly && !!r && !r.deleted && !!src.columns[i]?.editable && !isBlobRef(r.cur[i]);
 
   const openText = (r: DataRow, i: number) => {
-    setText({
+    setCell({
       rowId: r.id,
       row: rowIndex(r),
       col: i,
       title: `${columns[i]?.name ?? ''}, ${r.orig ? `строка ${String(rowIndex(r) + 1)}` : 'новая строка'}`,
       value: r.cur[i],
     });
+  };
+
+  const editOf = (at: { rowId: string; col: number }) => {
+    const r = ed.rows.find((x) => x.id === at.rowId);
+    if (readOnly || !r || r.deleted) return undefined;
+    if (src.columns[at.col]?.binary) return 'file';
+    return src.columns[at.col]?.editable ? 'text' : undefined;
   };
 
   const openLookup = (r: DataRow, i: number) => {
@@ -90,7 +101,8 @@ export function DataGrid(props: DataGridProps) {
 
   const setNull = () => {
     const f = focused();
-    if (f && editable(f[0], f[1])) ed.setCell(f[0].id, f[1], null);
+    if (f && (editable(f[0], f[1]) || editOf({ rowId: f[0].id, col: f[1] })))
+      ed.setCell(f[0].id, f[1], null);
   };
   const openFocused = () => {
     const f = focused();
@@ -100,6 +112,22 @@ export function DataGrid(props: DataGridProps) {
     ed.toggleDelete(selectedIds());
   };
 
+  const showRow = (id: string) => {
+    requestAnimationFrame(() => {
+      const node = gridApi.current?.getRowNode(id);
+      if (node?.rowIndex != null) gridApi.current?.ensureIndexVisible(node.rowIndex);
+    });
+  };
+  const actions = useRowActions({ connId, docId, columns, ed, readOnly, onAdded: showRow });
+
+  // The next rows are read as the last ones come into view. New rows stand
+  // at the end: until they are saved, only the button reads on.
+  const onScroll = () => {
+    const last = gridApi.current?.getLastDisplayedRowIndex() ?? 0;
+    if (last < ed.rows.length - nearEnd || ed.rows.at(-1)?.orig === null) return;
+    if (ed.more && !ed.busy && txOpen !== false) ed.fetchMore();
+  };
+
   const shown = useMemo(() => ed.rows.map((r) => r.cur), [ed.rows]);
   const copying = useGridCopy({
     gridRef: gridApi,
@@ -107,12 +135,19 @@ export function DataGrid(props: DataGridProps) {
     shown,
     complete: !ed.more,
     all: ed.readAll,
+    onPaste: readOnly ? undefined : actions.paste,
     more: [
-      { label: 'Открыть как текст…', onClick: openFocused },
+      { label: 'Открыть…', onClick: openFocused },
       ...(readOnly
         ? []
         : [
             { label: 'Записать NULL', onClick: setNull },
+            {
+              label: 'Дублировать строку',
+              onClick: () => {
+                actions.duplicate(selectedIds());
+              },
+            },
             { label: 'Удалить строки (повторно — вернуть)', danger: true, onClick: deleteRows },
           ]),
     ],
@@ -221,87 +256,23 @@ export function DataGrid(props: DataGridProps) {
 
   return (
     <div ref={root} className="query-grid data-grid">
-      <div className="toolbar data-toolbar">
-        {readOnly ? (
-          <span className="muted">{src?.readOnly ? `только чтение: ${src.readOnly}` : ''}</span>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                const id = ed.addRow();
-                requestAnimationFrame(() => {
-                  const node = gridApi.current?.getRowNode(id);
-                  if (node?.rowIndex != null) gridApi.current?.ensureIndexVisible(node.rowIndex);
-                });
-              }}
-            >
-              <Icon name="plus" />
-              Строка
-            </button>
-            <button
-              type="button"
-              title="Пометить выбранные строки на удаление (повторно — снять)"
-              onClick={deleteRows}
-            >
-              Удалить
-            </button>
-            <button type="button" title="Записать NULL в текущую ячейку" onClick={setNull}>
-              NULL
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          title="Открыть текущую ячейку в текстовом редакторе"
-          onClick={openFocused}
-        >
-          Текст…
-        </button>
-        {!readOnly && (
-          <>
-            <button
-              type="button"
-              className="primary"
-              disabled={ed.pending === 0 || ed.busy}
-              title={txOpen !== undefined ? 'Ctrl+Alt+C' : undefined}
-              onClick={() => {
-                if (prod) setConfirm(true);
-                else save();
-              }}
-            >
-              Сохранить{ed.pending > 0 ? ` (${String(ed.pending)})` : ''}
-            </button>
-            <button
-              type="button"
-              disabled={ed.pending === 0 || ed.busy}
-              title={
-                txOpen !== undefined
-                  ? 'Ctrl+Alt+R: отменить правки и завершить транзакцию'
-                  : undefined
-              }
-              onClick={ed.revert}
-            >
-              Отменить правки
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          disabled={ed.busy || ed.pending > 0}
-          onClick={onReload}
-          title="Перечитать"
-          aria-label="Перечитать"
-        >
-          <Icon name="refresh" />
-        </button>
-        {txOpen !== undefined && <ReadTx open={txOpen} busy={ed.busy} onEnd={ed.endTx} />}
-        {ed.status && (
-          <span className={ed.status.ok ? 'status-ok' : 'status-error'} title={ed.status.text}>
-            {ed.status.text}
-          </span>
-        )}
-      </div>
+      <DataToolbar
+        ed={ed}
+        readOnly={readOnly}
+        txOpen={txOpen}
+        onAdd={() => {
+          const id = ed.change([], [new Array<unknown>(columns.length).fill(undefined)]);
+          if (id !== undefined) showRow(id);
+        }}
+        onDelete={deleteRows}
+        onNull={setNull}
+        onOpen={openFocused}
+        onSave={() => {
+          if (prod) setConfirm(true);
+          else save();
+        }}
+        onReload={onReload}
+      />
       <div className="query-grid-body" {...copying.handlers}>
         <AgGridReact<DataRow>
           localeText={gridLocale}
@@ -340,44 +311,42 @@ export function DataGrid(props: DataGridProps) {
             if (e.data && !e.rowPinned && hasLines(e.data.cur[col])) openText(e.data, col);
           }}
           onColumnMoved={clear}
+          onViewportChanged={onScroll}
           onFirstDataRendered={fitOnFirstData}
           onGridReady={(e) => {
             gridApi.current = e.api;
           }}
           onSortChanged={(e) => {
             if (!onSort) return;
-            const keys = e.api
-              .getColumnState()
-              .filter((c) => c.sort)
-              .sort((a, b) => (a.sortIndex ?? 0) - (b.sortIndex ?? 0))
-              .map((c) => ({
-                column: columns[Number(c.colId)]?.name ?? '',
-                desc: c.sort === 'desc',
-              }));
-            onSort(keys);
+            onSort(
+              sortKeys(e.api).map((k) => ({
+                column: columns[Number(k.colId)]?.name ?? '',
+                desc: k.desc,
+              })),
+            );
           }}
         />
       </div>
-      <DataFooter ed={ed} txOpen={txOpen} totals={totals} count={count} copied={copying.status} />
-      {text && (
-        <TextDialog
+      <DataFooter
+        ed={ed}
+        txOpen={txOpen}
+        totals={totals}
+        count={count}
+        copied={copying.status}
+        exporter={exporter}
+      />
+      {cell && (
+        <CellDialog
           connId={connId}
           docId={docId}
-          target={text}
-          readOnly={
-            !editable(
-              ed.rows.find((r) => r.id === text.rowId),
-              text.col,
-            ) && !isBlobRef(text.value)
-              ? true
-              : readOnly || !src.columns[text.col]?.editable
-          }
+          target={cell}
+          edit={editOf(cell)}
           onApply={(v) => {
-            ed.setCell(text.rowId, text.col, v);
-            setText(undefined);
+            ed.setCell(cell.rowId, cell.col, v);
+            setCell(undefined);
           }}
           onClose={() => {
-            setText(undefined);
+            setCell(undefined);
           }}
         />
       )}

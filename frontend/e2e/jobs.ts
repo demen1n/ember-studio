@@ -216,7 +216,22 @@ export function installJobs(options: BackendOptions) {
           window.e2e.emit('export:progress', { connId, docId, rows: 1500 });
         }, 50);
       }),
+    RelationDetails: (_conn: string, kind: string, name: string) => ({
+      kind,
+      name,
+      description: kind === 'view' ? 'Товары в наличии' : '',
+      fields: kind === 'view' ? [{ position: 1, name: 'PRICE', type: 'NUMERIC(15, 2)' }] : [],
+      keys: [],
+      indices: [],
+      triggers: [],
+    }),
+    Dependencies: () => ({
+      uses: [],
+      usedBy: [{ kind: 'procedure', name: 'P_RECALC', fields: ['ID', 'PRICE'], known: true }],
+    }),
     CancelConnect: () => null,
+    BlobImage: () => 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+    PickBlobFile: () => ({ token: 'f1', name: 'logo.png', size: 2048 }),
     Cancel: () => {
       stop?.();
       return null;

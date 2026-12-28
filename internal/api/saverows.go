@@ -35,6 +35,7 @@ type RowEdit struct {
 	Key    []ColumnValue `json:"key"`
 	Values []ColumnValue `json:"values"`
 	Was    []CellValue   `json:"was"`
+	Files  []FileValue   `json:"files,omitempty"` // binary BLOBs among the values
 }
 
 // RowConflict is an edit of a row that somebody changed after it was read.
@@ -92,6 +93,10 @@ func (a *App) SaveRows(connID, docID, table string, edits []RowEdit, commit bool
 	d, tab := sess.doc(docID)
 	stmts := make([]editStmt, len(edits))
 	for i, e := range edits {
+		e, err = sess.readPicked(e)
+		if err != nil {
+			return SaveResult{Failed: i, Error: sqlError(err, "", false), Conflicts: []RowConflict{}, Tx: d.State()}, nil
+		}
 		stmts[i], err = editSQL(table, octets, e)
 		if err != nil && !errors.Is(err, errNotBytes) {
 			return SaveResult{}, fmt.Errorf("edit %d: %w", i, err)
@@ -321,16 +326,16 @@ func editSQL(table string, octets octetColumns, e RowEdit) (editStmt, error) {
 	t := fbtypes.QuoteIdent(table)
 	switch e.Op {
 	case "update":
-		if len(e.Values) == 0 {
+		vals, err := octets.set(e)
+		if err != nil {
+			return st, err
+		}
+		if len(vals) == 0 {
 			return st, fmt.Errorf("nothing to update: %w", ErrBadEdit)
 		}
-		sets := make([]string, 0, len(e.Values))
-		for _, c := range e.Values {
-			v, err := octets.param(c)
-			if err != nil {
-				return st, err
-			}
-			sets = append(sets, fbtypes.QuoteIdent(c.Column)+" = "+st.arg(v))
+		sets := make([]string, len(vals))
+		for i, c := range vals {
+			sets[i] = fbtypes.QuoteIdent(c.column) + " = " + st.arg(c.value)
 		}
 		w, err := where()
 		st.sql = "UPDATE " + t + " SET " + strings.Join(sets, ", ") + w
@@ -342,18 +347,18 @@ func editSQL(table string, octets octetColumns, e RowEdit) (editStmt, error) {
 		st.returning(e)
 		return st, err
 	case "insert":
-		if len(e.Values) == 0 {
+		vals, err := octets.set(e)
+		if err != nil {
+			return st, err
+		}
+		if len(vals) == 0 {
 			st.sql = "INSERT INTO " + t + " DEFAULT VALUES"
 			return st, nil
 		}
-		cols := make([]string, len(e.Values))
-		marks := make([]string, len(e.Values))
-		for i, c := range e.Values {
-			v, err := octets.param(c)
-			if err != nil {
-				return st, err
-			}
-			cols[i], marks[i] = c.Column, st.arg(v)
+		cols := make([]string, len(vals))
+		marks := make([]string, len(vals))
+		for i, c := range vals {
+			cols[i], marks[i] = c.column, st.arg(c.value)
 		}
 		st.sql = "INSERT INTO " + t + " (" + quoteNames(cols) + ") VALUES (" + strings.Join(marks, ", ") + ")"
 		return st, nil

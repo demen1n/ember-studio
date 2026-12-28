@@ -356,6 +356,7 @@ export namespace api {
 	    field: string;
 	    editable: boolean;
 	    key: boolean;
+	    binary: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new DataColumn(source);
@@ -366,6 +367,7 @@ export namespace api {
 	        this.field = source["field"];
 	        this.editable = source["editable"];
 	        this.key = source["key"];
+	        this.binary = source["binary"];
 	    }
 	}
 	export class LookupColumn {
@@ -877,6 +879,20 @@ export namespace api {
 	        this.description = source["description"];
 	    }
 	}
+	export class FileValue {
+	    column: string;
+	    token: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileValue(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.column = source["column"];
+	        this.token = source["token"];
+	    }
+	}
 	export class FilterCond {
 	    or: boolean;
 	    column: string;
@@ -1289,6 +1305,22 @@ export namespace api {
 		}
 	}
 	
+	export class PickedFile {
+	    token: string;
+	    name: string;
+	    size: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PickedFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.token = source["token"];
+	        this.name = source["name"];
+	        this.size = source["size"];
+	    }
+	}
 	export class PlanResult {
 	    plan: string;
 	    error?: SQLError;
@@ -1564,6 +1596,7 @@ export namespace api {
 	    key: ColumnValue[];
 	    values: ColumnValue[];
 	    was: CellValue[];
+	    files?: FileValue[];
 	
 	    static createFrom(source: any = {}) {
 	        return new RowEdit(source);
@@ -1575,6 +1608,7 @@ export namespace api {
 	        this.key = this.convertValues(source["key"], ColumnValue);
 	        this.values = this.convertValues(source["values"], ColumnValue);
 	        this.was = this.convertValues(source["was"], CellValue);
+	        this.files = this.convertValues(source["files"], FileValue);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -29,7 +29,7 @@ binary, so it is meant to work offline.
 - Snippets of your own in the completion list, and formatting of queries.
 - Query plan, and an analysis of the last statement: time, pages and records
   by table.
-- Results with a filter by column, exact totals, editing in place, values
+- Results with a filter and an order by column, exact totals, editing in place, values
   picked from the referenced table (F4), and export to CSV and XLSX.
 - Privileges on tables, views and routines, as a list and as GRANT statements.
 - Comparison of two results, also of different databases: rows added, removed
@@ -43,6 +43,8 @@ binary, so it is meant to work offline.
 - Columns, keys, indexes, CHECK constraints and IDENTITY. The editor builds an
   ALTER script and blocks, with a reason, the changes Firebird cannot make.
 - Data in a grid with a filter and totals; edits are saved in one transaction.
+  Ranges are pasted from a spreadsheet, files are loaded into BLOBs, pictures
+  are shown, everything filtered is exported to CSV and XLSX.
 - Import from CSV, XLSX, DBF, fixed-width text and the clipboard: encoding
   detection, column mapping, UPDATE OR INSERT and a dry run.
 

@@ -34,6 +34,8 @@ interface GridCopyOptions<T> {
   // all reads the rest first; undefined when it could not.
   all: () => Promise<Row[] | undefined>;
   more?: MenuItem[]; // of the menu of a cell
+  // Ctrl+V over the chosen cells; order has the columns as on the screen.
+  onPaste?: (box: Box, order: number[]) => void;
 }
 
 interface Menu {
@@ -52,7 +54,7 @@ const isInput = (el: Element) => !!el.closest('input, select, textarea');
 // Ctrl+C, Ctrl+Shift+C with names of columns, Ctrl+A for all, and a menu.
 // The handlers go on an element around the grid, before those of the grid.
 export function useGridCopy<T>(o: GridCopyOptions<T>) {
-  const { gridRef, columns, shown, complete, all, more } = o;
+  const { gridRef, columns, shown, complete, all, more, onPaste } = o;
   const range = useRef<CellRange>(undefined);
   const focusBefore = useRef<CellPos>(undefined); // of a press of the mouse
   const dragFrom = useRef<CellRange>(undefined);
@@ -187,6 +189,11 @@ export function useGridCopy<T>(o: GridCopyOptions<T>) {
   };
   const everything = (): Box => boxOf(wholeRows(0, Infinity));
 
+  const pasteHere = () => {
+    const box = chosenBox();
+    if (box) onPaste?.(box, order().map(Number));
+  };
+
   // The grid moves the focus on this event, before the mouse is down.
   const onPointerDownCapture = () => {
     focusBefore.current = focused();
@@ -238,6 +245,12 @@ export function useGridCopy<T>(o: GridCopyOptions<T>) {
     if (ctrl && (e.code === 'KeyC' || e.code === 'Insert')) {
       take();
       copy(chosenBox(), e.shiftKey);
+      return;
+    }
+    const paste = ctrl ? e.code === 'KeyV' && !e.shiftKey : e.shiftKey && e.code === 'Insert';
+    if (onPaste && paste) {
+      take();
+      pasteHere();
       return;
     }
     if (ctrl && e.code === 'KeyA') {
@@ -318,6 +331,7 @@ export function useGridCopy<T>(o: GridCopyOptions<T>) {
         choose(wholeRows(0, Infinity));
       },
     });
+    if (onPaste) items.push({ label: 'Вставить', hint: 'Ctrl+V', onClick: pasteHere });
     (more ?? []).forEach((it, i) => items.push({ ...it, divider: i === 0 || it.divider }));
     return items.map((it) => ({ ...it, onClick: act(it.onClick) }));
   };

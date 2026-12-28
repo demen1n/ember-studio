@@ -7,8 +7,8 @@ import { errorText } from '../../shared/errors';
 import { Splitter } from '../../shared/Splitter';
 import { useStoredSize } from '../../shared/useStoredSize';
 import { EditableResult } from '../data-editor/EditableResult';
-import { BlobViewer } from '../results/BlobViewer';
-import type { BlobRef } from '../results/blob';
+import type { BlobRef, FileRef } from '../results/blob';
+import { CellDialog, type CellTarget } from '../results/CellDialog';
 import { QueryGrid } from '../results/QueryGrid';
 import type { Page } from '../results/useResultBuffer';
 import { type Summary, summaryLine } from './summary';
@@ -79,12 +79,17 @@ export function ResultPanel({
 }: ResultPanelProps) {
   const [editing, setEditing] = useState<{ key: number; src: api.DataSource }>();
   const edit = editing && result && editing.key === result.key ? editing : undefined;
-  const [blob, setBlob] = useState<{ row: number; col: number; ref: BlobRef }>();
+  const [blob, setBlob] = useState<CellTarget>();
   const [gridError, setGridError] = useState('');
 
-  const onBlob = useCallback((row: number, col: number, ref: BlobRef) => {
-    setBlob({ row, col, ref });
-  }, []);
+  const names = result?.columns;
+  const onBlob = useCallback(
+    (row: number, col: number, value: BlobRef | FileRef) => {
+      const title = `${names?.[col]?.name ?? ''}, строка ${String(row + 1)}`;
+      setBlob({ row, col, title, value });
+    },
+    [names],
+  );
   const pageFetch = useCallback(
     async (n: number): Promise<Page> => {
       const p = await fetch(n);
@@ -234,12 +239,10 @@ export function ResultPanel({
         </div>
         {!(grid && tab === 'result') && <div className="status-line">{status}</div>}
         {blob && (
-          <BlobViewer
+          <CellDialog
             connId={connId}
             docId={docId}
-            row={blob.row}
-            col={blob.col}
-            blob={blob.ref}
+            target={blob}
             onClose={() => {
               setBlob(undefined);
             }}
