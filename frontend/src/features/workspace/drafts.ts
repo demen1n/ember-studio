@@ -57,6 +57,7 @@ function draftFields(d: Doc): Partial<config.Draft> | undefined {
       };
     }
     case 'import':
+    case 'debug': // its session ends with the program
       return undefined;
     default:
       return { type: d.type };

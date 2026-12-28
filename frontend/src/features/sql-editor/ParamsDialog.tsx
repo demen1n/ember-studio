@@ -8,12 +8,20 @@ interface ParamsDialogProps {
   names: string[];
   initial: ParamValues;
   hints: api.ParamHint[];
+  submit?: string; // the button
   onSubmit: (values: ParamValues) => void;
   onCancel: () => void;
 }
 
 // ParamsDialog asks for :name and ? values; NULL is a separate switch.
-export function ParamsDialog({ names, initial, hints, onSubmit, onCancel }: ParamsDialogProps) {
+export function ParamsDialog({
+  names,
+  initial,
+  hints,
+  submit: action = 'Выполнить',
+  onSubmit,
+  onCancel,
+}: ParamsDialogProps) {
   const [values, setValues] = useState<ParamValues>(() => startValues(names, initial, hints));
 
   const set = (name: string, v: string | null) => {
@@ -64,7 +72,7 @@ export function ParamsDialog({ names, initial, hints, onSubmit, onCancel }: Para
             Отмена
           </button>
           <button type="submit" className="primary">
-            Выполнить
+            {action}
           </button>
         </div>
       </form>

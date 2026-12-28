@@ -37,6 +37,7 @@ export function CloseDialogs({ closing, docs }: CloseDialogsProps) {
         <StopScriptDialog
           title={docTitle(stopping)}
           query={closing.stoppingQuery}
+          debugging={stopping.type === 'debug'}
           onStop={closing.acceptStop}
           onCancel={closing.cancelStop}
         />

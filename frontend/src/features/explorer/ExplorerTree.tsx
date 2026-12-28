@@ -13,6 +13,7 @@ export interface ExplorerActions {
   openData: (kind: string, name: string) => void;
   importData: (kind: string, name: string) => void; // load a file into a table
   runProcedure: (name: string) => void; // opens its call
+  debugProcedure: (name: string) => void;
   switchObject: (kind: string, name: string, on: boolean) => void; // a trigger, an index
   statistics: (kind: 'index' | 'table', name: string) => void; // '' for the database
   createScript: (kind: string, name: string) => void;
@@ -118,6 +119,12 @@ export function ExplorerTree(props: ExplorerTreeProps) {
               label: 'Выполнить…',
               onClick: () => {
                 actions.runProcedure(it.name);
+              },
+            },
+            {
+              label: 'Отладить',
+              onClick: () => {
+                actions.debugProcedure(it.name);
               },
             },
           ]

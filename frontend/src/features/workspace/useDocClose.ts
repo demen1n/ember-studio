@@ -1,6 +1,6 @@
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
-import { AbortDoc, CloseDoc } from '../../wailsjs/go/api/App';
+import { AbortDoc, CloseDoc, DebugEnd } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
 import { runsIn } from '../script-runner/runs';
 import { scriptRuns } from '../script-runner/scriptRuns';
@@ -44,7 +44,11 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
   const finish = useCallback(
     (id: string, commit: boolean) => {
       // A rollback stops the running statement; when it cannot, the tab stays.
-      (commit ? CloseDoc(connId, id, true) : AbortDoc(connId, id)).then(
+      const end = () => {
+        if (docs.find((d) => d.id === id)?.type === 'debug') return DebugEnd(connId, id, false);
+        return commit ? CloseDoc(connId, id, true) : AbortDoc(connId, id);
+      };
+      end().then(
         () => {
           setAsking(undefined);
           setError('');
@@ -58,7 +62,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
         },
       );
     },
-    [connId, close],
+    [connId, docs, close],
   );
 
   // proceed closes a tab whose script, if any, may be stopped. No statement
@@ -66,6 +70,10 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
   const proceed = useCallback(
     (id: string) => {
       const doc = docs.find((d) => d.id === id);
+      if (doc?.type === 'debug') {
+        finish(id, false); // a rollback is what the debugger ends with
+        return;
+      }
       if (doc?.type !== 'sql') {
         if (edited[id]) setAsking(id);
         else drop(id);

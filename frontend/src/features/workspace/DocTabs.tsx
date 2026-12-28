@@ -31,6 +31,7 @@ const icons = {
   compare: 'compare',
   monitor: 'activity',
   validity: 'exception',
+  debug: 'procedure',
 } as const;
 
 function docIcon(d: Doc): IconName {
