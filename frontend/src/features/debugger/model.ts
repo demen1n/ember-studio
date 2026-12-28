@@ -47,10 +47,10 @@ export function notes(s: dbg.State): Note[] {
       kind: 'info',
       text: s.handled
         ? 'Вокруг есть WHEN … DO. На сервере он мог бы обработать эту ошибку, но отладчик обработчики пока не выполняет.'
-        : 'Процедура закончилась бы этой ошибкой, и сервер отменил бы её изменения. Их можно только откатить.',
+        : 'На сервере выполнение закончилось бы этой ошибкой, и он отменил бы изменения. Их можно только откатить.',
     });
   }
-  if (s.status === 'finished') out.push({ kind: 'info', text: 'Процедура выполнена до конца.' });
+  if (s.status === 'finished') out.push({ kind: 'info', text: 'Выполнено до конца.' });
   if (s.interrupted) out.push({ kind: 'info', text: 'Прервано. Можно продолжить с этого места.' });
   if (s.refusal) out.push({ kind: 'warn', text: `${s.refusal} Дальше этого места пройти нельзя.` });
   if (s.lasting) out.push({ kind: 'warn', text: s.lasting });

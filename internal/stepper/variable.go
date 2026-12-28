@@ -1,8 +1,10 @@
 package stepper
 
 import (
+	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/demen1n/ember-studio/internal/psql"
@@ -20,6 +22,7 @@ const (
 type variable struct {
 	role string
 	name string // as Name gives it
+	arg  string // of a parameter: what its value is called in the arguments of Start
 	sql  string // the name as the source has it
 	typ  string // the type as the source has it
 	// plain is the type without the constraints and the default of its
@@ -38,7 +41,7 @@ type variable struct {
 func newVariable(src, role string, d *psql.Variable) *variable {
 	typ := d.Type.Of(src)
 	v := &variable{
-		role: role, name: d.Name.Name, sql: d.Name.Of(src), typ: typ,
+		role: role, name: d.Name.Name, arg: d.Name.Name, sql: d.Name.Of(src), typ: typ,
 		plain: typ, full: typ, deflt: d.Default.Of(src), domain: isDomain(typ),
 	}
 	if v.domain {
@@ -53,6 +56,30 @@ func newVariable(src, role string, d *psql.Variable) *variable {
 		v.full += collate
 	}
 	return v
+}
+
+// bindInputs tells the parameters of an EXECUTE BLOCK what they are given:
+// NAME for :name, "1", "2"... for ?, as sqlparse.Prepare calls them. Two of
+// them may share a :name.
+func bindInputs(vars []*variable) error {
+	marks := 0
+	for _, v := range vars {
+		if v.role != RoleIn {
+			continue
+		}
+		toks := significant(v.deflt)
+		switch {
+		case len(toks) == 1 && toks[0].Kind == sqlparse.Placeholder:
+			marks++
+			v.arg = strconv.Itoa(marks)
+		case len(toks) == 1 && toks[0].Kind == sqlparse.NamedParam:
+			v.arg = strings.ToUpper(toks[0].Text[1:])
+		default:
+			return fmt.Errorf("параметру %s блока нужно значение: = ? или = :имя", v.name)
+		}
+		v.deflt = "" // it is no expression of the server
+	}
+	return nil
 }
 
 // set stores a value from the server.

@@ -45,8 +45,9 @@ export type ScriptDoc = {
 // ImportDoc is the wizard that loads a file into a table; it asks for the
 // table when there is none yet.
 export type ImportDoc = { id: string; type: 'import'; table: string };
-// DebugDoc steps through a procedure, one tab for each.
-export type DebugDoc = { id: string; type: 'debug'; name: string };
+// DebugDoc steps through a procedure, one tab for each, or through block: the
+// text of an EXECUTE BLOCK, which has no name.
+export type DebugDoc = { id: string; type: 'debug'; name: string; block?: string };
 // SingleDoc is a tool with one tab per connection: the metadata search, the
 // comparison with another database, the monitoring.
 export type SingleDoc = { id: string; type: 'search' | 'compare' | 'monitor' | 'validity' };
@@ -75,7 +76,7 @@ const singleTitles: Record<SingleDoc['type'], string> = {
 export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
   if (d.type === 'import') return d.table || 'Импорт';
-  if (d.type === 'debug') return `Отладка: ${d.name}`;
+  if (d.type === 'debug') return `Отладка: ${d.name || 'EXECUTE BLOCK'}`;
   if (d.type !== 'object') return singleTitles[d.type];
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
@@ -182,17 +183,24 @@ export function useDocs(profileId: string) {
   );
 
   const openDebug = useCallback(
-    (name: string) => {
-      const found = docs.find((d) => d.type === 'debug' && d.name === name);
+    (name: string, block?: string) => {
+      const found = docs.find((d) => d.type === 'debug' && d.name === name && d.block === block);
       if (found) {
         setActiveId(found.id);
         return;
       }
-      const doc: DebugDoc = { id: nextId(), type: 'debug', name };
+      const doc: DebugDoc = { id: nextId(), type: 'debug', name, block };
       setDocs((list) => [...list, doc]);
       setActiveId(doc.id);
     },
     [docs],
+  );
+
+  const openDebugBlock = useCallback(
+    (block: string) => {
+      openDebug('', block);
+    },
+    [openDebug],
   );
 
   // setImportTable gives an import tab its table; a tab that this table has
@@ -283,6 +291,7 @@ export function useDocs(profileId: string) {
     openSql,
     openImport,
     openDebug,
+    openDebugBlock,
     setImportTable,
     openSearch,
     openTool: openSingle,

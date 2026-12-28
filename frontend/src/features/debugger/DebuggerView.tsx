@@ -19,19 +19,20 @@ interface DebuggerViewProps {
   connId: string;
   docId: string;
   name: string;
+  block?: string; // the text of an EXECUTE BLOCK, in place of the name
   prod: boolean;
   readOnly: boolean;
   onBusy: (docId: string, busy: boolean) => void;
   onOpenObject: (kind: string, name: string) => void;
 }
 
-// DebuggerView steps through a procedure.
+// DebuggerView steps through a procedure or an EXECUTE BLOCK.
 export function DebuggerView(props: DebuggerViewProps) {
-  const { connId, docId, name, prod, readOnly, onBusy, onOpenObject } = props;
+  const { connId, docId, name, block = '', prod, readOnly, onBusy, onOpenObject } = props;
   const [busyOf] = useState(() => (b: boolean) => {
     onBusy(docId, b);
   });
-  const d = useDebugger(connId, docId, name, busyOf);
+  const d = useDebugger(connId, docId, name, block, busyOf);
   const [asking, setAsking] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [last, setLast] = useState<ParamValues>({});
@@ -137,7 +138,7 @@ export function DebuggerView(props: DebuggerViewProps) {
           <button
             type="button"
             disabled={busy}
-            title="Сохранить изменения процедуры"
+            title="Сохранить изменения в базе"
             onClick={() => {
               setCommitting(true);
             }}
@@ -200,7 +201,7 @@ export function DebuggerView(props: DebuggerViewProps) {
               )}
             </>
           ) : (
-            <Limits />
+            <Limits block={block !== ''} />
           )}
         </div>
       </div>
@@ -237,7 +238,7 @@ export function DebuggerView(props: DebuggerViewProps) {
 }
 
 // Limits tell how a run under the debugger differs from one on the server.
-function Limits() {
+function Limits({ block }: { block: boolean }) {
   return (
     <div className="debug-limits">
       <p>
@@ -247,18 +248,26 @@ function Limits() {
       <p>Что важно знать:</p>
       <ul>
         <li>
-          Процедура действительно меняет данные, но в отдельной транзакции. Без Commit всё
-          откатывается, а до этого строки остаются заблокированными.
+          {block ? 'Блок' : 'Процедура'} действительно меняет данные, но в отдельной транзакции. Без
+          Commit всё откатывается, а до этого строки остаются заблокированными.
         </li>
         <li>
           Генераторы не возвращаются. Автономные транзакции внутри вызванных процедур и триггеров
           тоже не отменить.
         </li>
         <li>Вызванные процедуры, функции и триггеры сервер выполняет целиком, за один шаг.</li>
-        <li>
-          Операторы идут с вашими правами, а не с правами процедуры. Поэтому с SQL SECURITY DEFINER
-          и правами, выданными самой процедуре, результат может отличаться.
-        </li>
+        {block ? (
+          <li>
+            Это копия текста: правки в редакторе на неё не влияют. Незакоммиченных изменений
+            редактора блок не видит, а на строках, которые они затронули, возможен конфликт
+            блокировок.
+          </li>
+        ) : (
+          <li>
+            Операторы идут с вашими правами, а не с правами процедуры. Поэтому с SQL SECURITY
+            DEFINER и правами, выданными самой процедуре, результат может отличаться.
+          </li>
+        )}
         <li>Обработчики WHEN … DO пока не выполняются: на ошибке отладка заканчивается.</li>
       </ul>
     </div>

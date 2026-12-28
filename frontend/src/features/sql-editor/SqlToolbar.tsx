@@ -14,6 +14,7 @@ interface SqlToolbarProps {
   onCommit: () => void;
   onRollback: () => void;
   onPrepare: () => void;
+  onDebug: () => void;
 }
 
 // SqlToolbar has what acts on the text, at the left, and the transaction, at
@@ -60,6 +61,15 @@ export function SqlToolbar(p: SqlToolbarProps) {
       >
         <Icon name="script" />
         Скрипт
+      </button>
+      <button
+        type="button"
+        className="quiet"
+        onClick={p.onDebug}
+        title="Пройти EXECUTE BLOCK под курсором или выделенный по шагам, в отдельной транзакции"
+      >
+        <Icon name="debug" />
+        Отладить
       </button>
       <span className="grow" />
       <TxControl

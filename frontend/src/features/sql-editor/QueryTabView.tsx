@@ -40,6 +40,7 @@ interface QueryTabViewProps {
   onRunning: (tabId: string, running: boolean) => void;
   onAutorunDone: () => void;
   onOpenObject: (kind: string, name: string) => void;
+  onDebugBlock: (sql: string) => void; // steps through an EXECUTE BLOCK
 }
 
 interface ParamsRequest {
@@ -70,6 +71,7 @@ export function QueryTabView({
   onRunning,
   onAutorunDone,
   onOpenObject,
+  onDebugBlock,
 }: QueryTabViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const editor = useRef<CodeEditor>(undefined);
@@ -187,6 +189,15 @@ export function QueryTabView({
     void atCursor(editor.current);
   }, [atCursor, busy, runs]);
 
+  const debug = () => {
+    if (!editor.current) return;
+    void runner.planDebug(editor.current).then((sql) => {
+      if (sql === undefined)
+        showTab('result'); // says why
+      else onDebugBlock(sql);
+    });
+  };
+
   // "Open data" tabs run their query once the editor is ready.
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -244,6 +255,7 @@ export function QueryTabView({
           endTx(false);
         }}
         onPrepare={prepare}
+        onDebug={debug}
       />
       <div className="sql-doc-body">
         <div className="sql-doc-main">

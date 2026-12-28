@@ -7,6 +7,7 @@ import {
   Export,
   Fetch,
   ParamHints,
+  PlanDebug,
   PlanRun,
   Rollback,
 } from '../../wailsjs/go/api/App';
@@ -148,6 +149,22 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     [runOnce],
   );
 
+  // planDebug returns the EXECUTE BLOCK at the cursor or selected, if it can
+  // be debugged; else the message says why.
+  const planDebug = useCallback(async (editor: CodeEditor) => {
+    const sel = selectionOffsets(editor);
+    clearMarkers(editor);
+    try {
+      const plan = await PlanDebug(sel.text, sel.cursor, sel.start, sel.end);
+      setMessage(plan.error);
+      if (!plan.error) return plan.sql;
+      if (plan.sql) markError(editor, plan.start, plan.error);
+    } catch (e) {
+      setMessage(errorText(e));
+    }
+    return undefined;
+  }, []);
+
   const endTx = useCallback(
     async (commit: boolean) => {
       try {
@@ -237,6 +254,7 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
     setTx,
     lastSql,
     run,
+    planDebug,
     endTx,
     clearData,
     closeCursor,

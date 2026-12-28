@@ -262,6 +262,7 @@ export function Workspace(props: WorkspaceProps) {
                             onTx={closing.onTx}
                             onBusy={closing.onBusy}
                             onOpenObject={docs.openObject}
+                            onDebugBlock={docs.openDebugBlock}
                           />
                         )}
                         {d.type === 'script' && (
@@ -341,6 +342,7 @@ export function Workspace(props: WorkspaceProps) {
                             connId={connection.id}
                             docId={d.id}
                             name={d.name}
+                            block={d.block}
                             prod={env === 'prod'}
                             readOnly={connection.readOnly}
                             onBusy={closing.onBusy}

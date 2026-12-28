@@ -72,8 +72,18 @@ export function installJobs(options: BackendOptions) {
     };
   };
   window.e2eJobs = {
+    PlanDebug: (text: string) => {
+      const block = text.startsWith('execute block');
+      return {
+        sql: block ? text : '',
+        start: 0,
+        end: text.length,
+        params: [],
+        error: block ? '' : 'из редактора SQL отлаживается только EXECUTE BLOCK',
+      };
+    },
     DebugOpen: () => program,
-    DebugStart: (_conn: string, _doc: string, _name: string, params: { ID: string }) => {
+    DebugStart: (_conn: string, _doc: string, _target: unknown, params: { ID: string }) => {
       line = 4;
       id = Number(params.ID);
       return { program, state: debugState(0) };

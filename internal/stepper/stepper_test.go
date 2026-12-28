@@ -14,8 +14,9 @@ import (
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	tests := []struct{ name, src, err string }{
-		{"a function", "create function f returns integer as begin return 1; end", errProcedure.Error()},
-		{"no body", "create procedure p external name 'a!b' engine java", errProcedure.Error()},
+		{"a function", "create function f returns integer as begin return 1; end", errKind.Error()},
+		{"no body", "create procedure p external name 'a!b' engine java", errKind.Error()},
+		{"a block parameter without a value", "execute block (a integer) as begin end", "параметру A блока нужно значение"},
 		{"unknown statement", "create procedure p as\nbegin\n  frobnicate;\nend", "строка 3, столбец 3: "},
 	}
 	for _, tt := range tests {
@@ -25,6 +26,19 @@ func TestLoad(t *testing.T) {
 			require.ErrorContains(t, err, tt.err)
 		})
 	}
+}
+
+func TestParams(t *testing.T) {
+	t.Parallel()
+	p, err := Load(`execute block (a integer = ?, "b" d_id not null = :x, c date = :X, d type of column t.a = ?) as begin end`)
+	require.NoError(t, err)
+	assert.True(t, p.IsBlock())
+	assert.Equal(t, []Param{
+		{Arg: "1", Name: "A", Type: "integer"},
+		{Arg: "X", Name: "b", Type: "d_id NOT NULL"},
+		{Arg: "X", Name: "C", Type: "date"},
+		{Arg: "2", Name: "D", Type: "type of column t.a"},
+	}, p.Params())
 }
 
 func TestBlockText(t *testing.T) {

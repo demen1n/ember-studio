@@ -10,6 +10,12 @@ const paths = {
   ),
   stop: <rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" />,
   prepare: <path d="M2.5 4h7M2.5 8h4M2.5 12h4M9 10.8l2 2 3.5-4.3" />,
+  debug: (
+    <>
+      <path d="M2.8 8.5a4.7 4.7 0 0 1 9-1.8M12.5 3.2v3.9H8.6" />
+      <circle cx="7.6" cy="12" r="1.4" fill="currentColor" />
+    </>
+  ),
   commit: <path d="M3 8.5l3.3 3.3L13 4.8" />,
   rollback: <path d="M5.8 3L3 5.8l2.8 2.8M3.3 5.8h5.9a3.6 3.6 0 0 1 0 7.2H6" />,
   download: <path d="M8 2.5v7.3M5 7l3 3 3-3M3 13.2h10" />,

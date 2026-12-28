@@ -40,15 +40,15 @@ end`,
 			return len(res.Result.Rows)
 		}
 
-		p, err := app.DebugOpen(conn.ID, "P_RUN")
+		p, err := app.DebugOpen(conn.ID, DebugTarget{Procedure: "P_RUN"})
 		require.NoError(t, err)
 		require.Len(t, p.Params, 2, "the date is left to the server")
 		assert.Equal(t, []string{"N", "Y"}, p.Outputs)
 
 		params := map[string]*string{"ID": ptr("2"), "K": ptr("3")}
-		_, err = app.DebugStart(conn.ID, "d1", "P_RUN", map[string]*string{"ID": ptr("two"), "K": nil})
+		_, err = app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, map[string]*string{"ID": ptr("two"), "K": nil})
 		require.ErrorContains(t, err, "conversion error")
-		started, err := app.DebugStart(conn.ID, "d1", "P_RUN", params)
+		started, err := app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, params)
 		require.NoError(t, err)
 		assert.Equal(t, started.Program.Lines[0], started.State.At.Start.Line)
 		require.ErrorIs(t, app.DebugEnd(conn.ID, "d1", true), stepper.ErrNotDone)
@@ -59,7 +59,7 @@ end`,
 		assert.Zero(t, logged(), "nothing is committed by itself")
 
 		// A new start rolls the old one back; a commit keeps the work.
-		_, err = app.DebugStart(conn.ID, "d1", "P_RUN", params)
+		_, err = app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, params)
 		require.NoError(t, err)
 		_, err = app.DebugRun(conn.ID, "d1", stepper.Command{Mode: stepper.Continue})
 		require.NoError(t, err)
@@ -69,8 +69,21 @@ end`,
 		require.ErrorIs(t, err, errNoDebug)
 		require.NoError(t, app.DebugEnd(conn.ID, "d1", false))
 
+		// A block of the editor, with a :name of two parameters.
+		block := DebugTarget{Block: "execute block (a integer = :id, b bigint = :id, c integer = ?) returns (n integer) as\nbegin\n  n = a + b + c;\n  suspend;\nend"}
+		p, err = app.DebugOpen(conn.ID, block)
+		require.NoError(t, err)
+		assert.Equal(t, []ParamHint{{Param: "ID", Name: "A", Type: "integer"}, {Param: "1", Name: "C", Type: "integer"}}, p.Params)
+		_, err = app.DebugStart(conn.ID, "d3", block, map[string]*string{"ID": ptr("2"), "1": ptr("3")})
+		require.NoError(t, err)
+		st, err = app.DebugRun(conn.ID, "d3", stepper.Command{Mode: stepper.Continue})
+		require.NoError(t, err)
+		assert.Equal(t, [][]any{{int64(7)}}, st.Rows)
+		_, err = app.DebugOpen(conn.ID, DebugTarget{Block: "create procedure p as begin end"})
+		require.ErrorIs(t, err, errDebugOnlyBlock)
+
 		// Disconnecting ends one that runs.
-		_, err = app.DebugStart(conn.ID, "d2", "P_SPIN", nil)
+		_, err = app.DebugStart(conn.ID, "d2", DebugTarget{Procedure: "P_SPIN"}, nil)
 		require.NoError(t, err)
 		done := make(chan error, 1)
 		go func() {
