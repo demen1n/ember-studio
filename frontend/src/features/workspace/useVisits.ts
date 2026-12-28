@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 
 import type { Doc } from './useDocs';
 import { noVisits, stepped, visited, visitOf } from './visits';
+import { isModalOpen } from '../../shared/modals';
 
 // On a Mac Option with an arrow moves the cursor by a word.
 const mac = navigator.userAgent.includes('Macintosh');
@@ -37,7 +38,7 @@ export function useVisits(
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    if ((mac && inText(e.target)) || document.querySelector('.modal-backdrop')) return;
+    if ((mac && inText(e.target)) || isModalOpen()) return;
     e.preventDefault();
     e.stopPropagation();
     go(e.key === 'ArrowLeft' ? -1 : 1);
@@ -45,7 +46,7 @@ export function useVisits(
   const onMouse = useEffectEvent((e: MouseEvent) => {
     if (e.button !== 3 && e.button !== 4) return;
     e.preventDefault(); // the WebView would leave the page
-    if (e.type === 'mouseup' && !document.querySelector('.modal-backdrop')) {
+    if (e.type === 'mouseup' && !isModalOpen()) {
       go(e.button === 3 ? -1 : 1);
     }
   });

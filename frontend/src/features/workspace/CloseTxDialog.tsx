@@ -1,3 +1,5 @@
+import { Modal } from '../../shared/Modal';
+
 interface CloseTxDialogProps {
   title: string;
   message?: string;
@@ -16,24 +18,21 @@ export function CloseTxDialog({
   onCancel,
 }: CloseTxDialogProps) {
   return (
-    <div className="modal-backdrop">
-      <div className="modal">
-        <h2>Закрыть «{title}»?</h2>
-        <div>{message}</div>
-        {error && <div className="tree-error">{error}</div>}
-        <div className="actions">
-          <span className="grow" />
-          <button type="button" className="primary" onClick={onCommit}>
-            Commit
-          </button>
-          <button type="button" onClick={onRollback}>
-            Rollback
-          </button>
-          <button type="button" onClick={onCancel} autoFocus>
-            Отмена
-          </button>
-        </div>
+    <Modal title={<>Закрыть «{title}»?</>} alert onClose={onCancel}>
+      <div>{message}</div>
+      {error && <div className="tree-error">{error}</div>}
+      <div className="actions">
+        <span className="grow" />
+        <button type="button" className="primary" onClick={onCommit}>
+          Commit
+        </button>
+        <button type="button" onClick={onRollback}>
+          Rollback
+        </button>
+        <button type="button" onClick={onCancel} autoFocus>
+          Отмена
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

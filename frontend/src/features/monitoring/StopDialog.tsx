@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '../../shared/Modal';
 
 import { errorText } from '../../shared/errors';
 import { CancelStatement, DisconnectAttachment } from '../../wailsjs/go/api/App';
@@ -32,29 +33,32 @@ export function StopDialog({ connId, prod, target, onDone, onCancel }: StopDialo
     });
   };
   return (
-    <div className="modal-backdrop">
-      <div className="modal">
-        <h2>
+    <Modal
+      title={
+        <>
           {attachment ? 'Отключить от базы?' : 'Прервать запрос?'}
           {prod && ' (PROD)'}
-        </h2>
-        <div>{target.what}</div>
-        <div className="muted">
-          {attachment
-            ? 'Сервер закроет подключение и откатит его незавершённые транзакции.'
-            : 'Запрос завершится с ошибкой. Подключение и транзакция останутся.'}
-        </div>
-        {error && <div className="tree-error">{error}</div>}
-        <div className="actions">
-          <span className="grow" />
-          <button type="button" className="danger" disabled={busy} onClick={stop}>
-            {attachment ? 'Отключить' : 'Прервать'}
-          </button>
-          <button type="button" autoFocus onClick={onCancel}>
-            Отмена
-          </button>
-        </div>
+        </>
+      }
+      alert
+      onClose={onCancel}
+    >
+      <div>{target.what}</div>
+      <div className="muted">
+        {attachment
+          ? 'Сервер закроет подключение и откатит его незавершённые транзакции.'
+          : 'Запрос завершится с ошибкой. Подключение и транзакция останутся.'}
       </div>
-    </div>
+      {error && <div className="tree-error">{error}</div>}
+      <div className="actions">
+        <span className="grow" />
+        <button type="button" className="danger" disabled={busy} onClick={stop}>
+          {attachment ? 'Отключить' : 'Прервать'}
+        </button>
+        <button type="button" autoFocus onClick={onCancel}>
+          Отмена
+        </button>
+      </div>
+    </Modal>
   );
 }

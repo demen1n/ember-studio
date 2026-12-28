@@ -1,3 +1,5 @@
+import { Modal } from '../../shared/Modal';
+
 interface EndTxDialogProps {
   commit: boolean;
   prod: boolean;
@@ -10,39 +12,35 @@ interface EndTxDialogProps {
 // Escape cancels.
 export function EndTxDialog({ commit, prod, onConfirm, onCancel }: EndTxDialogProps) {
   return (
-    <div
-      className="modal-backdrop"
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return;
-        e.stopPropagation();
-        onCancel();
-      }}
-    >
-      <div className="modal">
-        <h2>
+    <Modal
+      title={
+        <>
           {commit ? 'Закоммитить изменения' : 'Откатить изменения'}
           {prod ? ' в PROD?' : '?'}
-        </h2>
-        <div>
-          {commit
-            ? 'Изменения всех вкладок этого редактора будут сохранены в базе, отменить это будет нельзя.'
-            : 'Незакоммиченные изменения всех вкладок этого редактора будут потеряны.'}
-        </div>
-        <div className="actions">
-          <span className="grow" />
-          <button
-            type="button"
-            className={prod || !commit ? 'danger' : 'primary'}
-            autoFocus
-            onClick={onConfirm}
-          >
-            {commit ? 'Commit' : 'Rollback'}
-          </button>
-          <button type="button" onClick={onCancel}>
-            Отмена
-          </button>
-        </div>
+        </>
+      }
+      alert
+      onClose={onCancel}
+    >
+      <div>
+        {commit
+          ? 'Изменения всех вкладок этого редактора будут сохранены в базе, отменить это будет нельзя.'
+          : 'Незакоммиченные изменения всех вкладок этого редактора будут потеряны.'}
       </div>
-    </div>
+      <div className="actions">
+        <span className="grow" />
+        <button
+          type="button"
+          className={prod || !commit ? 'danger' : 'primary'}
+          autoFocus
+          onClick={onConfirm}
+        >
+          {commit ? 'Commit' : 'Rollback'}
+        </button>
+        <button type="button" onClick={onCancel}>
+          Отмена
+        </button>
+      </div>
+    </Modal>
   );
 }

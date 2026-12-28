@@ -15,7 +15,7 @@ interface PaletteProps {
   start: string; // ">" for commands
   commands: Entry[];
   onOpenObject: (kind: string, name: string) => void;
-  onClose: (picked: boolean) => void;
+  onClose: () => void;
 }
 
 const maxShown = 100;
@@ -67,15 +67,16 @@ export function Palette({
 
   const pick = (e: Entry | undefined) => {
     if (!e) return;
-    onClose(true);
+    onClose();
     e.run();
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'ArrowDown') setChosen(Math.min(chosen + 1, Math.max(shown.length - 1, 0)));
     else if (e.key === 'ArrowUp') setChosen(Math.max(chosen - 1, 0));
     else if (e.key === 'Enter') pick(shown[chosen]);
-    else if (e.key === 'Escape') onClose(false);
-    else return;
+    else if (e.key === 'Escape') onClose();
+    // The field is all there is to focus: Tab stays in it.
+    else if (e.key !== 'Tab') return;
     e.preventDefault();
     e.stopPropagation();
   };
@@ -85,7 +86,7 @@ export function Palette({
     <div
       className="modal-backdrop palette-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose(false);
+        if (e.target === e.currentTarget) onClose();
       }}
     >
       <div className="modal palette" role="dialog" aria-label="Переход к объекту и команды">

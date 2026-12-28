@@ -1,8 +1,9 @@
-import { useState, type SubmitEvent } from 'react';
+import { useState } from 'react';
 
 import { TestConnection } from '../../wailsjs/go/api/App';
 import { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { Modal } from '../../shared/Modal';
 import { envs } from './env';
 import { TxFields } from './TxFields';
 
@@ -62,8 +63,7 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
     }
   }
 
-  async function submit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function submit() {
     setStatus({ kind: 'busy' });
     try {
       await onSave(form);
@@ -75,9 +75,13 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
   const busy = status.kind === 'busy';
 
   return (
-    <form className="profile-form" onSubmit={(e) => void submit(e)}>
-      <h2>{initial ? 'Подключение' : 'Новое подключение'}</h2>
-
+    <Modal
+      title={initial ? 'Подключение' : 'Новое подключение'}
+      className="profile-form"
+      keepsInput
+      onClose={busy ? undefined : onCancel}
+      onSubmit={() => void submit()}
+    >
       <label>
         Имя
         <input
@@ -216,6 +220,6 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
           Сохранить
         </button>
       </div>
-    </form>
+    </Modal>
   );
 }

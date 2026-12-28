@@ -38,12 +38,7 @@ export function ConnectionPicker(props: ConnectionPickerProps) {
   };
 
   return (
-    <section
-      className="picker"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose?.();
-      }}
-    >
+    <section className="picker">
       <div className="picker-head">
         <h1>{profiles.length > 0 ? 'Подключиться к базе' : 'Начните с подключения'}</h1>
         <span className="grow" />

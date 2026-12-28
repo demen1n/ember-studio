@@ -1,4 +1,5 @@
-import { useState, type SubmitEvent } from 'react';
+import { useState } from 'react';
+import { Modal } from '../../shared/Modal';
 
 import type { api } from '../../wailsjs/go/models';
 import { paramLabel, paramNote, startValues } from './params';
@@ -28,54 +29,54 @@ export function ParamsDialog({
     setValues((old) => ({ ...old, [name]: v }));
   };
 
-  function submit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    onSubmit(values);
-  }
-
   return (
-    <div className="modal-backdrop">
-      <form className="modal params-dialog" onSubmit={submit}>
-        <h2>Параметры</h2>
-        {names.map((n, i) => {
-          const v = values[n] ?? null;
-          const hint = hints.find((h) => h.param === n);
-          return (
-            <div key={n} className="param-row">
-              <label htmlFor={`param-${n}`}>{paramLabel(n, hint)}</label>
+    <Modal
+      title="Параметры"
+      className="params-dialog"
+      keepsInput
+      onClose={onCancel}
+      onSubmit={() => {
+        onSubmit(values);
+      }}
+    >
+      {names.map((n, i) => {
+        const v = values[n] ?? null;
+        const hint = hints.find((h) => h.param === n);
+        return (
+          <div key={n} className="param-row">
+            <label htmlFor={`param-${n}`}>{paramLabel(n, hint)}</label>
+            <input
+              id={`param-${n}`}
+              value={v ?? ''}
+              disabled={v === null}
+              autoFocus={i === 0}
+              onChange={(e) => {
+                set(n, e.target.value);
+              }}
+            />
+            <label className="null-switch">
               <input
-                id={`param-${n}`}
-                value={v ?? ''}
-                disabled={v === null}
-                autoFocus={i === 0}
+                type="checkbox"
+                checked={v === null}
                 onChange={(e) => {
-                  set(n, e.target.value);
+                  set(n, e.target.checked ? null : '');
                 }}
               />
-              <label className="null-switch">
-                <input
-                  type="checkbox"
-                  checked={v === null}
-                  onChange={(e) => {
-                    set(n, e.target.checked ? null : '');
-                  }}
-                />
-                NULL
-              </label>
-              {hint && <span className="param-type muted">{paramNote(hint)}</span>}
-            </div>
-          );
-        })}
-        <div className="actions">
-          <span className="grow" />
-          <button type="button" onClick={onCancel}>
-            Отмена
-          </button>
-          <button type="submit" className="primary">
-            {action}
-          </button>
-        </div>
-      </form>
-    </div>
+              NULL
+            </label>
+            {hint && <span className="param-type muted">{paramNote(hint)}</span>}
+          </div>
+        );
+      })}
+      <div className="actions">
+        <span className="grow" />
+        <button type="button" onClick={onCancel}>
+          Отмена
+        </button>
+        <button type="submit" className="primary">
+          {action}
+        </button>
+      </div>
+    </Modal>
   );
 }

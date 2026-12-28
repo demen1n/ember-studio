@@ -1,6 +1,7 @@
 import { type RefObject, useEffect } from 'react';
 
 import { type TxKey, txKey } from './txKeys';
+import { isModalOpen } from './modals';
 
 // useTxKeys handles Ctrl+Alt+C and Ctrl+Alt+R wherever the focus is, while
 // root is shown: in the text, the result, the tree or nowhere. An open
@@ -17,7 +18,7 @@ export function useTxKeys(
       if (!k) return;
       const el = root.current;
       if (!el || el.offsetParent === null) return; // another tab is shown
-      if (document.querySelector('.modal-backdrop')) return;
+      if (isModalOpen()) return;
       e.preventDefault();
       onKey(k);
     };
