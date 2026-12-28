@@ -74,7 +74,7 @@ func Start(ctx context.Context, conn query.Attacher, p *Program, lib Library, ar
 		return nil, err
 	}
 	srv := &txServer{ctx: s.ctx, tx: s.tx, stmts: map[string]*sql.Stmt{}}
-	s.m = &machine{frame: &frame{scope: names, name: p.name(), body: p.routine.Body}, sources: newSources(lib, p), srv: srv, suspend: s.suspended}
+	s.m = &machine{frame: &frame{scope: names, name: p.name(), body: p.routine.Body}, sources: newSources(lib, s.att.Major(), p), srv: srv, suspend: s.suspended}
 	if p.IsBlock() {
 		// The server has never seen it: a mistake further on is to show
 		// before anything runs.

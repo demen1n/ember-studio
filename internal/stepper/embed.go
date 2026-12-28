@@ -95,41 +95,92 @@ func (p *pack) called(toks []sqlparse.Token, i int, name string) (psql.Kind, boo
 	}
 }
 
-// embed returns declarations of private routines and of those they call.
-// The headers go apart, before everything: the routines may call each other.
+// text is a private routine as a local subroutine.
+type text struct {
+	head string // with the defaults
+	body string // from AS on
+	bare string // the whole without the defaults
+	need []member
+}
+
+// embed returns declarations of private routines and of those they call, each
+// after what it calls. Those that call each other need headers ahead, which
+// Firebird 3 does not have.
 func (p *pack) embed(need []member) (headers, bodies []string, err error) {
-	for i := 0; i < len(need); i++ {
-		m := need[i]
-		if slices.Contains(need[:i], m) {
-			continue
+	texts := map[member]*text{}
+	var order []member
+	open := map[member]bool{}
+	circle := false
+	var visit func(m member) error
+	visit = func(m member) error {
+		if texts[m] != nil {
+			circle = circle || open[m]
+			return nil
 		}
-		r := p.body.find(m.kind, m.name, true)
-		if r == nil || r.Body == nil {
-			return nil, nil, &refused{fmt.Sprintf("Приватную %s.%s отладчик выполнить не может: у неё нет тела на PSQL.", p.name, m.name)}
+		t, err := p.text(m)
+		if err != nil {
+			return err
 		}
-		for _, d := range r.Declarations {
-			if _, ok := d.(*psql.Routine); ok {
-				return nil, nil, &refused{fmt.Sprintf("В приватной %s.%s есть свои подпрограммы: целиком отладчик её выполнить не может, в неё можно только зайти.", p.name, m.name)}
+		texts[m], open[m] = t, true
+		for _, n := range t.need {
+			if n == m {
+				continue // it sees itself
+			}
+			if err := visit(n); err != nil {
+				return err
 			}
 		}
-		head, body := p.parts(r)
-		if d := p.body.find(m.kind, m.name, false); d != nil {
-			head = d.Of(p.body.src)
+		open[m] = false
+		order = append(order, m)
+		return nil
+	}
+	for _, m := range need {
+		if err := visit(m); err != nil {
+			return nil, nil, err
 		}
-		for _, text := range []*string{&head, &body} {
-			var more []member
-			*text, more = p.adapt("DECLARE "+*text, func(psql.Kind, string) bool { return false })
-			need = append(need, more...)
+	}
+	if circle && !p.ahead {
+		return nil, nil, &refused{fmt.Sprintf("Приватные подпрограммы пакета %s вызывают друг друга по кругу. На Firebird 3 отладчик не может выполнить их целиком.", p.name)}
+	}
+	for _, m := range order {
+		t := texts[m]
+		if circle {
+			headers = append(headers, t.head+";")
+			bodies = append(bodies, t.bare)
+			continue
 		}
-		headers = append(headers, strings.TrimSuffix(head, ";")+";")
-		bodies = append(bodies, body)
+		bodies = append(bodies, t.head+" "+t.body)
 	}
 	return headers, bodies, nil
 }
 
-// parts splits a routine into its header and the whole without defaults,
-// which only the first declaration may have.
-func (p *pack) parts(r *psql.Routine) (head, whole string) {
+func (p *pack) text(m member) (*text, error) {
+	r := p.body.find(m.kind, m.name, true)
+	if r == nil || r.Body == nil {
+		return nil, &refused{fmt.Sprintf("Приватную %s.%s отладчик выполнить не может: у неё нет тела на PSQL.", p.name, m.name)}
+	}
+	for _, d := range r.Declarations {
+		if _, ok := d.(*psql.Routine); ok {
+			return nil, &refused{fmt.Sprintf("В приватной %s.%s есть свои подпрограммы: целиком отладчик её выполнить не может, в неё можно только зайти.", p.name, m.name)}
+		}
+	}
+	t := &text{}
+	t.head, t.body, t.bare = p.parts(r)
+	if d := p.body.find(m.kind, m.name, false); d != nil {
+		t.head = strings.TrimSuffix(d.Of(p.body.src), ";")
+	}
+	t.head, t.bare = "DECLARE "+t.head, "DECLARE "+t.bare
+	for _, s := range []*string{&t.head, &t.body, &t.bare} {
+		var more []member
+		*s, more = p.adapt(*s, func(psql.Kind, string) bool { return false })
+		t.need = append(t.need, more...)
+	}
+	return t, nil
+}
+
+// parts splits a routine into its header and the body. bare is the whole
+// without defaults, which only the first declaration may have.
+func (p *pack) parts(r *psql.Routine) (head, body, bare string) {
 	src := p.body.src
 	toks := significant(r.Of(src))
 	depth, end := 0, len(r.Of(src))
@@ -143,8 +194,8 @@ func (p *pack) parts(r *psql.Routine) (head, whole string) {
 			end = min(end, t.Start)
 		}
 	}
-	head = strings.TrimSpace(r.Of(src)[:end])
-	whole = r.Of(src)
+	head, body = strings.TrimSpace(r.Of(src)[:end]), r.Of(src)[end:]
+	bare = r.Of(src)
 	for _, in := range slices.Backward(r.In) {
 		if in.Default.Empty() {
 			continue
@@ -155,7 +206,7 @@ func (p *pack) parts(r *psql.Routine) (head, whole string) {
 				from = t.Start
 			}
 		}
-		whole = whole[:from] + whole[to:]
+		bare = bare[:from] + bare[to:]
 	}
-	return head, whole
+	return head, body, bare
 }

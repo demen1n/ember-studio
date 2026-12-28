@@ -72,6 +72,8 @@ begin
   function pub(a integer = 3) returns integer;
   procedure run(n integer) returns (r integer, s varchar(100));
   procedure goods(n integer = 1) returns (id integer);
+  function circle(n integer) returns integer;
+  function fact(n integer) returns bigint;
 end`,
 	`create package body pk as
 begin
@@ -87,7 +89,8 @@ begin
 
   function odd(n integer) returns integer as
   begin
-    return case when n = 0 then 0 else even(n - 1) end;
+    if (n = 0) then return 0;
+    return even(n - 1);
   end
 
   function even(n integer) returns integer as
@@ -123,6 +126,26 @@ begin
   begin
     id = n;
     suspend;
+  end
+
+  function circle(n integer) returns integer as
+  declare r integer;
+  begin
+    select odd(:n) * 10 + even(:n) from rdb$database into :r;
+    return r;
+  end
+
+  function own_fact(n integer) returns bigint as
+  begin
+    if (n < 2) then return 1;
+    return n * own_fact(n - 1);
+  end
+
+  function fact(n integer) returns bigint as
+  declare r bigint;
+  begin
+    select own_fact(:n) from rdb$database into :r;
+    return r;
   end
 
   function nested(a integer) returns integer as
@@ -198,6 +221,16 @@ begin
   k = pk.pub(n) - pk.pub();
   suspend;
 end`, []string{"6"}, 0},
+	{"a private function that calls itself", `create procedure p returns (r bigint) as
+begin
+  r = pk.fact(6);
+  suspend;
+end`, nil, 0},
+	{"private functions that call each other", `create procedure p returns (r integer) as
+begin
+  r = pk.circle(5);
+  suspend;
+end`, nil, 4},
 	{"an error deep in calls", `create procedure p returns (n integer) as
 begin
   execute procedure p_fail(3);

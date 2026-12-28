@@ -22,6 +22,7 @@ type group struct {
 	base, maybe bool
 	lazy        bool // only its first argument is always evaluated
 	isCase      bool
+	since       int       // where the present condition starts
 	arg         psql.Span // the present argument, empty before its first token
 }
 
@@ -53,22 +54,38 @@ func sites(src string, span psql.Span) []site {
 			continue
 		case t.Text == "," && !top.isCase:
 			top.endArg()
-			top.maybe = top.base || top.lazy
+			top.maybe, top.since = top.base || top.lazy, t.End
 			continue
 		}
 		top.extend(t)
 		switch {
 		case t.Text == "(":
-			stack = append(stack, opened(toks[:i], span.Start, top.maybe))
+			g := opened(toks[:i], span.Start, top.maybe)
+			g.since = t.End
+			stack = append(stack, g)
 		case t.Is("CASE"):
 			stack = append(stack, &group{base: true, maybe: true, isCase: true})
-		case t.Is("AND"), t.Is("OR"):
-			top.maybe = true
-		case t.Is("SELECT"):
-			top.base, top.maybe = true, true
+		default:
+			top.condition(t, out)
 		}
 	}
 	return out
+}
+
+// condition looks for the words that make calls depend on something: those
+// after them, or those in out before them.
+func (g *group) condition(t sqlparse.Token, out []site) {
+	switch {
+	case t.Is("AND"), t.Is("OR"):
+		g.maybe, g.since = true, t.End
+	case t.Is("SELECT"):
+		g.base, g.maybe = true, true
+	case t.Is("IN"), t.Is("ANY"), t.Is("SOME"), t.Is("ALL"):
+		// What is on the left is evaluated for every value on the right.
+		for i := range out {
+			out[i].maybe = out[i].maybe || out[i].Start >= g.since
+		}
+	}
 }
 
 // opened is the group of a parenthesis after the tokens before.

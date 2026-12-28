@@ -24,6 +24,8 @@ func TestSites(t *testing.T) {
 		{"case f(1) when 1 then f(2) end + f(3)", "f(1)? f(2)? f(3)"},
 		{"f(case when a then 1 end)", "f(case when a then 1 end)"},
 		{"a in (f(1), f(2))", "f(1)? f(2)?"},
+		{"f(1) = 1 and f(g(2)) + 1 in (1, 2)", "f(1) g(2)? f(g(2))?"},
+		{"f(1) = 0 = (f(2) in (1))", "f(1) f(2)?"},
 		{"nullif(f(1), 0)", "f(1)? nullif(f(1), 0)"},
 		{"(select f(id) from t) + f(1)", "f(id)? f(1)"},
 		{"'f(1)' || \"F\"(:x) -- g(1)", "\"F\"(:x)"},
@@ -104,16 +106,30 @@ func TestEmbed(t *testing.T) {
 function a(x integer = 1, y varchar(5) default 'as') returns integer as begin return b(x) + pub(); end
 function b(x integer = 2) returns integer;
 function b(x integer) returns integer as begin return a(x); end
+function d(x integer = 5) returns integer;
+function e() returns integer as begin return d(); end
+function d(x integer) returns integer as begin return d(x - 1); end
 function c() returns integer as declare procedure s as begin end begin return 1; end`)
+	_, _, err := p.embed([]member{{psql.Function, "A"}})
+	require.ErrorContains(t, err, "по кругу")
+	p.ahead = true
 	headers, bodies, err := p.embed([]member{{psql.Function, "A"}})
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"DECLARE function a(x integer = 1, y varchar(5) default 'as') returns integer;",
 		"DECLARE function b(x integer = 2) returns integer;",
+		"DECLARE function a(x integer = 1, y varchar(5) default 'as') returns integer;",
 	}, headers)
 	assert.Equal(t, []string{
-		"DECLARE function a(x integer , y varchar(5) ) returns integer as begin return b(x) + pk.pub(); end",
 		"DECLARE function b(x integer) returns integer as begin return a(x); end",
+		"DECLARE function a(x integer , y varchar(5) ) returns integer as begin return b(x) + pk.pub(); end",
+	}, bodies)
+
+	headers, bodies, err = p.embed([]member{{psql.Function, "E"}})
+	require.NoError(t, err)
+	assert.Empty(t, headers)
+	assert.Equal(t, []string{
+		"DECLARE function d(x integer = 5) returns integer as begin return d(x - 1); end",
+		"DECLARE function e() returns integer as begin return d(); end",
 	}, bodies)
 	_, _, err = p.embed([]member{{psql.Function, "C"}})
 	require.ErrorContains(t, err, "свои подпрограммы")

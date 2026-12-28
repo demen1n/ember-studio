@@ -256,7 +256,7 @@ end
 begin
   r = even(k) * 10 + odd(5);
   suspend;
-end`, nil, 3},
+end`, nil, 4},
 	{"subroutines that change outer variables", `create procedure p returns (r integer) as
 declare total integer = 1;
 declare procedure bump as

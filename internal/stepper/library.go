@@ -33,6 +33,9 @@ type pack struct {
 	body   *unit
 	// table tells that a name stands for a table or a view.
 	table func(string) bool
+	// ahead tells that the server takes declarations of subroutines without
+	// a body.
+	ahead bool
 }
 
 func parseUnit(id, src string) (*unit, *psql.Unit, error) {
@@ -97,13 +100,14 @@ type callee struct {
 // sources are the units read so far.
 type sources struct {
 	lib   Library // may be nil
+	major int     // version of the server
 	units map[string]*unit
 	packs map[string]*pack
 	fails map[string]string // why there is no unit; empty if no such routine
 }
 
-func newSources(lib Library, p *Program) *sources {
-	l := &sources{lib: lib, units: map[string]*unit{"": p.unit}, packs: map[string]*pack{}, fails: map[string]string{}}
+func newSources(lib Library, major int, p *Program) *sources {
+	l := &sources{lib: lib, major: major, units: map[string]*unit{"": p.unit}, packs: map[string]*pack{}, fails: map[string]string{}}
 	if !p.IsBlock() {
 		l.units[unitID(p.routine.Kind, p.routine.Name.Name)] = p.unit
 	}
@@ -173,7 +177,7 @@ func (l *sources) pack(name string) (*pack, string) {
 		if err != nil {
 			return nil, err
 		}
-		b.pack = &pack{name: name, sql: parsed.Name.Of(header), header: h, body: b, table: l.lib.HasRelation}
+		b.pack = &pack{name: name, sql: parsed.Name.Of(header), header: h, body: b, table: l.lib.HasRelation, ahead: l.major > 3}
 		return b, nil
 	})
 	if u == nil {
