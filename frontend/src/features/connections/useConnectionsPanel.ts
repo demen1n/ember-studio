@@ -28,6 +28,7 @@ export function useConnectionsPanel() {
   const conns = useConnections();
   const [editing, setEditing] = useState<Editing>({ mode: 'closed' });
   const [askPassword, setAskPassword] = useState<AskPassword>();
+  const [removing, setRemoving] = useState<api.Profile>(); // waits for a yes
   const [dropping, setDropping] = useState<Dropping>();
   const [busy, setBusy] = useState<string>(); // connection being closed or reopened
   const [error, setError] = useState('');
@@ -96,10 +97,9 @@ export function useConnectionsPanel() {
     else drop(conn, reconnect);
   }
 
-  function remove(p: api.Profile) {
-    if (window.confirm(`Удалить подключение «${p.name}»?`)) {
-      void run(() => profiles.remove(p.id));
-    }
+  function remove() {
+    setRemoving(undefined);
+    if (removing) void run(() => profiles.remove(removing.id));
   }
 
   async function save(input: api.ProfileInput) {
@@ -152,7 +152,12 @@ export function useConnectionsPanel() {
       if (conn) reopen(conn, pw);
       else connect(askPassword.profile, pw);
     },
-    remove,
+    remove: setRemoving,
+    removing,
+    acceptRemove: remove,
+    cancelRemove: () => {
+      setRemoving(undefined);
+    },
     save,
     editing,
     setEditing,

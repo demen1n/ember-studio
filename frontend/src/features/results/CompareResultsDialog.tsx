@@ -1,4 +1,5 @@
 import type { ColDef } from 'ag-grid-community';
+import { Modal } from '../../shared/Modal';
 import { AgGridReact } from 'ag-grid-react';
 import { useMemo, useState } from 'react';
 
@@ -89,99 +90,85 @@ export function CompareResultsDialog({ before, after, onClose }: CompareResultsD
   ].filter(Boolean);
 
   return (
-    <div
-      className="modal-backdrop"
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return;
-        e.stopPropagation();
-        onClose();
-      }}
-    >
-      <div className="modal results-diff" role="dialog" aria-labelledby="results-diff-title">
-        <h2 id="results-diff-title">Сравнение результатов</h2>
-        <div className="muted">Запомнен: {before.source}</div>
-        <div className="results-diff-key">
-          <span title="По этим столбцам строки двух результатов находят друг друга">Ключ:</span>
-          {shared.map((c, i) => (
-            <label key={i}>
-              <input
-                type="checkbox"
-                checked={key.includes(i)}
-                onChange={() => {
-                  setKey(
-                    key.includes(i)
-                      ? key.filter((k) => k !== i)
-                      : [...key, i].sort((x, y) => x - y),
-                  );
-                }}
-              />{' '}
-              {c.name}
-            </label>
-          ))}
-        </div>
-        {shared.length === 0 && (
-          <div className="status-error">Общих столбцов нет: сравнивать нечего.</div>
-        )}
-        {shared.length > 0 && key.length === 0 && (
-          <div className="muted">
-            Ключ не выбран: строки сравниваются целиком, изменённая строка видна как две.
-          </div>
-        )}
-        {diff.ambiguous > 0 && (
-          <div className="status-warn">
-            Ключ повторяется, строк: {rowsText(diff.ambiguous)}. Они сопоставлены по порядку, это
-            может быть неверно: добавьте в ключ столбец.
-          </div>
-        )}
-        {missing.length > 0 && (
-          <div className="status-warn">Не сравниваются столбцы — {missing.join('; ')}</div>
-        )}
-        {binary && <div className="status-warn">Двоичные BLOB сравниваются только по размеру.</div>}
-        {shared.length > 0 && (
-          <>
-            <div className="results-diff-key" role="status">
-              {statuses.map((s) => (
-                <label key={s}>
-                  <input
-                    type="checkbox"
-                    checked={!hidden.includes(s)}
-                    onChange={() => {
-                      setHidden(
-                        hidden.includes(s) ? hidden.filter((x) => x !== s) : [...hidden, s],
-                      );
-                    }}
-                  />{' '}
-                  {statusText[s]}: {rowsText(diff.rows.filter((r) => r.status === s).length)}
-                </label>
-              ))}
-              <span className="muted">совпадает: {rowsText(diff.same)}</span>
-            </div>
-            <div className="results-diff-grid data-grid">
-              <AgGridReact<DiffRow>
-                localeText={gridLocale}
-                theme={gridTheme}
-                columnDefs={columnDefs}
-                rowData={shown}
-                defaultColDef={{ resizable: true, minWidth: 60 }}
-                rowClassRules={{
-                  'row-new': (p) => p.data?.status === 'added',
-                  'row-deleted': (p) => p.data?.status === 'removed',
-                }}
-                overlayNoRowsTemplate={
-                  diff.rows.length === 0 ? 'Результаты совпадают' : 'Все отличия скрыты'
-                }
-                onFirstDataRendered={fitOnFirstData}
-              />
-            </div>
-          </>
-        )}
-        <div className="actions">
-          <span className="grow" />
-          <button type="button" className="primary" onClick={onClose} autoFocus>
-            Закрыть
-          </button>
-        </div>
+    <Modal title="Сравнение результатов" className="results-diff" onClose={onClose}>
+      <div className="muted">Запомнен: {before.source}</div>
+      <div className="results-diff-key">
+        <span title="По этим столбцам строки двух результатов находят друг друга">Ключ:</span>
+        {shared.map((c, i) => (
+          <label key={i}>
+            <input
+              type="checkbox"
+              checked={key.includes(i)}
+              onChange={() => {
+                setKey(
+                  key.includes(i) ? key.filter((k) => k !== i) : [...key, i].sort((x, y) => x - y),
+                );
+              }}
+            />{' '}
+            {c.name}
+          </label>
+        ))}
       </div>
-    </div>
+      {shared.length === 0 && (
+        <div className="status-error">Общих столбцов нет: сравнивать нечего.</div>
+      )}
+      {shared.length > 0 && key.length === 0 && (
+        <div className="muted">
+          Ключ не выбран: строки сравниваются целиком, изменённая строка видна как две.
+        </div>
+      )}
+      {diff.ambiguous > 0 && (
+        <div className="status-warn">
+          Ключ повторяется, строк: {rowsText(diff.ambiguous)}. Они сопоставлены по порядку, это
+          может быть неверно: добавьте в ключ столбец.
+        </div>
+      )}
+      {missing.length > 0 && (
+        <div className="status-warn">Не сравниваются столбцы — {missing.join('; ')}</div>
+      )}
+      {binary && <div className="status-warn">Двоичные BLOB сравниваются только по размеру.</div>}
+      {shared.length > 0 && (
+        <>
+          <div className="results-diff-key" role="status">
+            {statuses.map((s) => (
+              <label key={s}>
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(s)}
+                  onChange={() => {
+                    setHidden(hidden.includes(s) ? hidden.filter((x) => x !== s) : [...hidden, s]);
+                  }}
+                />{' '}
+                {statusText[s]}: {rowsText(diff.rows.filter((r) => r.status === s).length)}
+              </label>
+            ))}
+            <span className="muted">совпадает: {rowsText(diff.same)}</span>
+          </div>
+          <div className="results-diff-grid data-grid">
+            <AgGridReact<DiffRow>
+              localeText={gridLocale}
+              theme={gridTheme}
+              columnDefs={columnDefs}
+              rowData={shown}
+              defaultColDef={{ resizable: true, minWidth: 60 }}
+              rowClassRules={{
+                'row-new': (p) => p.data?.status === 'added',
+                'row-deleted': (p) => p.data?.status === 'removed',
+              }}
+              overlayNoRowsTemplate={
+                diff.rows.length === 0 ? 'Результаты совпадают' : 'Все отличия скрыты'
+              }
+              onFirstDataRendered={fitOnFirstData}
+            />
+          </div>
+        </>
+      )}
+      <div className="actions">
+        <span className="grow" />
+        <button type="button" className="primary" onClick={onClose} autoFocus>
+          Закрыть
+        </button>
+      </div>
+    </Modal>
   );
 }

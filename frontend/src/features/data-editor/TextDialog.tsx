@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '../../shared/Modal';
 
 import { BlobText } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
@@ -51,49 +52,46 @@ export function TextDialog({ connId, docId, target, readOnly, onApply, onClose }
   }, [blob, connId, docId, target.row, target.col]);
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal modal-wide blob-viewer">
-        <h2>{target.title}</h2>
-        {error && <div className="tree-error">{error}</div>}
-        <textarea
-          value={text}
-          readOnly={readOnly || loading || !!error}
-          onChange={(e) => {
-            setText(e.target.value);
-            setEdited(true);
-          }}
-        />
-        <div className="actions">
-          {!readOnly && (
-            <button
-              type="button"
-              onClick={() => {
-                onApply(null);
-              }}
-            >
-              NULL
-            </button>
-          )}
-          <span className="grow" />
-          {!readOnly && (
-            <button
-              type="button"
-              className="primary"
-              disabled={loading || !!error}
-              onClick={() => {
-                if (edited) onApply(withLinesOf(before, text));
-                else if (target.value === null || target.value === undefined) onApply('');
-                else onClose(); // the text is as it was
-              }}
-            >
-              Применить
-            </button>
-          )}
-          <button type="button" onClick={onClose} autoFocus>
-            {readOnly ? 'Закрыть' : 'Отмена'}
+    <Modal title={target.title} className="modal-wide blob-viewer" keepsInput onClose={onClose}>
+      {error && <div className="tree-error">{error}</div>}
+      <textarea
+        value={text}
+        readOnly={readOnly || loading || !!error}
+        onChange={(e) => {
+          setText(e.target.value);
+          setEdited(true);
+        }}
+      />
+      <div className="actions">
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => {
+              onApply(null);
+            }}
+          >
+            NULL
           </button>
-        </div>
+        )}
+        <span className="grow" />
+        {!readOnly && (
+          <button
+            type="button"
+            className="primary"
+            disabled={loading || !!error}
+            onClick={() => {
+              if (edited) onApply(withLinesOf(before, text));
+              else if (target.value === null || target.value === undefined) onApply('');
+              else onClose(); // the text is as it was
+            }}
+          >
+            Применить
+          </button>
+        )}
+        <button type="button" onClick={onClose} autoFocus>
+          {readOnly ? 'Закрыть' : 'Отмена'}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

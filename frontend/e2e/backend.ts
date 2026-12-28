@@ -229,6 +229,7 @@ export function installBackend(options: BackendOptions) {
       return null;
     },
     Profiles: () => profiles,
+    DeleteProfile: () => null,
     Connections: () => [],
     Connect: (id: string) => {
       const p = profiles.find((x) => x.id === id);

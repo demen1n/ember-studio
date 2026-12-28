@@ -11,6 +11,7 @@ import { ExtractDialog } from '../features/extract/ExtractDialog';
 import { OpenLogs, Version } from '../wailsjs/go/api/App';
 import type { api } from '../wailsjs/go/models';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
+import { Modal } from '../shared/Modal';
 import { report } from '../shared/report';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SnippetsDialog } from '../features/snippets/SnippetsDialog';
@@ -143,26 +144,26 @@ export function App() {
       />
 
       {panel.picking && panel.active && (
-        <div className="modal-backdrop">
-          <div className="modal picker-modal">
-            {picker(() => {
-              panel.setPicking(false);
-            })}
-          </div>
-        </div>
+        <Modal
+          label="Подключиться к базе"
+          className="picker-modal"
+          onClose={() => {
+            panel.setPicking(false);
+          }}
+        >
+          {picker(() => {
+            panel.setPicking(false);
+          })}
+        </Modal>
       )}
       {panel.editing.mode !== 'closed' && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <ProfileForm
-              initial={panel.editing.mode === 'edit' ? panel.editing.profile : undefined}
-              onSave={panel.save}
-              onCancel={() => {
-                panel.setEditing({ mode: 'closed' });
-              }}
-            />
-          </div>
-        </div>
+        <ProfileForm
+          initial={panel.editing.mode === 'edit' ? panel.editing.profile : undefined}
+          onSave={panel.save}
+          onCancel={() => {
+            panel.setEditing({ mode: 'closed' });
+          }}
+        />
       )}
       {settings && (
         <SettingsDialog
@@ -205,6 +206,24 @@ export function App() {
           onAccept={panel.acceptDrop}
           onCancel={panel.cancelDrop}
         />
+      )}
+      {panel.removing && (
+        <Modal
+          title={<>Удалить подключение «{panel.removing.name}»?</>}
+          alert
+          onClose={panel.cancelRemove}
+        >
+          <div>Настройки и сохранённый пароль будут удалены. С самой базой ничего не случится.</div>
+          <div className="actions">
+            <span className="grow" />
+            <button type="button" className="danger" onClick={panel.acceptRemove}>
+              Удалить
+            </button>
+            <button type="button" onClick={panel.cancelRemove} autoFocus>
+              Отмена
+            </button>
+          </div>
+        </Modal>
       )}
       {panel.askPassword && (
         <PasswordDialog

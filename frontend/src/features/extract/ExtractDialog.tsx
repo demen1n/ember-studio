@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Modal } from '../../shared/Modal';
 
 import { errorText } from '../../shared/errors';
 import { CancelExtract, ExtractSchema } from '../../wailsjs/go/api/App';
@@ -44,83 +45,81 @@ export function ExtractDialog({ connId, name, onScript, onClose }: ExtractDialog
 
   if (saved) {
     return (
-      <div className="modal-backdrop">
-        <div className="modal" role="alertdialog" aria-labelledby="extract-title">
-          <h2 id="extract-title">Структура сохранена</h2>
-          <div className="extract-path">{saved.path}</div>
-          {saved.warnings.length > 0 && (
-            <ul className="te-warnings">
-              {saved.warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
-          )}
-          <div className="actions">
-            <span className="grow" />
-            <button type="button" className="primary" onClick={onClose} autoFocus>
-              Закрыть
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="modal-backdrop">
-      <div className="modal grant-options" role="dialog" aria-labelledby="extract-title">
-        <h2 id="extract-title">Извлечь структуру «{name}»</h2>
-        <div className="muted">
-          Скрипт создаёт все объекты в пустой базе. Данные и значения генераторов в него не входят.
-        </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={grants}
-            disabled={running}
-            onChange={(e) => {
-              setGrants(e.target.checked);
-            }}
-          />
-          Права (GRANT)
-        </label>
-        {running && <div className="muted">Чтение структуры…</div>}
-        {error && (
-          <div className="te-blocked" role="alert">
-            {error}
-          </div>
+      <Modal title="Структура сохранена" onClose={onClose}>
+        <div className="extract-path">{saved.path}</div>
+        {saved.warnings.length > 0 && (
+          <ul className="te-warnings">
+            {saved.warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
         )}
         <div className="actions">
           <span className="grow" />
-          <button
-            type="button"
-            className="primary"
-            disabled={running}
-            onClick={() => {
-              extract(true);
-            }}
-          >
-            В файл…
-          </button>
-          <button
-            type="button"
-            disabled={running}
-            onClick={() => {
-              extract(false);
-            }}
-          >
-            Во вкладку
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (running) void CancelExtract(runId.current);
-              else onClose();
-            }}
-          >
-            {running ? 'Прервать' : 'Отмена'}
+          <button type="button" className="primary" onClick={onClose} autoFocus>
+            Закрыть
           </button>
         </div>
+      </Modal>
+    );
+  }
+  return (
+    <Modal
+      title={<>Извлечь структуру «{name}»</>}
+      className="grant-options"
+      onClose={running ? undefined : onClose}
+    >
+      <div className="muted">
+        Скрипт создаёт все объекты в пустой базе. Данные и значения генераторов в него не входят.
       </div>
-    </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={grants}
+          disabled={running}
+          onChange={(e) => {
+            setGrants(e.target.checked);
+          }}
+        />
+        Права (GRANT)
+      </label>
+      {running && <div className="muted">Чтение структуры…</div>}
+      {error && (
+        <div className="te-blocked" role="alert">
+          {error}
+        </div>
+      )}
+      <div className="actions">
+        <span className="grow" />
+        <button
+          type="button"
+          className="primary"
+          disabled={running}
+          onClick={() => {
+            extract(true);
+          }}
+        >
+          В файл…
+        </button>
+        <button
+          type="button"
+          disabled={running}
+          onClick={() => {
+            extract(false);
+          }}
+        >
+          Во вкладку
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (running) void CancelExtract(runId.current);
+            else onClose();
+          }}
+        >
+          {running ? 'Прервать' : 'Отмена'}
+        </button>
+      </div>
+    </Modal>
   );
 }

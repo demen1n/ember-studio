@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isModalOpen } from '../../shared/modals';
 
 // usePalette opens the palette of the visible workspace: Ctrl+P for objects,
 // Ctrl+Shift+P for commands. It listens before the editors and the grids.
@@ -12,7 +13,7 @@ export function usePalette(enabled: boolean) {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyP') return;
       e.preventDefault(); // the browser would print
       e.stopPropagation();
-      if (document.querySelector('.modal-backdrop')) return; // a question comes first
+      if (isModalOpen()) return; // a question comes first
       before.current = document.activeElement;
       setStart(e.shiftKey ? '>' : '');
     };
@@ -22,9 +23,10 @@ export function usePalette(enabled: boolean) {
     };
   }, [enabled]);
 
-  const close = useCallback((picked: boolean) => {
+  // What was picked runs after it and may move the focus on.
+  const close = useCallback(() => {
     setStart(undefined);
-    if (!picked && before.current instanceof HTMLElement) before.current.focus();
+    if (before.current instanceof HTMLElement) before.current.focus();
   }, []);
 
   return { start, close };

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Modal } from '../../shared/Modal';
 
 import { getSettings, updateSettings } from '../../app/settings';
 import { problem, type Snippet } from './model';
@@ -29,87 +30,84 @@ export function SnippetsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal snippets" role="dialog" aria-labelledby="snippets-title">
-        <h2 id="snippets-title">Сниппеты</h2>
-        <div className="muted">
-          Наберите в редакторе сокращение и выберите его в списке подсказок. <code>$1</code>,{' '}
-          <code>{'${2:текст}'}</code> — места для ввода, между ними переходит Tab; <code>$0</code> —
-          где остаётся курсор.
+    <Modal title="Сниппеты" className="snippets" keepsInput onClose={onClose}>
+      <div className="muted">
+        Наберите в редакторе сокращение и выберите его в списке подсказок. <code>$1</code>,{' '}
+        <code>{'${2:текст}'}</code> — места для ввода, между ними переходит Tab; <code>$0</code> —
+        где остаётся курсор.
+      </div>
+      <div className="snippets-body">
+        <div className="snippets-list">
+          {list.map((s, i) => (
+            <button
+              key={i}
+              type="button"
+              className={i === at ? 'active' : ''}
+              onClick={() => {
+                setAt(i);
+              }}
+            >
+              {s.name || 'без имени'}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              setList([...list, { name: '', text: list.length === 0 ? example : '' }]);
+              setAt(list.length);
+            }}
+          >
+            + Добавить
+          </button>
         </div>
-        <div className="snippets-body">
-          <div className="snippets-list">
-            {list.map((s, i) => (
-              <button
-                key={i}
-                type="button"
-                className={i === at ? 'active' : ''}
-                onClick={() => {
-                  setAt(i);
+        {chosen ? (
+          <div className="snippets-edit" key={at}>
+            <label>
+              Сокращение
+              <input
+                className="mono"
+                value={chosen.name}
+                autoFocus
+                spellCheck={false}
+                onChange={(e) => {
+                  patch({ name: e.target.value.trim() });
                 }}
-              >
-                {s.name || 'без имени'}
-              </button>
-            ))}
+              />
+            </label>
+            <textarea
+              className="mono"
+              aria-label="Текст"
+              spellCheck={false}
+              value={chosen.text}
+              onChange={(e) => {
+                patch({ text: e.target.value });
+              }}
+            />
             <button
               type="button"
               onClick={() => {
-                setList([...list, { name: '', text: list.length === 0 ? example : '' }]);
-                setAt(list.length);
+                setError('');
+                setList(list.filter((_, i) => i !== at));
+                setAt(Math.max(0, at - 1));
               }}
             >
-              + Добавить
+              Удалить
             </button>
           </div>
-          {chosen ? (
-            <div className="snippets-edit" key={at}>
-              <label>
-                Сокращение
-                <input
-                  className="mono"
-                  value={chosen.name}
-                  autoFocus
-                  spellCheck={false}
-                  onChange={(e) => {
-                    patch({ name: e.target.value.trim() });
-                  }}
-                />
-              </label>
-              <textarea
-                className="mono"
-                aria-label="Текст"
-                spellCheck={false}
-                value={chosen.text}
-                onChange={(e) => {
-                  patch({ text: e.target.value });
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setError('');
-                  setList(list.filter((_, i) => i !== at));
-                  setAt(Math.max(0, at - 1));
-                }}
-              >
-                Удалить
-              </button>
-            </div>
-          ) : (
-            <div className="snippets-edit muted">Своих сниппетов пока нет.</div>
-          )}
-        </div>
-        {error && <div className="status-error">{error}</div>}
-        <div className="actions">
-          <span className="grow" />
-          <button type="button" className="primary" onClick={save}>
-            Сохранить
-          </button>
-          <button type="button" onClick={onClose}>
-            Отмена
-          </button>
-        </div>
+        ) : (
+          <div className="snippets-edit muted">Своих сниппетов пока нет.</div>
+        )}
       </div>
-    </div>
+      {error && <div className="status-error">{error}</div>}
+      <div className="actions">
+        <span className="grow" />
+        <button type="button" className="primary" onClick={save}>
+          Сохранить
+        </button>
+        <button type="button" onClick={onClose}>
+          Отмена
+        </button>
+      </div>
+    </Modal>
   );
 }

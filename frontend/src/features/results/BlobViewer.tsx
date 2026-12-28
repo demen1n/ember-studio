@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Modal } from '../../shared/Modal';
 
 import { BlobText, SaveBlob } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
@@ -38,29 +39,27 @@ export function BlobViewer({ connId, docId, row, col, blob, onClose }: BlobViewe
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className="modal blob-viewer"
-        onClick={(e) => {
-          e.stopPropagation();
-        }}
-      >
-        <h2>
+    <Modal
+      title={
+        <>
           BLOB, строка {row + 1}, {blob.blob === 'text' ? 'текст' : 'бинарные данные'}, {blob.size}{' '}
           байт
-        </h2>
-        {blob.blob === 'text' && <textarea readOnly value={text} />}
-        {status && <div className="muted">{status}</div>}
-        <div className="actions">
-          <button type="button" onClick={save}>
-            Сохранить в файл…
-          </button>
-          <span className="grow" />
-          <button type="button" className="primary" onClick={onClose}>
-            Закрыть
-          </button>
-        </div>
+        </>
+      }
+      className="blob-viewer"
+      onClose={onClose}
+    >
+      {blob.blob === 'text' && <textarea readOnly value={text} />}
+      {status && <div className="muted">{status}</div>}
+      <div className="actions">
+        <button type="button" onClick={save}>
+          Сохранить в файл…
+        </button>
+        <span className="grow" />
+        <button type="button" className="primary" onClick={onClose}>
+          Закрыть
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }
