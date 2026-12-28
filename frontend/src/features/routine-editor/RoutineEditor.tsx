@@ -25,6 +25,7 @@ interface RoutineEditorProps {
   goto?: Goto; // a place to show, e.g. a search hit
   onOpenObject: (kind: string, name: string) => void;
   onRunProcedure: (name: string) => void;
+  onDebugProcedure: (name: string) => void;
   onRenamed: (name: string) => void;
   onDirty: (dirty: boolean) => void;
 }
@@ -93,14 +94,20 @@ export function RoutineEditor(props: RoutineEditorProps) {
   // The server runs its own version, not the text on the screen.
   const { base: saved, dirty, warn } = r;
   const runnable = kind === 'procedure';
+  const onServer = useCallback(
+    (run: (name: string) => void) => {
+      if (!saved) return;
+      if (dirty || !saved.name) {
+        warn('Сначала скомпилируйте: на сервере ещё нет этого текста');
+        return;
+      }
+      run(saved.name);
+    },
+    [saved, dirty, warn],
+  );
   const runProcedure = useCallback(() => {
-    if (!saved) return;
-    if (dirty || !saved.name) {
-      warn('Сначала скомпилируйте: на сервере ещё нет этого текста');
-      return;
-    }
-    onRunProcedure(saved.name);
-  }, [saved, dirty, warn, onRunProcedure]);
+    onServer(onRunProcedure);
+  }, [onServer, onRunProcedure]);
   useRunKeys(root, runnable && !r.review, runProcedure, noop);
 
   if (r.loadError) return <LoadError error={r.loadError} onRetry={r.retry} />;
@@ -126,6 +133,18 @@ export function RoutineEditor(props: RoutineEditorProps) {
         {runnable && (
           <button type="button" disabled={r.busy} onClick={runProcedure} title="F9">
             Выполнить…
+          </button>
+        )}
+        {runnable && (
+          <button
+            type="button"
+            disabled={r.busy}
+            title="Пройти процедуру по шагам"
+            onClick={() => {
+              onServer(props.onDebugProcedure);
+            }}
+          >
+            Отладить
           </button>
         )}
         {base.trigger && (

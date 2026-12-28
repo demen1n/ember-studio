@@ -13,6 +13,7 @@ import type { ConnectionCommands, Tool } from '../connections/connectionMenu';
 import { asEnv } from '../connections/env';
 import { CompareView } from '../compare/CompareView';
 import { ExplorerPanel } from '../explorer/ExplorerPanel';
+import { DebuggerView } from '../debugger/DebuggerView';
 import { ValidityView } from '../validity/ValidityView';
 import { MonitorView } from '../monitoring/MonitorView';
 import { ImportTarget } from '../import/ImportTarget';
@@ -67,6 +68,7 @@ const crashHint: Partial<Record<Doc['type'], string>> = {
   script:
     'Текст скрипта сохраняется. Если скрипт выполняется, вкладка снова покажет его ход и кнопку отмены.',
   import: 'Если шла загрузка, она остановлена, незафиксированная пачка отменена.',
+  debug: 'Если отладка шла, она начнётся заново, её транзакция откачена.',
   object: 'Правки, которые не были применены, потеряны.',
 };
 
@@ -334,6 +336,17 @@ export function Workspace(props: WorkspaceProps) {
                             onOpenObject={docs.openObject}
                           />
                         )}
+                        {d.type === 'debug' && (
+                          <DebuggerView
+                            connId={connection.id}
+                            docId={d.id}
+                            name={d.name}
+                            prod={env === 'prod'}
+                            readOnly={connection.readOnly}
+                            onBusy={closing.onBusy}
+                            onOpenObject={docs.openObject}
+                          />
+                        )}
                         {d.type === 'object' && (
                           <ObjectView
                             connId={connection.id}
@@ -345,6 +358,7 @@ export function Workspace(props: WorkspaceProps) {
                             onOpenObject={docs.openObject}
                             onImport={docs.openImport}
                             onRunProcedure={actions.runProcedure}
+                            onDebugProcedure={actions.debugProcedure}
                             onRenamed={docs.renameObject}
                             onDirty={closing.onEdited}
                             onClose={docs.close}

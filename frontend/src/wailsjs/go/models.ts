@@ -454,6 +454,96 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class ParamHint {
+	    param: string;
+	    name: string;
+	    type: string;
+	    default: string;
+	    hasValue: boolean;
+	    value?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ParamHint(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.param = source["param"];
+	        this.name = source["name"];
+	        this.type = source["type"];
+	        this.default = source["default"];
+	        this.hasValue = source["hasValue"];
+	        this.value = source["value"];
+	    }
+	}
+	export class DebugProgram {
+	    source: string;
+	    lines: number[];
+	    outputs: string[];
+	    params: ParamHint[];
+	
+	    static createFrom(source: any = {}) {
+	        return new DebugProgram(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.source = source["source"];
+	        this.lines = source["lines"];
+	        this.outputs = source["outputs"];
+	        this.params = this.convertValues(source["params"], ParamHint);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class DebugStarted {
+	    program: DebugProgram;
+	    state: stepper.State;
+	
+	    static createFrom(source: any = {}) {
+	        return new DebugStarted(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.program = this.convertValues(source["program"], DebugProgram);
+	        this.state = this.convertValues(source["state"], stepper.State);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class DomainInfo {
 	    name: string;
 	    type: ddl.TypeSpec;
@@ -1166,28 +1256,7 @@ export namespace api {
 		    return a;
 		}
 	}
-	export class ParamHint {
-	    param: string;
-	    name: string;
-	    type: string;
-	    default: string;
-	    hasValue: boolean;
-	    value?: string;
 	
-	    static createFrom(source: any = {}) {
-	        return new ParamHint(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.param = source["param"];
-	        this.name = source["name"];
-	        this.type = source["type"];
-	        this.default = source["default"];
-	        this.hasValue = source["hasValue"];
-	        this.value = source["value"];
-	    }
-	}
 	export class PlanResult {
 	    plan: string;
 	    error?: SQLError;
@@ -3647,6 +3716,144 @@ export namespace search {
 	        this.descriptions = source["descriptions"];
 	        this.kinds = source["kinds"];
 	    }
+	}
+
+}
+
+export namespace stepper {
+	
+	export class Command {
+	    mode: string;
+	    breakpoints: number[];
+	    lasting: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Command(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.mode = source["mode"];
+	        this.breakpoints = source["breakpoints"];
+	        this.lasting = source["lasting"];
+	    }
+	}
+	export class Position {
+	    line: number;
+	    column: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Position(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.line = source["line"];
+	        this.column = source["column"];
+	    }
+	}
+	export class Place {
+	    start: Position;
+	    end: Position;
+	
+	    static createFrom(source: any = {}) {
+	        return new Place(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.start = this.convertValues(source["start"], Position);
+	        this.end = this.convertValues(source["end"], Position);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
+	export class Variable {
+	    name: string;
+	    role: string;
+	    type: string;
+	    value: any;
+	    changed: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Variable(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.role = source["role"];
+	        this.type = source["type"];
+	        this.value = source["value"];
+	        this.changed = source["changed"];
+	    }
+	}
+	export class State {
+	    status: string;
+	    at?: Place;
+	    vars: Variable[];
+	    rows: any[][];
+	    suspended: number;
+	    error: string;
+	    handled: boolean;
+	    refusal: string;
+	    lasting: string;
+	    interrupted: boolean;
+	    late: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new State(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.status = source["status"];
+	        this.at = this.convertValues(source["at"], Place);
+	        this.vars = this.convertValues(source["vars"], Variable);
+	        this.rows = source["rows"];
+	        this.suspended = source["suspended"];
+	        this.error = source["error"];
+	        this.handled = source["handled"];
+	        this.refusal = source["refusal"];
+	        this.lasting = source["lasting"];
+	        this.interrupted = source["interrupted"];
+	        this.late = source["late"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

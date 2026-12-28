@@ -1,0 +1,80 @@
+import { expect, test } from './studio';
+
+test('a procedure goes step by step, stops at a breakpoint and is rolled back', async ({
+  studio,
+}) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  await page.locator('.tree-group', { hasText: 'Процедуры' }).click();
+  await studio.tree('P_RECALC').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Отладить' }).click();
+
+  const view = page.locator('.debugger-view');
+  await expect(view).toContainText('Генераторы не возвращаются');
+  await view.getByRole('button', { name: 'Начать отладку' }).click();
+  const dialog = studio.dialog('Параметры');
+  await dialog.getByLabel(':ID').fill('7');
+  await page.keyboard.press('Enter');
+
+  const vars = view.getByRole('table', { name: 'Переменные' });
+  await expect(vars.locator('tbody tr').nth(1)).toContainText('NULL');
+  await expect(view.locator('.debug-at')).toHaveCount(1);
+  await page.keyboard.press('F8');
+  await expect(vars.locator('tr.changed')).toContainText('7');
+
+  // The margin beside line 6; the click sets a breakpoint there.
+  const row = view.locator('.view-line').nth(5);
+  const box = await row.boundingBox();
+  const editor = await view.locator('.monaco-editor').boundingBox();
+  await page.mouse.click((editor?.x ?? 0) + 8, (box?.y ?? 0) + (box?.height ?? 0) / 2);
+  await expect(view.locator('.debug-break')).toHaveCount(1);
+  await page.keyboard.press('F9');
+  await expect(vars.locator('tr.changed')).toContainText('8');
+  const runs = await studio.calls('DebugRun');
+  expect(runs.map((c) => c.args[2])).toEqual([
+    { mode: 'step', breakpoints: [], lasting: false },
+    { mode: 'continue', breakpoints: [6], lasting: false },
+  ]);
+
+  await page.keyboard.press('F9');
+  await expect(view.getByRole('status')).toContainText('Процедура выполнена до конца');
+  await expect(view.getByRole('table', { name: 'Строки SUSPEND' })).toContainText('8');
+  await view.getByRole('button', { name: 'Rollback' }).click();
+  await expect(view.getByRole('status')).toContainText('откачена');
+  expect((await studio.calls('DebugEnd')).map((c) => c.args[2])).toEqual([false]);
+  expect((await studio.calls('DebugStart'))[0]?.args[3]).toEqual({ ID: '7' });
+});
+
+test('a commit asks first; closing the tab rolls back', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  await page.locator('.tree-group', { hasText: 'Процедуры' }).click();
+  await studio.tree('P_RECALC').dblclick();
+  await studio.button('Отладить').click();
+  const view = page.locator('.debugger-view');
+  const finish = async () => {
+    await page.keyboard.press('F9');
+    await studio.dialog('Параметры').getByRole('button', { name: 'Начать' }).click();
+    await expect(view.locator('.debug-at')).toHaveCount(1);
+    await page.keyboard.press('F9');
+    await expect(view.getByRole('status')).toContainText('до конца');
+  };
+  await expect(view.getByRole('button', { name: 'Начать отладку' })).toBeVisible();
+  await view.locator('.debug-limits').click();
+  await finish();
+  await view.getByRole('button', { name: 'Commit…' }).click();
+  const dialog = studio.dialog('Сохранить изменения процедуры?');
+  await dialog.getByRole('button', { name: 'Отмена' }).click();
+  expect(await studio.calls('DebugEnd')).toEqual([]);
+  await view.getByRole('button', { name: 'Commit…' }).click();
+  await dialog.getByRole('button', { name: 'Commit' }).click();
+  await expect(view.getByRole('status')).toContainText('сохранены');
+
+  await view.locator('.debug-limits').click();
+  await finish();
+  await page.locator('.doc-group.active').getByTitle('Закрыть').click();
+  await expect(view).toHaveCount(0);
+  expect((await studio.calls('DebugEnd')).map((c) => c.args[2])).toEqual([true, false]);
+});

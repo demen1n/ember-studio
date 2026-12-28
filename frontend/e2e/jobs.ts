@@ -39,7 +39,52 @@ export function installJobs(options: BackendOptions) {
     readOnly: false,
     stamp: '1',
   };
+  // The debugger: a procedure of three statements on lines 4 to 6.
+  const program = {
+    source:
+      'CREATE OR ALTER PROCEDURE P_RECALC (ID INTEGER = 5)\nRETURNS (N INTEGER)\nAS BEGIN\n  N = ID;\n  N = N + 1;\n  SUSPEND;\nEND',
+    lines: [4, 5, 6],
+    outputs: ['N'],
+    params: [
+      { param: 'ID', name: 'ID', type: 'INTEGER', default: '5', hasValue: true, value: '5' },
+    ],
+  };
+  let line = 0;
+  let id = 0;
+  const debugState = (from: number) => {
+    const n = [null, id, id + 1, id + 1][line - 4];
+    const done = line > 6;
+    return {
+      status: done ? 'finished' : 'paused',
+      at: done ? null : { start: { line, column: 3 }, end: { line, column: 10 } },
+      vars: [
+        { name: 'ID', role: 'in', type: 'INTEGER', value: id, changed: false },
+        { name: 'N', role: 'out', type: 'INTEGER', value: n, changed: from < 6 && from > 0 },
+      ],
+      rows: done ? [[n]] : [],
+      suspended: done ? 1 : 0,
+      error: '',
+      handled: false,
+      refusal: '',
+      lasting: '',
+      interrupted: false,
+      late: false,
+    };
+  };
   window.e2eJobs = {
+    DebugOpen: () => program,
+    DebugStart: (_conn: string, _doc: string, _name: string, params: { ID: string }) => {
+      line = 4;
+      id = Number(params.ID);
+      return { program, state: debugState(0) };
+    },
+    DebugRun: (_conn: string, _doc: string, cmd: { mode: string; breakpoints: number[] }) => {
+      const from = line;
+      do line++;
+      while (cmd.mode === 'continue' && line <= 6 && !cmd.breakpoints.includes(line));
+      return debugState(from);
+    },
+    DebugEnd: () => null,
     Grants: () => ({
       rows: [
         {

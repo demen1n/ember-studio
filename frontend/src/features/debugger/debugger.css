@@ -1,0 +1,116 @@
+.debugger-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.debugger-view > .toolbar {
+  border-bottom: 1px solid var(--border);
+}
+
+.debug-note {
+  padding: var(--s-4) var(--s-12);
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.debug-note.error {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.debug-note.warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.debug-note.info {
+  color: var(--muted);
+}
+
+.debug-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.debug-source {
+  flex: 1;
+  min-width: 0;
+}
+
+.debug-side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 70%;
+}
+
+.debug-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+.debug-side .te-grid td {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  user-select: text;
+}
+
+.debug-vars tr.changed td:nth-child(2) {
+  color: var(--changed);
+  font-weight: 600;
+}
+
+.debug-caption {
+  padding: var(--s-6) var(--s-8);
+  border-top: 1px solid var(--border);
+}
+
+.debug-limits {
+  padding: var(--s-8) var(--s-16);
+  overflow: auto;
+}
+
+.debug-limits ul {
+  padding-left: var(--s-16);
+}
+
+.debug-limits li {
+  margin-bottom: var(--s-6);
+}
+
+/* marks in the text editor */
+
+.debug-break::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--px) * 10);
+  height: calc(var(--px) * 10);
+  border-radius: 50%;
+  background: var(--error);
+  transform: translate(-50%, -50%);
+}
+
+.debug-at {
+  background: var(--warn-bg);
+}
+
+.debug-failed {
+  background: var(--error-bg);
+}
+
+.debug-arrow::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: var(--s-2);
+  border: calc(var(--px) * 5) solid transparent;
+  border-left-color: var(--warn);
+  transform: translateY(-50%);
+}

@@ -96,6 +96,9 @@ func (a *App) beatOnce(s *session, down time.Time) time.Time {
 		}
 		d.KeepAlive(s.beatCtx) // a loss comes back through txLost
 	}
+	for _, d := range s.openDebugs() {
+		d.KeepAlive(s.beatCtx)
+	}
 	return down
 }
 

@@ -45,10 +45,12 @@ export type ScriptDoc = {
 // ImportDoc is the wizard that loads a file into a table; it asks for the
 // table when there is none yet.
 export type ImportDoc = { id: string; type: 'import'; table: string };
+// DebugDoc steps through a procedure, one tab for each.
+export type DebugDoc = { id: string; type: 'debug'; name: string };
 // SingleDoc is a tool with one tab per connection: the metadata search, the
 // comparison with another database, the monitoring.
 export type SingleDoc = { id: string; type: 'search' | 'compare' | 'monitor' | 'validity' };
-export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | SingleDoc;
+export type Doc = SqlDoc | ObjectDoc | ScriptDoc | ImportDoc | DebugDoc | SingleDoc;
 
 function sqlDoc(title: string, text: string, autorun = false): SqlDoc {
   const tab = newTab([], text);
@@ -73,6 +75,7 @@ const singleTitles: Record<SingleDoc['type'], string> = {
 export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
   if (d.type === 'import') return d.table || 'Импорт';
+  if (d.type === 'debug') return `Отладка: ${d.name}`;
   if (d.type !== 'object') return singleTitles[d.type];
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
@@ -178,6 +181,20 @@ export function useDocs(profileId: string) {
     [docs],
   );
 
+  const openDebug = useCallback(
+    (name: string) => {
+      const found = docs.find((d) => d.type === 'debug' && d.name === name);
+      if (found) {
+        setActiveId(found.id);
+        return;
+      }
+      const doc: DebugDoc = { id: nextId(), type: 'debug', name };
+      setDocs((list) => [...list, doc]);
+      setActiveId(doc.id);
+    },
+    [docs],
+  );
+
   // setImportTable gives an import tab its table; a tab that this table has
   // already is shown instead.
   const setImportTable = useCallback(
@@ -265,6 +282,7 @@ export function useDocs(profileId: string) {
     openObject,
     openSql,
     openImport,
+    openDebug,
     setImportTable,
     openSearch,
     openTool: openSingle,

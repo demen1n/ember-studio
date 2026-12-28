@@ -5,6 +5,7 @@ import {api} from '../models';
 import {query} from '../models';
 import {compare} from '../models';
 import {meta} from '../models';
+import {stepper} from '../models';
 import {complete} from '../models';
 import {config} from '../models';
 import {monitor} from '../models';
@@ -57,6 +58,16 @@ export function Connections():Promise<Array<api.Connection>>;
 export function CountOrphans(arg1:string,arg2:string,arg3:string,arg4:Array<string>,arg5:string,arg6:Array<string>):Promise<api.OrphansResult>;
 
 export function CountRows(arg1:string,arg2:string,arg3:string,arg4:string,arg5:Array<api.FilterCond>):Promise<api.CountResult>;
+
+export function DebugCancel(arg1:string,arg2:string):Promise<void>;
+
+export function DebugEnd(arg1:string,arg2:string,arg3:boolean):Promise<void>;
+
+export function DebugOpen(arg1:string,arg2:string):Promise<api.DebugProgram>;
+
+export function DebugRun(arg1:string,arg2:string,arg3:stepper.Command):Promise<stepper.State>;
+
+export function DebugStart(arg1:string,arg2:string,arg3:string,arg4:Record<string, any>):Promise<api.DebugStarted>;
 
 export function Definition(arg1:string,arg2:string,arg3:number):Promise<complete.Definition>;
 

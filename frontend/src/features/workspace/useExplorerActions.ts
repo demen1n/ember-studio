@@ -13,6 +13,7 @@ interface Docs {
   openObject: (kind: string, name: string, goto?: Goto) => void;
   openSql: (title: string, text: string, autorun?: boolean) => void;
   openImport: (table: string) => void;
+  openDebug: (name: string) => void;
 }
 
 // useExplorerActions turns explorer commands into tabs of the workspace.
@@ -52,6 +53,7 @@ export function useExplorerActions(connId: string, docs: Docs, ask: Ask) {
           }),
         );
       },
+      debugProcedure: docs.openDebug,
       switchObject: (kind, name, on) => {
         ask(switchObject(connId, kind, name, on));
       },

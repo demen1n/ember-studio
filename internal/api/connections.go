@@ -18,6 +18,7 @@ import (
 	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/meta"
 	"github.com/demen1n/ember-studio/internal/query"
+	"github.com/demen1n/ember-studio/internal/stepper"
 )
 
 const (
@@ -65,8 +66,9 @@ type session struct {
 	onChanged func(id string)
 
 	mu       sync.Mutex
-	docs     map[string]*query.Doc // editor transactions by editor ID
-	index    *complete.Index       // completion index of indexOf
+	docs     map[string]*query.Doc       // editor transactions by editor ID
+	debugs   map[string]*stepper.Session // by tab ID
+	index    *complete.Index             // completion index of indexOf
 	indexOf  *meta.Schema
 	runs     map[string]context.CancelFunc // running scripts and loads by run ID
 	imports  map[string]*importReport      // failed rows of finished loads
@@ -98,6 +100,8 @@ func (s *session) close() (dropped int, err error) {
 	s.mu.Lock()
 	docs := s.docs
 	s.docs = map[string]*query.Doc{}
+	debugs := s.debugs
+	s.debugs = map[string]*stepper.Session{}
 	s.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(context.Background(), stopWait)
@@ -108,6 +112,13 @@ func (s *session) close() (dropped int, err error) {
 			var err error // the connection goes anyway
 			defer diag.Recover(&err)
 			err = d.Close()
+		}()
+	}
+	for _, d := range debugs {
+		go func() {
+			var err error
+			defer diag.Recover(&err)
+			err = d.Abort(stopWait)
 		}()
 	}
 	s.meta.Close()
@@ -246,7 +257,7 @@ func (a *App) open(profileID, password string, seq uint64) (*session, string, er
 	bctx, bcancel := context.WithCancel(sctx)
 	s := &session{
 		conn: conn, bg: bg, meta: meta.NewCache(bg, a.log.With("conn", id)), view: view, seq: seq,
-		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{},
+		ctx: sctx, cancel: scancel, docs: map[string]*query.Doc{}, debugs: map[string]*stepper.Session{},
 		beatCtx: bctx, stopBeat: bcancel, check: make(chan struct{}, 1),
 	}
 	s.onLost = func(editor string, l query.Lost) { a.txLost(s, editor, l) }
