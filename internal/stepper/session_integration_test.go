@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,9 +64,10 @@ func start(t *testing.T, conn *fb.Conn, src string, args ...string) *Session {
 func values(p *Program, args []string) map[string]*string {
 	out := map[string]*string{}
 	for i, a := range args {
-		out[p.routine.In[i].Name.Name] = &a
+		arg := p.Params()[i].Arg
+		out[arg] = &a
 		if a == "NULL" {
-			out[p.routine.In[i].Name.Name] = nil
+			out[arg] = nil
 		}
 	}
 	return out
@@ -300,11 +302,42 @@ func TestSameAsServer(t *testing.T) {
 				}
 				conn := stand(t, srv)
 				fbtest.Exec(t.Context(), t, conn, tt.src)
-				want := onServer(t, conn, tt.args)
+				want := onServer(t, conn, callOf(tt.args), tt.args)
 				assert.Equal(t, want, debugged(t, conn, tt.src, tt.args))
+
+				block, ok := asBlock(t, tt.src)
+				if !ok {
+					return
+				}
+				want = onServer(t, conn, block, tt.args)
+				assert.Equal(t, want, debugged(t, conn, block, tt.args), "as a block")
 			})
 		}
 	})
+}
+
+// asBlock makes a procedure of the samples an EXECUTE BLOCK. Its parameters
+// have no defaults: a sample with some is not ok.
+func asBlock(t *testing.T, src string) (block string, ok bool) {
+	t.Helper()
+	p, err := Load(src)
+	require.NoError(t, err)
+	for _, in := range slices.Backward(p.routine.In) {
+		if !in.Default.Empty() {
+			return "", false
+		}
+		src = src[:in.End] + " = ?" + src[in.End:]
+	}
+	rest, ok := strings.CutPrefix(src, "create procedure p")
+	require.True(t, ok)
+	return "execute block" + rest, true
+}
+
+func callOf(args []string) string {
+	if len(args) == 0 {
+		return "select * from p"
+	}
+	return "select * from p(" + strings.TrimSuffix(strings.Repeat("?, ", len(args)), ", ") + ")"
 }
 
 // outcome is what a procedure did.
@@ -314,18 +347,15 @@ type outcome struct {
 	tables [][]any
 }
 
-// procedureLine is a place that only the server names: the debugger shows it.
-var procedureLine = regexp.MustCompile(`(?m)^At procedure '.*$`)
+// serverLine is a place that only the server names: the debugger shows it.
+var serverLine = regexp.MustCompile(`(?m)^At (procedure '|block line).*$`)
 
-func onServer(t *testing.T, conn *fb.Conn, args []string) outcome {
+func onServer(t *testing.T, conn *fb.Conn, call string, args []string) outcome {
 	t.Helper()
 	tx, err := conn.BeginTx(t.Context())
 	require.NoError(t, err)
 	defer func() { _ = tx.Rollback() }()
-	call, vals := "select * from p", []any{}
-	if len(args) > 0 {
-		call += "(" + strings.TrimSuffix(strings.Repeat("?, ", len(args)), ", ") + ")"
-	}
+	vals := []any{}
 	for _, a := range args {
 		if a == "NULL" {
 			vals = append(vals, nil)
@@ -338,7 +368,7 @@ func onServer(t *testing.T, conn *fb.Conn, args []string) outcome {
 	if err != nil {
 		se, ok := fb.AsServerError(err)
 		require.True(t, ok, err)
-		out.err = strings.TrimSpace(procedureLine.ReplaceAllString(se.Message, ""))
+		out.err = strings.TrimSpace(serverLine.ReplaceAllString(se.Message, ""))
 		return out
 	}
 	out.tables = tables(t, tx)
@@ -439,6 +469,20 @@ end`
 		assert.EqualValues(t, 3, value(t, st, "N"))
 		assert.Equal(t, [][]any{{int64(1)}}, st.Rows)
 		assert.Equal(t, Finished, run(t, s, Command{Mode: Continue}).Status)
+	})
+}
+
+// TestBlockIsCompiledFirst: a mistake of the last line shows before the first
+// one runs.
+func TestBlockIsCompiledFirst(t *testing.T) {
+	t.Parallel()
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		conn := stand(t, srv)
+		p, err := Load("execute block (a integer = :id) as\nbegin\n  a = a + 1;\n  update goods set nosuch = 1;\nend")
+		require.NoError(t, err)
+		_, err = Start(t.Context(), conn, p, map[string]*string{"ID": nil})
+		require.ErrorContains(t, err, "NOSUCH")
+		require.ErrorContains(t, err, "line 4")
 	})
 }
 

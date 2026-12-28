@@ -45,6 +45,16 @@ func (s *txServer) query(ctx context.Context, text string, args []any) (rows, er
 	return out, nil
 }
 
+// check has the server compile a statement and runs nothing.
+func (s *txServer) check(ctx context.Context, text string) error {
+	st, err := s.tx.PrepareContext(ctx, text)
+	if err != nil {
+		return fmt.Errorf("prepare: %w", err)
+	}
+	defer st.Close() //nolint:errcheck // nothing was run
+	return nil
+}
+
 type txRows struct {
 	rs     *sql.Rows
 	cancel context.CancelFunc

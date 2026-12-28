@@ -15,14 +15,15 @@ import (
 	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/psql"
 	"github.com/demen1n/ember-studio/internal/query"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
 
 // Errors.
 var (
-	ErrOver      = errors.New("отладка уже закончена")
-	ErrNotDone   = errors.New("процедура не дошла до конца: её изменения можно только откатить")
-	ErrBusy      = errors.New("сервер не прервал оператор вовремя")
-	errProcedure = errors.New("отладчик пока выполняет только процедуры с телом на PSQL")
+	ErrOver    = errors.New("отладка уже закончена")
+	ErrNotDone = errors.New("выполнение не дошло до конца: изменения можно только откатить")
+	ErrBusy    = errors.New("сервер не прервал оператор вовремя")
+	errKind    = errors.New("отладчик пока выполняет только процедуры с телом на PSQL и EXECUTE BLOCK")
 )
 
 const (
@@ -93,13 +94,13 @@ type State struct {
 	Late bool `json:"late"`
 }
 
-// Program is a procedure ready to be debugged.
+// Program is a procedure or an EXECUTE BLOCK ready to be debugged.
 type Program struct {
 	src     string
 	routine *psql.Routine
 }
 
-// Load parses the source of a procedure.
+// Load parses the source of a procedure or an EXECUTE BLOCK.
 func Load(src string) (*Program, error) {
 	u, err := psql.Parse(src)
 	if pe, ok := errors.AsType[*psql.Error](err); ok {
@@ -109,10 +110,49 @@ func Load(src string) (*Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	if u.Kind != psql.Procedure || u.Routines[0].Body == nil {
-		return nil, errProcedure
+	if u.Kind != psql.Procedure && u.Kind != psql.ExecuteBlock || u.Routines[0].Body == nil {
+		return nil, errKind
 	}
-	return &Program{src: src, routine: u.Routines[0]}, nil
+	p := &Program{src: src, routine: u.Routines[0]}
+	if _, err := p.scope(); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// IsBlock tells an EXECUTE BLOCK from a procedure.
+func (p *Program) IsBlock() bool { return p.routine.Kind == psql.ExecuteBlock }
+
+func (p *Program) scope() (*scope, error) {
+	s := newScope(p.src, p.routine)
+	if p.IsBlock() {
+		if err := bindInputs(s.vars); err != nil {
+			return nil, err
+		}
+	}
+	return s, nil
+}
+
+// Param is a parameter to give a value to.
+type Param struct {
+	Arg  string // its key in the arguments of Start
+	Name string
+	Type string // as the source has it
+}
+
+// Params are the parameters in order.
+func (p *Program) Params() []Param {
+	s, err := p.scope()
+	if err != nil { // Load has checked it
+		return nil
+	}
+	var out []Param
+	for _, v := range s.vars {
+		if v.role == RoleIn {
+			out = append(out, Param{Arg: v.arg, Name: v.name, Type: v.full})
+		}
+	}
+	return out
 }
 
 // Lines are the lines where a breakpoint may stand.
@@ -127,7 +167,7 @@ func (p *Program) Outputs() []string {
 	return out
 }
 
-// Session is one run of a procedure, in a transaction of its own. Methods
+// Session is one run of a program, in a transaction of its own. Methods
 // are safe for concurrent use and run one at a time; Cancel interrupts Run.
 type Session struct {
 	ctx     context.Context // of the transaction
@@ -145,9 +185,13 @@ type Session struct {
 }
 
 // Start begins a transaction and stops before the first statement. args are
-// the texts of the parameters by name, nil for NULL; one that is absent gets
+// the texts of the parameters by Param.Arg, nil for NULL; one that is absent gets
 // its default. ctx bounds the life of the session.
 func Start(ctx context.Context, conn query.Attacher, p *Program, args map[string]*string) (_ *Session, err error) {
+	names, err := p.scope()
+	if err != nil {
+		return nil, err
+	}
 	s := &Session{body: p.routine.Body}
 	s.ctx, s.release = context.WithCancel(ctx)
 	defer func() {
@@ -163,7 +207,15 @@ func Start(ctx context.Context, conn query.Attacher, p *Program, args map[string
 		return nil, err
 	}
 	srv := &txServer{ctx: s.ctx, tx: s.tx, stmts: map[string]*sql.Stmt{}}
-	s.m = &machine{scope: newScope(p.src, p.routine), srv: srv, suspend: s.suspended}
+	s.m = &machine{scope: names, srv: srv, suspend: s.suspended}
+	if p.IsBlock() {
+		// The server has never seen it: a mistake further on is to show
+		// before anything runs.
+		if err := srv.check(s.ctx, sqlparse.Prepare(p.src).SQL); err != nil {
+			_ = s.end(false)
+			return nil, errors.New(s.message(err))
+		}
+	}
 	if err := s.m.prepare(s.ctx, args); err != nil {
 		_ = s.end(false)
 		return nil, errors.New(s.message(err))
@@ -178,7 +230,7 @@ func (m *machine) prepare(ctx context.Context, args map[string]*string) error {
 	given, plain := &block{}, &block{}
 	var initial []*variable
 	for _, v := range m.vars {
-		value, ok := args[v.name]
+		value, ok := args[v.arg]
 		switch {
 		case v.role == RoleIn && ok:
 			if value != nil {
