@@ -1,5 +1,5 @@
 import type { config } from '../../wailsjs/go/models';
-import { nextId, restore, sameTab, toDrafts } from './drafts';
+import { isEditKept, nextId, restore, sameTab, toDrafts } from './drafts';
 import type { Doc } from './useDocs';
 
 export interface Shown {
@@ -104,10 +104,14 @@ function together(p: Profile): Doc[] {
     if (parts.length > 1 && isBlank(d)) continue;
     const same = out.findIndex((o) => sameTab(o, d));
     if (same < 0) out.push(d);
-    else if (d.id === p.activeId) out[same] = d;
+    else if (isBetter(d, out[same], p.activeId)) out[same] = d;
   }
   return out.length > 0 ? out : (parts[0]?.docs ?? []);
 }
+
+// Of two tabs of one object the one with edits is kept, then the one shown.
+const isBetter = (d: Doc, than: Doc | undefined, activeId?: string) =>
+  than === undefined || isEditKept(d) !== isEditKept(than) ? isEditKept(d) : d.id === activeId;
 
 const isBlank = (d: Doc) => d.type === 'sql' && d.tabs.every((t) => t.text.trim() === '');
 

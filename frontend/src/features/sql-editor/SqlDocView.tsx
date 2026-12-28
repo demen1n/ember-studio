@@ -11,7 +11,16 @@ import { CloseTxDialog } from '../workspace/CloseTxDialog';
 import type { SqlDoc } from '../workspace/useDocs';
 import { QueryTabStrip } from './QueryTabStrip';
 import { QueryTabView } from './QueryTabView';
-import { addTab, closeTab, moveTab, renameTab, selectTab, setTabText, stepTab } from './queryTabs';
+import {
+  addTab,
+  closeTab,
+  moveTab,
+  type QueryTab,
+  renameTab,
+  selectTab,
+  setTabText,
+  stepTab,
+} from './queryTabs';
 import { noTx, type TxView } from './useSqlRunner';
 import { type TxEnd, useTxChanged, useTxLost } from '../../shared/useTxLost';
 
@@ -39,6 +48,7 @@ interface SqlDocViewProps {
   onBusy: (id: string, busy: boolean) => void; // a statement of the editor runs
   onOpenObject: (kind: string, name: string) => void;
   onDebugBlock: (sql: string) => void; // steps through an EXECUTE BLOCK
+  onQueryClosed: (d: SqlDoc, tab: QueryTab) => void;
 }
 
 // SqlDocView is an SQL editor: query tabs that share one transaction. One
@@ -58,6 +68,7 @@ export function SqlDocView({
   onBusy,
   onOpenObject,
   onDebugBlock,
+  onQueryClosed,
 }: SqlDocViewProps) {
   const [tx, setTxState] = useState<TxView>(initialTx);
   const [running, setRunning] = useState<Record<string, boolean>>({});
@@ -133,6 +144,8 @@ export function SqlDocView({
     scriptRuns.forget(`${doc.id}/${tabId}`);
     setRunning(without);
     setUsed(without);
+    const tab = doc.tabs.find((t) => t.id === tabId);
+    if (tab) onQueryClosed(doc, tab);
     patch((d) => closeTab(d, tabId));
   };
 

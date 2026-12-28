@@ -2084,6 +2084,22 @@ export namespace config {
 	        this.text = source["text"];
 	    }
 	}
+	export class RoutineDraft {
+	    stamp: string;
+	    parts: string[];
+	    form?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RoutineDraft(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.stamp = source["stamp"];
+	        this.parts = source["parts"];
+	        this.form = source["form"];
+	    }
+	}
 	export class ScriptDraft {
 	    path: string;
 	    encoding: string;
@@ -2111,6 +2127,7 @@ export namespace config {
 	    kind?: string;
 	    name?: string;
 	    script?: ScriptDraft;
+	    routine?: RoutineDraft;
 	    title: string;
 	    tabs?: DraftTab[];
 	    active: number;
@@ -2128,6 +2145,7 @@ export namespace config {
 	        this.kind = source["kind"];
 	        this.name = source["name"];
 	        this.script = this.convertValues(source["script"], ScriptDraft);
+	        this.routine = this.convertValues(source["routine"], RoutineDraft);
 	        this.title = source["title"];
 	        this.tabs = this.convertValues(source["tabs"], DraftTab);
 	        this.active = source["active"];
@@ -2252,6 +2270,7 @@ export namespace config {
 		    return a;
 		}
 	}
+	
 	
 	export class Snippet {
 	    name: string;

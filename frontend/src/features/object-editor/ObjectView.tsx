@@ -1,5 +1,5 @@
 import { RoutineEditor } from '../routine-editor/RoutineEditor';
-import type { Goto } from '../workspace/useDocs';
+import type { Goto, RoutineEdit } from '../workspace/useDocs';
 import { TableEditor } from '../table-editor/TableEditor';
 import { ObjectCard } from './ObjectCard';
 
@@ -15,6 +15,8 @@ interface ObjectViewProps {
   onRunProcedure: (name: string) => void;
   onDebug: (kind: string, name: string) => void;
   onRenamed: (docId: string, name: string) => void;
+  edit?: RoutineEdit; // of a routine, not compiled yet
+  onEdit: (docId: string, edit: RoutineEdit | undefined) => void;
   onDirty: (docId: string, dirty: boolean) => void;
   onClose: (docId: string) => void;
 }
@@ -34,6 +36,8 @@ export function ObjectView(props: ObjectViewProps) {
     onRunProcedure,
     onDebug,
     onRenamed,
+    edit,
+    onEdit,
     onDirty,
     onClose,
   } = props;
@@ -70,6 +74,8 @@ export function ObjectView(props: ObjectViewProps) {
         onOpenObject={onOpenObject}
         onRunProcedure={onRunProcedure}
         onDebug={onDebug}
+        edit={edit}
+        onEdit={onEdit}
         onRenamed={(n) => {
           onRenamed(docId, n);
         }}

@@ -9,6 +9,7 @@ export interface WorkspaceCommands {
   openScript: () => void;
   importData: () => void;
   go: (by: -1 | 1) => void; // over the tabs shown before
+  reopen: () => void; // the tab closed last
   snippets: () => void;
   settings: () => void;
   logs: () => void;
@@ -38,6 +39,7 @@ export function commandEntries(
     c('Новый скрипт', cmd.newScript),
     c('Открыть скрипт из файла…', cmd.openScript),
     c('Импорт данных в таблицу…', cmd.importData),
+    c('Вернуть закрытую вкладку', cmd.reopen, '', 'Ctrl+Shift+T'),
     c(
       'Назад',
       () => {

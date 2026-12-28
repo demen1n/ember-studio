@@ -36,6 +36,8 @@ import { useActionHost } from '../object-actions/useActionHost';
 import { CloseDialogs } from './CloseDialogs';
 import { useExplorerActions } from './useExplorerActions';
 import { useVisits } from './useVisits';
+import { isEditKept } from './drafts';
+import { useWorkspaceKeys } from './useWorkspaceKeys';
 
 // OpenRequest asks a workspace to show something: an object found by a search
 // in another one, a new script, a tool, a tab. seq tells requests apart.
@@ -91,7 +93,11 @@ export function Workspace(props: WorkspaceProps) {
 
   // The parent asks before a disconnect loses changes in these tabs.
   const tabState: LostTab[] = docs.docs
-    .map((d) => ({ docId: d.id, title: docTitle(d), losses: closing.losses(d) }))
+    .map((d) => ({
+      docId: d.id,
+      title: docTitle(d),
+      losses: closing.losses(d).filter((l) => l !== 'edits' || !isEditKept(d)),
+    }))
     .filter((t) => t.losses.length > 0);
   const tabStateKey = JSON.stringify(tabState);
   useEffect(() => {
@@ -117,21 +123,6 @@ export function Workspace(props: WorkspaceProps) {
     else docs.openTool(r.tool);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a request is handled once
   }, [openRequest]);
-
-  // Ctrl+Shift+F opens the search of the visible workspace.
-  useEffect(() => {
-    if (hidden) return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'KeyF') {
-        e.preventDefault();
-        openSearch();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [hidden, openSearch]);
 
   const newSql = () => {
     docs.openSql('SQL', '');
@@ -161,6 +152,10 @@ export function Workspace(props: WorkspaceProps) {
     },
     [setActiveId],
   );
+  const reopen = () => {
+    if (docs.reopenClosed()) setFocusSeq((n) => n + 1);
+  };
+  useWorkspaceKeys(!hidden, { search: openSearch, reopen });
   const go = useVisits(!hidden, docs.docs, active, showTab, openObject);
 
   return (
@@ -263,6 +258,7 @@ export function Workspace(props: WorkspaceProps) {
                             onBusy={closing.onBusy}
                             onOpenObject={docs.openObject}
                             onDebugBlock={docs.openDebugBlock}
+                            onQueryClosed={docs.queryClosed}
                           />
                         )}
                         {d.type === 'script' && (
@@ -361,6 +357,8 @@ export function Workspace(props: WorkspaceProps) {
                             onRunProcedure={actions.runProcedure}
                             onDebug={actions.debug}
                             onRenamed={docs.renameObject}
+                            edit={d.edit}
+                            onEdit={docs.editObject}
                             onDirty={closing.onEdited}
                             onClose={docs.close}
                           />
@@ -398,6 +396,7 @@ export function Workspace(props: WorkspaceProps) {
                 openScript: openScriptFile,
                 importData: newImport,
                 go,
+                reopen,
                 snippets: props.onSnippets,
                 settings: props.onSettings,
                 logs: props.onLogs,

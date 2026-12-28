@@ -28,7 +28,8 @@ type Draft struct {
 	Kind string `json:"kind,omitempty"`
 	Name string `json:"name,omitempty"`
 
-	Script *ScriptDraft `json:"script,omitempty"`
+	Script  *ScriptDraft  `json:"script,omitempty"`
+	Routine *RoutineDraft `json:"routine,omitempty"`
 
 	Title  string     `json:"title"`
 	Tabs   []DraftTab `json:"tabs,omitempty"`
@@ -53,6 +54,13 @@ type ScriptDraft struct {
 	Text     string `json:"text"`
 	// Saved is the text of the file now. It is filled on load, not stored.
 	Saved string `json:"saved,omitempty"`
+}
+
+// RoutineDraft is the source of a routine edited and not compiled yet.
+type RoutineDraft struct {
+	Stamp string   `json:"stamp"` // of the version it was edited from
+	Parts []string `json:"parts"`
+	Form  string   `json:"form,omitempty"` // of a trigger, as the editor wrote it
 }
 
 // Drafts keeps the tabs of each profile in dir/<profileID>.json.
