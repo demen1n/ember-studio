@@ -61,8 +61,13 @@ test('the menu of the editor is in Russian and runs the statement', async ({ stu
     await item.hover({ timeout: 1000 });
     await page.waitForTimeout(300);
     await item.click({ timeout: 1000 });
-    expect(await studio.calls('PlanRun')).toHaveLength(1);
+    // The run starts a moment after the click: do not click again before that.
+    await expect
+      .poll(async () => (await studio.calls('PlanRun')).length, { timeout: 3000 })
+      .toBeGreaterThan(0);
   }).toPass();
+  await page.waitForTimeout(300);
+  expect(await studio.calls('PlanRun')).toHaveLength(1);
 });
 
 test('tabs close from their menu and by keys', async ({ studio }) => {
