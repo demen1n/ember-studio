@@ -2,6 +2,7 @@ import { DiffView } from '../../shared/DiffView';
 import { Modal } from '../../shared/Modal';
 import type { meta } from '../../wailsjs/go/models';
 import type { TriggerView } from '../../app/settings';
+import { kindTitles } from '../object-editor/kindTitles';
 import { routineText, viewOf } from './source';
 import type { Review } from './useRoutine';
 
@@ -15,7 +16,8 @@ interface CompileDialogProps {
 }
 
 // CompileDialog shows the difference with the server version before a
-// compile and warns when somebody changed the object meanwhile.
+// compile and warns when somebody changed the object meanwhile, or when the
+// name in the text belongs to another object.
 export function CompileDialog({
   review,
   edited,
@@ -24,10 +26,23 @@ export function CompileDialog({
   onTakeServer,
   onCancel,
 }: CompileDialogProps) {
-  const { server, changed, plan } = review;
-  const original = server ? routineText(viewOf(server, view)) : '';
+  const { server, changed, plan, replaces } = review;
+  const shown = replaces ?? server;
+  const original = shown ? routineText(viewOf(shown, view)) : '';
   return (
-    <Modal title="Компилировать?" alert className="modal-wide" onClose={onCancel}>
+    <Modal
+      title={replaces ? 'Заменить существующий объект?' : 'Компилировать?'}
+      alert
+      className="modal-wide"
+      onClose={onCancel}
+    >
+      {replaces && (
+        <div className="warn-banner">
+          Имя занято: в базе уже есть {kindTitles[replaces.kind] ?? 'объект'} <b>{replaces.name}</b>
+          . Слева — текст этого объекта, компиляция его заменит. Чтобы сохранить его, отмените и
+          дайте своему объекту другое имя.
+        </div>
+      )}
       {changed && (
         <div className="warn-banner">
           {server
@@ -76,8 +91,8 @@ export function CompileDialog({
           </button>
         )}
         <span className="grow" />
-        <button type="button" className="primary" onClick={onCompile}>
-          Компилировать
+        <button type="button" className={replaces ? 'danger' : 'primary'} onClick={onCompile}>
+          {replaces ? 'Заменить' : 'Компилировать'}
         </button>
         <button type="button" onClick={onCancel} autoFocus>
           Отмена

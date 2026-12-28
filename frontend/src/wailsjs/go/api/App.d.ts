@@ -199,6 +199,8 @@ export function RefreshMetadata(arg1:string):Promise<void>;
 
 export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api.RelationDetails>;
 
+export function ReplacedRoutine(arg1:string,arg2:meta.Routine):Promise<meta.Routine>;
+
 export function ResultSource(arg1:string,arg2:string):Promise<api.DataSource>;
 
 export function Rollback(arg1:string,arg2:string):Promise<query.TxState>;
