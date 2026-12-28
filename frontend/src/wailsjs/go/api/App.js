@@ -94,6 +94,26 @@ export function CountRows(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['api']['App']['CountRows'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function DebugCancel(arg1, arg2) {
+  return window['go']['api']['App']['DebugCancel'](arg1, arg2);
+}
+
+export function DebugEnd(arg1, arg2, arg3) {
+  return window['go']['api']['App']['DebugEnd'](arg1, arg2, arg3);
+}
+
+export function DebugOpen(arg1, arg2) {
+  return window['go']['api']['App']['DebugOpen'](arg1, arg2);
+}
+
+export function DebugRun(arg1, arg2, arg3) {
+  return window['go']['api']['App']['DebugRun'](arg1, arg2, arg3);
+}
+
+export function DebugStart(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['DebugStart'](arg1, arg2, arg3, arg4);
+}
+
 export function Definition(arg1, arg2, arg3) {
   return window['go']['api']['App']['Definition'](arg1, arg2, arg3);
 }
