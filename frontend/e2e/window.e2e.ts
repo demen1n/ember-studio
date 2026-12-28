@@ -84,9 +84,9 @@ test('tabs that were not read or saved are told about', async ({ studio }) => {
   await studio.connect('Склад');
   const banner = studio.page.locator('.error-banner');
   await expect(banner).toBeVisible();
-  await banner.click();
+  await banner.getByRole('button', { name: 'Скрыть' }).click();
   await expect(banner).toContainText('Вкладки не сохранены');
-  await banner.click();
+  await banner.getByRole('button', { name: 'Скрыть' }).click();
   await expect(banner).toBeHidden();
 
   // The next change saves everything.
@@ -101,7 +101,7 @@ test('a list of connections that was not read is told about', async ({ studio })
   await studio.open({ failures: { Profiles: 1 } });
   const banner = studio.page.locator('.error-banner');
   await expect(banner).toBeVisible();
-  await banner.click();
+  await banner.getByRole('button', { name: 'Скрыть' }).click();
   await expect(banner).toBeHidden();
   await expect(studio.button('Новое подключение')).toBeVisible();
 });

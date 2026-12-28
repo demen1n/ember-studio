@@ -44,7 +44,7 @@ export function summarize(r: Shown, a: query.Analysis | undefined): Summary {
     : [];
   const out = {
     title: `${r.verb} выполнен`,
-    time: `${String(r.elapsedMs)} мс`,
+    time: took(r.elapsedMs),
     detail: statsSummary(r.stats),
   };
   if (dmlVerbs.has(r.verb) && r.affected >= 0) {
@@ -60,6 +60,17 @@ export function summarize(r: Shown, a: query.Analysis | undefined): Summary {
   }
   return out;
 }
+
+// seconds is a time that still goes on: 7 с, 2 мин 05 с.
+export function seconds(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return `${String(s)} с`;
+  return `${String(Math.floor(s / 60))} мин ${String(s % 60).padStart(2, '0')} с`;
+}
+
+// took is the time of a finished statement.
+export const took = (ms: number) =>
+  ms < 10_000 ? `${String(ms)} мс` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} с` : seconds(ms);
 
 export function summaryLine(s: Summary): string {
   return [s.title, s.time, s.detail].filter(Boolean).join(' · ');

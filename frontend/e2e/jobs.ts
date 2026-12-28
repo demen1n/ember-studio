@@ -216,6 +216,7 @@ export function installJobs(options: BackendOptions) {
           window.e2e.emit('export:progress', { connId, docId, rows: 1500 });
         }, 50);
       }),
+    CancelConnect: () => null,
     Cancel: () => {
       stop?.();
       return null;

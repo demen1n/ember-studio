@@ -1,4 +1,5 @@
 import { formatMs } from './model';
+import { ErrorBanner } from '../../shared/ErrorBanner';
 import type { Run } from './useImport';
 
 interface RunViewProps {
@@ -30,7 +31,7 @@ export function RunView({ run, columns, onCancel, onSaveReport, onClose }: RunVi
           </button>
         )}
       </div>
-      {run.error !== '' && <div className="error-banner">{run.error}</div>}
+      {run.error !== '' && <ErrorBanner text={run.error} />}
       {done && <Summary run={run} />}
       {done && done.kept > 0 && (
         <>

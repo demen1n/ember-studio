@@ -92,7 +92,8 @@ and wire encryption.
 | Alt+Shift+F | Format the queries of the text or of the selection |
 | Alt+←, Alt+→ | Back and forward over the tabs and objects shown before |
 | Ctrl+Shift+F | Search in metadata |
-| Ctrl+T, Ctrl+W | New query tab, close it |
+| Ctrl+T, Ctrl+W | New query tab, close the tab |
+| Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |
 | Ctrl+Shift+T | Reopen the tab closed last |
 | F4 | Pick a value from the referenced table |
 

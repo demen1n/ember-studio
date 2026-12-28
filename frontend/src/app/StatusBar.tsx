@@ -21,7 +21,9 @@ interface StatusBarProps {
   active?: api.Connection;
   busyId?: string;
   offline: boolean; // the server of the active connection does not answer
-  connecting: string[]; // names of the connections being opened
+  connecting: api.Profile[]; // being opened
+  reopening?: api.Profile;
+  onCancelConnect: (profileId: string) => void;
   openTx: OpenTx[]; // of all connections
   commands: ConnectionCommands;
   onShowTx: (tx: OpenTx) => void;
@@ -31,6 +33,22 @@ interface StatusBarProps {
 
 interface Menu extends MenuPlace {
   items: MenuItem[];
+}
+
+function Connecting(p: { text: string; profile: api.Profile; bar: StatusBarProps }) {
+  return (
+    <span className="app-status-busy">
+      {p.text} {p.profile.name}…{' '}
+      <button
+        type="button"
+        onClick={() => {
+          p.bar.onCancelConnect(p.profile.id);
+        }}
+      >
+        Отменить
+      </button>
+    </span>
+  );
 }
 
 // StatusBar says where the user works and what is not committed, whatever
@@ -96,7 +114,8 @@ export function StatusBar(p: StatusBarProps) {
           <Icon name="up" size={14} />
         </button>
       )}
-      {p.busyId && <span>переподключение…</span>}
+      {p.reopening && <Connecting text="переподключение к" profile={p.reopening} bar={p} />}
+      {p.busyId && !p.reopening && <span>отключение…</span>}
       {p.offline && !p.busyId && (
         <span
           className="app-status-offline"
@@ -106,9 +125,9 @@ export function StatusBar(p: StatusBarProps) {
           Нет связи, подключаюсь снова…
         </span>
       )}
-      {p.connecting.length > 0 && (
-        <span className="app-status-busy">подключение к {p.connecting.join(', ')}…</span>
-      )}
+      {p.connecting.map((c) => (
+        <Connecting key={c.id} text="подключение к" profile={c} bar={p} />
+      ))}
       {env === 'prod' && (
         <span className="app-status-prod">каждое изменение требует подтверждения</span>
       )}

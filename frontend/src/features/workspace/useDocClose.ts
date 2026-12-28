@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { AbortDoc, CloseDoc, DebugEnd } from '../../wailsjs/go/api/App';
 import { errorText } from '../../shared/errors';
@@ -32,13 +32,24 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     setBusy((m) => ((m[id] ?? false) === b ? m : { ...m, [id]: b }));
   }, []);
 
+  // queue has the tabs to close one after another, each with its question.
+  const queue = useRef<string[]>([]);
+  const request = useRef<(id: string) => void>(undefined);
+  const next = useCallback((closed: string) => {
+    if (queue.current[0] !== closed) return;
+    queue.current = queue.current.slice(1);
+    const [id] = queue.current;
+    if (id !== undefined) request.current?.(id);
+  }, []);
+
   const drop = useCallback(
     (id: string) => {
       setAsking(undefined);
       setEdited((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
       close(id);
+      next(id);
     },
-    [close],
+    [close, next],
   );
 
   const finish = useCallback(
@@ -55,14 +66,16 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
           setTx((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
           setBusy((m) => Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)));
           close(id);
+          next(id);
         },
         (e: unknown) => {
+          queue.current = [];
           setError(errorText(e));
           setFailed(id);
         },
       );
     },
-    [connId, docs, close],
+    [connId, docs, close, next],
   );
 
   // proceed closes a tab whose script, if any, may be stopped. No statement
@@ -88,13 +101,17 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     [docs, tx, edited, drop, finish],
   );
 
-  const request = useCallback(
+  const ask = useCallback(
     (id: string) => {
       if (busy[id] || runsIn(scriptRuns.running(), id)) setStopping(id);
       else proceed(id);
     },
     [busy, proceed],
   );
+
+  useEffect(() => {
+    request.current = ask;
+  }, [ask]);
 
   const losses = (d: Doc) =>
     lossesOf(d.type, {
@@ -103,8 +120,18 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
       edited: edited[d.id] ?? false,
     });
 
+  // closeMany closes the tabs with nothing to lose, then asks about the rest.
+  const closeMany = (list: Doc[]) => {
+    const lossy = list.filter((d) => losses(d).length > 0);
+    queue.current = lossy.map((d) => d.id);
+    for (const d of list) if (!lossy.includes(d)) proceed(d.id);
+    const [first] = lossy;
+    if (first) ask(first.id);
+  };
+
   // reset forgets the state of tabs whose views start afresh.
   const reset = useCallback(() => {
+    queue.current = [];
     setTx({});
     setEdited({});
     setBusy({});
@@ -132,7 +159,11 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
     discard: () => {
       if (asking) drop(asking);
     },
-    request,
+    request: (id: string) => {
+      queue.current = [];
+      ask(id);
+    },
+    closeMany,
     losses,
     asking,
     stopping,
@@ -146,6 +177,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
       else proceed(stopping);
     },
     cancelStop: () => {
+      queue.current = [];
       setStopping(undefined);
     },
     error,
@@ -160,6 +192,7 @@ export function useDocClose(connId: string, docs: Doc[], close: (id: string) => 
       if (asking) finish(asking, false);
     },
     cancel: () => {
+      queue.current = [];
       setAsking(undefined);
       setError('');
     },

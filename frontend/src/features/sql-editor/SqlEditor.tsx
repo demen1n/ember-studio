@@ -76,6 +76,7 @@ export function SqlEditor(props: SqlEditorProps) {
             monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter,
             ...(props.onRun ? [monaco.KeyCode.F9] : []),
           ],
+          ...(props.onRun && inMenu(1)),
           run: (e) => {
             runRef.current?.(e as CodeEditor);
           },
@@ -88,6 +89,7 @@ export function SqlEditor(props: SqlEditorProps) {
               ...(props.onRun ? [] : [monaco.KeyCode.F9]),
               monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
             ],
+            ...inMenu(4),
             run: () => {
               scriptRef.current?.();
             },
@@ -96,7 +98,8 @@ export function SqlEditor(props: SqlEditorProps) {
         if (props.onPrepare) {
           addAction(ed, {
             id: 'ember.prepare',
-            label: 'Подготовить и показать план',
+            label: 'План',
+            ...inMenu(2),
             keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
             run: () => {
               prepareRef.current?.();
@@ -107,6 +110,7 @@ export function SqlEditor(props: SqlEditorProps) {
           addAction(ed, {
             id: 'ember.compile',
             label: 'Компилировать',
+            ...inMenu(3),
             keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.F9],
             run: () => {
               compileRef.current?.();
@@ -159,6 +163,12 @@ export function SqlEditor(props: SqlEditorProps) {
     />
   );
 }
+
+// inMenu puts an action into the first group of the context menu.
+const inMenu = (order: number) => ({
+  contextMenuGroupId: '0_run',
+  contextMenuOrder: order,
+});
 
 // addListActions adds Split and Join of the selection: a list such as
 // "col1, col2, col3" one item a line and back. Each is one undo step.

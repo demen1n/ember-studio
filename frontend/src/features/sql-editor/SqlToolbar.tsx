@@ -4,6 +4,7 @@ import { Icon } from '../../shared/Icon';
 
 interface SqlToolbarProps {
   running: boolean;
+  cancelling: boolean; // asked to stop, still running
   locked: boolean; // another query tab of the editor is running
   tx: TxView;
   queries: number; // query tabs of the editor
@@ -35,7 +36,7 @@ export function SqlToolbar(p: SqlToolbarProps) {
       <button
         type="button"
         className={`stop${p.running ? ' running' : ''}`}
-        disabled={!p.running}
+        disabled={!p.running || p.cancelling}
         onClick={p.onCancel}
         title="Прервать запрос. Транзакция и её изменения остаются"
         aria-label="Прервать"

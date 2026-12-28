@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { CloseDoc, Commit, Rollback } from '../../wailsjs/go/api/App';
@@ -19,8 +19,8 @@ import {
   renameTab,
   selectTab,
   setTabText,
-  stepTab,
 } from './queryTabs';
+import { useQueryKeys } from './useQueryKeys';
 import { noTx, type TxView } from './useSqlRunner';
 import { type TxEnd, useTxChanged, useTxLost } from '../../shared/useTxLost';
 
@@ -82,7 +82,8 @@ export function SqlDocView({
   const [used, setUsed] = useState<Record<string, boolean>>(() =>
     initialTx.active ? Object.fromEntries(doc.tabs.map((t) => [t.id, true])) : {},
   );
-  const [asking, setAsking] = useState<string>();
+  // asks how to end the transaction before a query, and also others, close
+  const [asking, setAsking] = useState<{ id: string; also: string[] }>();
   const [stopping, setStopping] = useState<string>(); // asks to stop its script
   const [closeError, setCloseError] = useState('');
   const [picks, setPicks] = useState(0); // of query tabs: the text takes the focus again
@@ -158,21 +159,21 @@ export function SqlDocView({
   };
   const proceed = (tabId: string) => {
     if (tx.active && used[tabId]) {
-      setAsking(tabId);
+      setAsking({ id: tabId, also: [] });
       return;
     }
     drop(tabId);
   };
 
   // endAndClose commits or rolls back the editor transaction, then closes.
-  const endAndClose = (tabId: string, commit: boolean) => {
+  const endAndClose = (tabId: string, also: string[], commit: boolean) => {
     const id = `${doc.id}/${tabId}`;
     (commit ? Commit(connId, id) : Rollback(connId, id)).then(
       (t) => {
         setTx(tabId, t);
         setAsking(undefined);
         setCloseError('');
-        drop(tabId);
+        [tabId, ...also].forEach(drop);
       },
       (e: unknown) => {
         setCloseError(errorText(e));
@@ -180,39 +181,35 @@ export function SqlDocView({
     );
   };
   const stoppingTab = doc.tabs.find((t) => t.id === stopping);
-  const askingTab = doc.tabs.find((t) => t.id === asking);
+  const askingTab = doc.tabs.find((t) => t.id === asking?.id);
 
-  // Ctrl+T, Ctrl+W, Ctrl+Tab and Ctrl+PgDn/PgUp work on the query tabs.
-  // e.code: the same key in any keyboard layout.
-  const tabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!e.ctrlKey || e.altKey || e.metaKey) return;
-    const back = e.shiftKey;
-    if (back && e.code !== 'Tab') return;
-    switch (e.code) {
-      case 'Tab':
-        patch((d) => stepTab(d, back ? -1 : 1));
-        break;
-      case 'PageDown':
-        patch((d) => stepTab(d, 1));
-        break;
-      case 'PageUp':
-        patch((d) => stepTab(d, -1));
-        break;
-      case 'KeyT':
-        patch(addTab);
-        break;
-      case 'KeyW':
-        close(doc.activeTab);
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
+  // closeOthers leaves one query. Those that run stay; when the rest worked in
+  // the open transaction, one question ends it for all of them.
+  const closeOthers = (tabId: string) => {
+    const others = doc.tabs
+      .map((t) => t.id)
+      .filter((id) => id !== tabId && !running[id])
+      .filter((id) => !runsIn(scriptRuns.running(), `${doc.id}/${id}`));
+    const inTx = others.filter((id) => tx.active && used[id]);
+    for (const id of others) if (!inTx.includes(id)) drop(id);
+    const [first, ...also] = inTx;
+    if (first !== undefined) setAsking({ id: first, also });
   };
 
+  useQueryKeys(visible, {
+    add: () => {
+      patch(addTab);
+    },
+    close:
+      doc.tabs.length > 1
+        ? () => {
+            close(doc.activeTab);
+          }
+        : undefined, // the workspace closes the editor
+  });
+
   return (
-    <div className="sql-editor-doc" onKeyDownCapture={tabKeys}>
+    <div className="sql-editor-doc">
       {tabSlot &&
         createPortal(
           <QueryTabStrip
@@ -227,6 +224,7 @@ export function SqlDocView({
               patch(addTab);
             }}
             onClose={close}
+            onCloseOthers={closeOthers}
             onRename={(id, title) => {
               patch((d) => renameTab(d, id, title));
             }}
@@ -286,7 +284,7 @@ export function SqlDocView({
           }}
         />
       )}
-      {askingTab && (
+      {asking && askingTab && (
         <CloseTxDialog
           title={askingTab.title}
           message={
@@ -296,10 +294,10 @@ export function SqlDocView({
           }
           error={closeError}
           onCommit={() => {
-            endAndClose(askingTab.id, true);
+            endAndClose(askingTab.id, asking.also, true);
           }}
           onRollback={() => {
-            endAndClose(askingTab.id, false);
+            endAndClose(askingTab.id, asking.also, false);
           }}
           onCancel={() => {
             setAsking(undefined);

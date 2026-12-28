@@ -22,6 +22,10 @@ export function CancelCompare(arg1) {
   return window['go']['api']['App']['CancelCompare'](arg1);
 }
 
+export function CancelConnect(arg1) {
+  return window['go']['api']['App']['CancelConnect'](arg1);
+}
+
 export function CancelExtract(arg1) {
   return window['go']['api']['App']['CancelExtract'](arg1);
 }
