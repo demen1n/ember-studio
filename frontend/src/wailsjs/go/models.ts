@@ -544,6 +544,20 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class DebugTarget {
+	    procedure: string;
+	    block: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DebugTarget(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.procedure = source["procedure"];
+	        this.block = source["block"];
+	    }
+	}
 	export class DomainInfo {
 	    name: string;
 	    type: ddl.TypeSpec;

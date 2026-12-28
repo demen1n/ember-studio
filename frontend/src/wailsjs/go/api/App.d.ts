@@ -63,11 +63,11 @@ export function DebugCancel(arg1:string,arg2:string):Promise<void>;
 
 export function DebugEnd(arg1:string,arg2:string,arg3:boolean):Promise<void>;
 
-export function DebugOpen(arg1:string,arg2:string):Promise<api.DebugProgram>;
+export function DebugOpen(arg1:string,arg2:api.DebugTarget):Promise<api.DebugProgram>;
 
 export function DebugRun(arg1:string,arg2:string,arg3:stepper.Command):Promise<stepper.State>;
 
-export function DebugStart(arg1:string,arg2:string,arg3:string,arg4:Record<string, any>):Promise<api.DebugStarted>;
+export function DebugStart(arg1:string,arg2:string,arg3:api.DebugTarget,arg4:Record<string, any>):Promise<api.DebugStarted>;
 
 export function Definition(arg1:string,arg2:string,arg3:number):Promise<complete.Definition>;
 
@@ -150,6 +150,8 @@ export function PasteImport():Promise<importer.FileOptions>;
 export function PickImportFile():Promise<importer.FileOptions>;
 
 export function Plan(arg1:string,arg2:string,arg3:string,arg4:boolean):Promise<api.PlanResult>;
+
+export function PlanDebug(arg1:string,arg2:number,arg3:number,arg4:number):Promise<api.RunPlan>;
 
 export function PlanDropTable(arg1:string,arg2:string):Promise<api.TablePlan>;
 

@@ -38,7 +38,7 @@ test('a procedure goes step by step, stops at a breakpoint and is rolled back', 
   ]);
 
   await page.keyboard.press('F9');
-  await expect(view.getByRole('status')).toContainText('Процедура выполнена до конца');
+  await expect(view.getByRole('status')).toContainText('Выполнено до конца');
   await expect(view.getByRole('table', { name: 'Строки SUSPEND' })).toContainText('8');
   await view.getByRole('button', { name: 'Rollback' }).click();
   await expect(view.getByRole('status')).toContainText('откачена');
@@ -65,7 +65,7 @@ test('a commit asks first; closing the tab rolls back', async ({ studio }) => {
   await view.locator('.debug-limits').click();
   await finish();
   await view.getByRole('button', { name: 'Commit…' }).click();
-  const dialog = studio.dialog('Сохранить изменения процедуры?');
+  const dialog = studio.dialog('Сохранить изменения отладки?');
   await dialog.getByRole('button', { name: 'Отмена' }).click();
   expect(await studio.calls('DebugEnd')).toEqual([]);
   await view.getByRole('button', { name: 'Commit…' }).click();
@@ -77,4 +77,28 @@ test('a commit asks first; closing the tab rolls back', async ({ studio }) => {
   await page.locator('.doc-group.active').getByTitle('Закрыть').click();
   await expect(view).toHaveCount(0);
   expect((await studio.calls('DebugEnd')).map((c) => c.args[2])).toEqual([true, false]);
+});
+
+test('an EXECUTE BLOCK of the editor is debugged as a copy', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  const debug = page.locator('.sql-toolbar').getByRole('button', { name: 'Отладить' });
+  await studio.typeSql('select 1 from t');
+  await debug.click();
+  await expect(page.getByText('отлаживается только EXECUTE BLOCK')).toBeVisible();
+  expect(await studio.calls('DebugOpen')).toEqual([]);
+
+  const block = 'execute block (ID integer = :ID) as begin end';
+  await studio.typeSql(block);
+  await debug.click();
+  const view = page.locator('.debugger-view');
+  await expect(view).toContainText('Это копия текста');
+  await expect(page.locator('.doc-group.active')).toContainText('Отладка: EXECUTE BLOCK');
+  await view.getByRole('button', { name: 'Начать отладку' }).click();
+  await studio.dialog('Параметры').getByRole('button', { name: 'Начать' }).click();
+  await expect(view.locator('.debug-at')).toHaveCount(1);
+  const target = { procedure: '', block };
+  expect((await studio.calls('DebugOpen'))[0]?.args[1]).toEqual(target);
+  expect((await studio.calls('DebugStart'))[0]?.args[2]).toEqual(target);
 });

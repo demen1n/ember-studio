@@ -2,15 +2,26 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/demen1n/ember-studio/internal/fb"
 	"github.com/demen1n/ember-studio/internal/meta"
+	"github.com/demen1n/ember-studio/internal/psql"
+	"github.com/demen1n/ember-studio/internal/sqlparse"
 	"github.com/demen1n/ember-studio/internal/stepper"
 )
 
-// DebugProgram is a procedure as the debugger shows it.
+// DebugTarget is what to debug: a procedure by its name, or the text of an
+// EXECUTE BLOCK.
+type DebugTarget struct {
+	Procedure string `json:"procedure"`
+	Block     string `json:"block"`
+}
+
+// DebugProgram is a program as the debugger shows it.
 type DebugProgram struct {
 	Source string `json:"source"`
 	// Lines are where a breakpoint may stand, Outputs the columns of SUSPEND.
@@ -25,18 +36,46 @@ var (
 	errNoDebug        = errors.New("отладка не запущена")
 	errDebugNotEnded  = errors.New("сервер не прервал оператор вовремя. Повторите позже или отключитесь от базы, тогда соединение будет разорвано")
 	errDebugNotSaved  = errors.New("транзакция отладчика не зафиксирована")
+	errDebugOnlyBlock = errors.New("из редактора SQL отлаживается только EXECUTE BLOCK. Процедуру можно отладить из дерева объектов")
 	errDebugReadsOnly = errors.New("подключение только для чтения")
 )
 
-// DebugOpen reads a procedure for the debugger; nothing runs yet.
-func (a *App) DebugOpen(connID, name string) (_ DebugProgram, err error) {
+// PlanDebug picks the EXECUTE BLOCK to debug as PlanRun does. When the parser
+// cannot read it, Start is the place of the error.
+func (a *App) PlanDebug(text string, cursor, selStart, selEnd int) RunPlan {
+	plan := a.PlanRun(text, cursor, selStart, selEnd)
+	if plan.Error != "" {
+		return plan
+	}
+	if c := sqlparse.Classify(plan.SQL); c.Verb != "EXECUTE" || !c.PSQL {
+		return RunPlan{Error: errDebugOnlyBlock.Error()}
+	}
+	_, err := stepper.Load(plan.SQL)
+	if pe, ok := errors.AsType[*psql.Error](err); ok {
+		at := sqlparse.ByteOffset(text, plan.Start) + pe.Offset
+		plan.Start = sqlparse.UTF16Offset(text, at)
+		plan.Error = fmt.Sprintf("Строка %d: %s", strings.Count(text[:at], "\n")+1, pe.Msg)
+		return plan
+	}
+	if err != nil {
+		plan.Error = err.Error()
+	}
+	return plan
+}
+
+// DebugOpen reads a program for the debugger; nothing runs yet.
+func (a *App) DebugOpen(connID string, target DebugTarget) (_ DebugProgram, err error) {
 	sp := a.op("debug.open", connID)
 	defer func() { sp.End(err, errAttrs) }()
-	out, _, err := a.debugProgram(connID, name)
+	out, _, err := a.debugProgram(connID, target)
 	return out, err
 }
 
-func (a *App) debugProgram(connID, name string) (DebugProgram, *stepper.Program, error) {
+func (a *App) debugProgram(connID string, target DebugTarget) (DebugProgram, *stepper.Program, error) {
+	if target.Block != "" {
+		return a.debugBlock(connID, target.Block)
+	}
+	name := target.Procedure
 	s, err := a.withBodies(connID, string(meta.KindProcedure), name)
 	if err != nil {
 		return DebugProgram{}, nil, err
@@ -50,7 +89,7 @@ func (a *App) debugProgram(connID, name string) (DebugProgram, *stepper.Program,
 	if err != nil {
 		return DebugProgram{}, nil, err
 	}
-	out := DebugProgram{Source: src, Lines: p.Lines(), Outputs: p.Outputs(), Params: []ParamHint{}}
+	out := newDebugProgram(src, p)
 	proc, _ := s.Procedure(name)
 	for _, in := range proc.Inputs {
 		v, has := literal(in)
@@ -64,16 +103,46 @@ func (a *App) debugProgram(connID, name string) (DebugProgram, *stepper.Program,
 	return out, p, nil
 }
 
+func (a *App) debugBlock(connID, src string) (DebugProgram, *stepper.Program, error) {
+	sess, err := a.session(connID)
+	if err != nil {
+		return DebugProgram{}, nil, err
+	}
+	if err := fb.CheckText(sess.conn.Charset(), src); err != nil {
+		return DebugProgram{}, nil, err
+	}
+	p, err := stepper.Load(src)
+	if err != nil {
+		return DebugProgram{}, nil, err
+	}
+	if !p.IsBlock() {
+		return DebugProgram{}, nil, errDebugOnlyBlock
+	}
+	out := newDebugProgram(src, p)
+	seen := map[string]bool{} // a :name may stand for several parameters
+	for _, in := range p.Params() {
+		if !seen[in.Arg] {
+			seen[in.Arg] = true
+			out.Params = append(out.Params, ParamHint{Param: in.Arg, Name: in.Name, Type: in.Type})
+		}
+	}
+	return out, p, nil
+}
+
+func newDebugProgram(src string, p *stepper.Program) DebugProgram {
+	return DebugProgram{Source: src, Lines: p.Lines(), Outputs: p.Outputs(), Params: []ParamHint{}}
+}
+
 // DebugStarted is a session that waits before the first statement.
 type DebugStarted struct {
 	Program DebugProgram  `json:"program"`
 	State   stepper.State `json:"state"`
 }
 
-// DebugStart begins to debug a procedure in the tab docID, in a transaction
+// DebugStart begins to debug a program in the tab docID, in a transaction
 // of its own. The session of the tab before it is rolled back. params are the
-// values by name, nil for NULL.
-func (a *App) DebugStart(connID, docID, name string, params map[string]*string) (_ DebugStarted, err error) {
+// values by ParamHint.Param, nil for NULL.
+func (a *App) DebugStart(connID, docID string, target DebugTarget, params map[string]*string) (_ DebugStarted, err error) {
 	sp := a.op("debug.start", connID, "params", len(params))
 	defer func() { sp.End(err, errAttrs) }()
 	sess, err := a.session(connID)
@@ -86,7 +155,7 @@ func (a *App) DebugStart(connID, docID, name string, params map[string]*string) 
 	if err := checkParams(sess.conn.Charset(), params); err != nil {
 		return DebugStarted{}, err
 	}
-	out, p, err := a.debugProgram(connID, name)
+	out, p, err := a.debugProgram(connID, target)
 	if err != nil {
 		return DebugStarted{}, err
 	}
@@ -124,7 +193,7 @@ func (a *App) DebugCancel(connID, docID string) error {
 	return nil
 }
 
-// DebugEnd ends the session of a tab: with a commit, which a procedure that
+// DebugEnd ends the session of a tab: with a commit, which a program that
 // has not finished does not get, or with a rollback.
 func (a *App) DebugEnd(connID, docID string, commit bool) (err error) {
 	sp := a.op("debug.end", connID, "commit", commit)

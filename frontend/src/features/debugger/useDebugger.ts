@@ -2,18 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { errorText } from '../../shared/errors';
 import { DebugCancel, DebugEnd, DebugOpen, DebugRun, DebugStart } from '../../wailsjs/go/api/App';
-import type { api, stepper as dbg } from '../../wailsjs/go/models';
-import { stepper as models } from '../../wailsjs/go/models';
+import type { stepper as dbg } from '../../wailsjs/go/models';
+import { api, stepper as models } from '../../wailsjs/go/models';
 import type { Row } from '../results/blob';
 import type { ParamValues } from '../sql-editor/useSqlRunner';
 import { toggled, withRows } from './model';
 
-// useDebugger is a debugging session of one procedure. onBusy tells while the
+const targetOf = (procedure: string, block: string) =>
+  api.DebugTarget.createFrom({ procedure, block });
+
+// useDebugger is a debugging session of a procedure or, when
+// block is its text, of an EXECUTE BLOCK. onBusy tells while the
 // server runs something: closing the tab then has to stop it first.
 export function useDebugger(
   connId: string,
   docId: string,
   name: string,
+  block: string,
   onBusy: (busy: boolean) => void,
 ) {
   const [program, setProgram] = useState<api.DebugProgram>();
@@ -57,7 +62,7 @@ export function useDebugger(
 
   useEffect(() => {
     let current = true;
-    DebugOpen(connId, name).then(
+    DebugOpen(connId, targetOf(name, block)).then(
       (p) => {
         if (current) take(p);
       },
@@ -68,14 +73,14 @@ export function useDebugger(
     return () => {
       current = false;
     };
-  }, [connId, name, round, take]);
+  }, [connId, name, block, round, take]);
 
   const start = (values: ParamValues) =>
     call(async () => {
       setResult('');
       setState(undefined); // the session before is rolled back
       setRows([]);
-      const s = await DebugStart(connId, docId, name, values);
+      const s = await DebugStart(connId, docId, targetOf(name, block), values);
       take(s.program);
       setState(s.state);
     });

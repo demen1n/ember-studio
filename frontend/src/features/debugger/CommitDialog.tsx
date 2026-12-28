@@ -4,7 +4,7 @@ interface CommitDialogProps {
   onCancel: () => void;
 }
 
-// CommitDialog asks before the work of a debugged procedure is kept.
+// CommitDialog asks before the work of a debugged program is kept.
 export function CommitDialog({ prod, onConfirm, onCancel }: CommitDialogProps) {
   return (
     <div
@@ -16,10 +16,8 @@ export function CommitDialog({ prod, onConfirm, onCancel }: CommitDialogProps) {
       }}
     >
       <div className="modal">
-        <h2>Сохранить изменения процедуры{prod ? ' в PROD' : ''}?</h2>
-        <div>
-          Всё, что процедура изменила под отладчиком, останется в базе. Отменить это будет нельзя.
-        </div>
+        <h2>Сохранить изменения отладки{prod ? ' в PROD' : ''}?</h2>
+        <div>Всё, что изменено под отладчиком, останется в базе. Отменить это будет нельзя.</div>
         <div className="actions">
           <span className="grow" />
           <button type="button" className={prod ? 'danger' : 'primary'} onClick={onConfirm}>

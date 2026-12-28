@@ -278,6 +278,10 @@ export function Plan(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['Plan'](arg1, arg2, arg3, arg4);
 }
 
+export function PlanDebug(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['PlanDebug'](arg1, arg2, arg3, arg4);
+}
+
 export function PlanDropTable(arg1, arg2) {
   return window['go']['api']['App']['PlanDropTable'](arg1, arg2);
 }

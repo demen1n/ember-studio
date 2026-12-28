@@ -38,6 +38,7 @@ interface SqlDocViewProps {
   onTx: (id: string, tx: TxView) => void;
   onBusy: (id: string, busy: boolean) => void; // a statement of the editor runs
   onOpenObject: (kind: string, name: string) => void;
+  onDebugBlock: (sql: string) => void; // steps through an EXECUTE BLOCK
 }
 
 // SqlDocView is an SQL editor: query tabs that share one transaction. One
@@ -56,6 +57,7 @@ export function SqlDocView({
   onTx,
   onBusy,
   onOpenObject,
+  onDebugBlock,
 }: SqlDocViewProps) {
   const [tx, setTxState] = useState<TxView>(initialTx);
   const [running, setRunning] = useState<Record<string, boolean>>({});
@@ -255,6 +257,7 @@ export function SqlDocView({
             onRunning={onRunning}
             onAutorunDone={onAutorunDone}
             onOpenObject={onOpenObject}
+            onDebugBlock={onDebugBlock}
           />
         </div>
       ))}
