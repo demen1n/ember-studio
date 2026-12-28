@@ -93,6 +93,7 @@ and wire encryption.
 | Alt+←, Alt+→ | Back and forward over the tabs and objects shown before |
 | Ctrl+Shift+F | Search in metadata |
 | Ctrl+T, Ctrl+W | New query tab, close it |
+| Ctrl+Shift+T | Reopen the tab closed last |
 | F4 | Pick a value from the referenced table |
 
 ### Safety first

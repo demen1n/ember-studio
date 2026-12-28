@@ -4,7 +4,8 @@ import { Drafts, SaveDrafts } from '../../wailsjs/go/api/App';
 import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { scriptRuns } from '../script-runner/scriptRuns';
-import { newTab, type QueryTabs } from '../sql-editor/queryTabs';
+import { newTab, type QueryTab, type QueryTabs } from '../sql-editor/queryTabs';
+import { type Closed, remember, reopen } from './closedTabs';
 import { blockTarget, type DebugTarget, sameTarget, targetName } from '../debugger/target';
 import { join, nextId } from './drafts';
 import { DraftSaver } from './draftSaver';
@@ -32,7 +33,21 @@ export interface Goto {
   lines: number;
   seq: number;
 }
-export type ObjectDoc = { id: string; type: 'object'; kind: string; name: string; goto?: Goto };
+// edit is the source of a routine edited and not compiled yet.
+export type ObjectDoc = {
+  id: string;
+  type: 'object';
+  kind: string;
+  name: string;
+  goto?: Goto;
+  edit?: RoutineEdit;
+};
+// RoutineEdit is an edited source; form is the header of a trigger as JSON.
+export interface RoutineEdit {
+  stamp: string; // of the version it was edited from
+  parts: string[];
+  form?: string;
+}
 // ScriptDoc is a script file; saved is the text as it is on disk.
 export type ScriptDoc = {
   id: string;
@@ -275,9 +290,36 @@ export function useDocs(profileId: string) {
     setDocs((list) => list.map((d) => (d.id === id && d.type === 'object' ? { ...d, name } : d)));
   }, []);
 
+  // editObject keeps the edits of a routine, for a restart too.
+  const editObject = useCallback((id: string, edit: RoutineEdit | undefined) => {
+    setDocs((list) =>
+      list.map((d) => (d.id === id && d.type === 'object' && d.edit !== edit ? { ...d, edit } : d)),
+    );
+  }, []);
+
+  const closed = useRef<Closed[]>([]);
   const close = useCallback((id: string) => {
     scriptRuns.forget(id);
+    const at = opened.current.findIndex((d) => d.id === id);
+    const doc = opened.current[at];
+    if (doc) closed.current = remember(closed.current, { type: 'doc', at, doc });
     setDocs((list) => list.filter((d) => d.id !== id));
+  }, []);
+  const queryClosed = useCallback((d: SqlDoc, tab: QueryTab) => {
+    const at = d.tabs.findIndex((t) => t.id === tab.id);
+    const c: Closed = { type: 'query', at, docId: d.id, title: d.title, tab };
+    closed.current = remember(closed.current, c);
+  }, []);
+
+  // reopenClosed opens the tab closed last and returns its ID.
+  const reopenClosed = useCallback(() => {
+    const [last, ...rest] = closed.current;
+    if (!last) return undefined;
+    closed.current = rest;
+    const got = reopen(opened.current, last);
+    setDocs(got.docs);
+    setActiveId(got.activeId);
+    return got.activeId;
   }, []);
 
   return {
@@ -297,6 +339,9 @@ export function useDocs(profileId: string) {
     openTool: openSingle,
     patchSql,
     renameObject,
+    editObject,
+    queryClosed,
+    reopenClosed,
     openScript,
     patchScript,
     close,

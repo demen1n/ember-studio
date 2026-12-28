@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
 import { useRunKeys } from '../sql-editor/useRunKeys';
-import type { Goto } from '../workspace/useDocs';
+import type { Goto, RoutineEdit } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
 import { GrantsView } from '../object-editor/GrantsView';
 import { ViewDetails } from '../object-editor/ViewDetails';
@@ -26,6 +26,8 @@ interface RoutineEditorProps {
   onOpenObject: (kind: string, name: string) => void;
   onRunProcedure: (name: string) => void;
   onDebug: (kind: string, name: string) => void;
+  edit?: RoutineEdit; // to start with, not compiled yet
+  onEdit: (docId: string, edit: RoutineEdit | undefined) => void;
   onRenamed: (name: string) => void;
   onDirty: (dirty: boolean) => void;
 }
@@ -65,11 +67,17 @@ export function RoutineEditor(props: RoutineEditorProps) {
     }),
     [onRenamed],
   );
-  const r = useRoutine(connId, kind, name, events);
+  const [edit] = useState(props.edit); // later ones come from here
+  const r = useRoutine(connId, kind, name, events, edit);
 
   useEffect(() => {
     onDirty(r.dirty);
   }, [r.dirty, onDirty]);
+  const { onEdit } = props;
+  const { edited } = r;
+  useEffect(() => {
+    if (edited !== 'loading') onEdit(docId, edited);
+  }, [docId, edited, onEdit]);
 
   // Show the place asked for once the part is loaded and its editor mounted.
   const loaded = !!r.base;
@@ -110,7 +118,19 @@ export function RoutineEditor(props: RoutineEditorProps) {
   }, [onServer, onRunProcedure]);
   useRunKeys(root, runnable && !r.review, runProcedure, noop);
 
-  if (r.loadError) return <LoadError error={r.loadError} onRetry={r.retry} />;
+  if (r.loadError) {
+    return (
+      <>
+        <LoadError error={r.loadError} onRetry={r.retry} />
+        {edit && (
+          <label className="routine-lost">
+            Ваш текст, который ещё не скомпилирован:
+            <textarea className="mono" readOnly value={edit.parts.join('\n\n')} />
+          </label>
+        )}
+      </>
+    );
+  }
   const base = r.base;
   if (!base) return <EmptyState />;
 

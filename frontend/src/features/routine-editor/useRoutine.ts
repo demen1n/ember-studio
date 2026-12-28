@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import {
   CheckRoutine,
@@ -13,7 +13,9 @@ import { type api, type history, meta } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { useRefresh } from '../../shared/useRefresh';
 import { getSettings, type TriggerView, updateSettings } from '../../app/settings';
-import { isDirty, viewOf } from './source';
+import type { RoutineEdit } from '../workspace/useDocs';
+import { restored, toEdit } from './edit';
+import { isDirty, type Source, viewOf } from './source';
 
 export interface CompileError {
   part: number;
@@ -52,7 +54,14 @@ export interface RoutineEvents {
   onError: (e: CompileError) => void;
 }
 
-export function useRoutine(connId: string, kind: string, name: string, events: RoutineEvents) {
+// edit is a source edited before, to go on with.
+export function useRoutine(
+  connId: string,
+  kind: string,
+  name: string,
+  events: RoutineEvents,
+  edit?: RoutineEdit,
+) {
   const [base, setBase] = useState<meta.Routine>();
   const [parts, setParts] = useState<string[]>([]);
   const [form, setForm] = useState<meta.TriggerForm>();
@@ -73,24 +82,50 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
     setForm(v.form);
   }, []);
 
+  // What is on the screen now: a compile takes a while, and typing goes on.
+  const latest = useRef<Source>({ parts: [] });
+  useLayoutEffect(() => {
+    latest.current = { parts, form };
+  }, [parts, form]);
+  const held = useRef<string>(undefined); // the object in the editor
+
   useEffect(() => {
+    if (held.current !== undefined && held.current === name) return; // compiled under a new name
     const load = name ? OpenRoutine(connId, kind, name) : NewRoutine(kind);
     load.then(
       (r) => {
-        const as = getSettings().triggerView;
         setLoadError('');
+        const first = held.current === undefined;
+        held.current = name;
+        const back = first ? edit && restored(r, edit) : undefined;
+        const as = back?.view ?? getSettings().triggerView;
         setView(as);
-        take(r, as);
+        take(back?.base ?? r, as);
+        if (!back) return;
+        setParts(back.source.parts);
+        setForm(back.source.form);
+        setStatus({ kind: 'warn', text: back.note });
       },
       (e: unknown) => {
         setLoadError(errorText(e));
       },
     );
-  }, [connId, kind, name, take, round]);
+  }, [connId, kind, name, take, round, edit]);
 
   const saved = useMemo(() => base && viewOf(base, view), [base, view]);
   const dirty = useMemo(
     () => !!base && !!saved && (!base.name || isDirty(saved, { parts, form })),
+    [base, saved, parts, form],
+  );
+
+  // edited is what a restart should bring back.
+  const edited = useMemo(
+    () =>
+      !base || !saved
+        ? ('loading' as const)
+        : isDirty(saved, { parts, form })
+          ? toEdit(base, { parts, form })
+          : undefined,
     [base, saved, parts, form],
   );
 
@@ -131,8 +166,19 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
             return;
           }
           if (res.routine) {
+            held.current = res.routine.name;
+            const now = latest.current;
+            const typed = isDirty({ parts, form }, now);
             take(res.routine, view);
             setStatus(compiledStatus(res.history));
+            if (typed) {
+              setParts(now.parts);
+              setForm(now.form);
+              setStatus({
+                kind: 'warn',
+                text: `${compiledStatus(res.history).text}. Набранное за это время осталось в редакторе`,
+              });
+            }
             setCompiles((n) => n + 1);
             events.onCompiled();
             if (res.routine.name !== name) events.onRenamed(res.routine.name);
@@ -206,6 +252,7 @@ export function useRoutine(connId: string, kind: string, name: string, events: R
     setForm,
     setPart,
     dirty,
+    edited,
     loadError,
     retry,
     status,

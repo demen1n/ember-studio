@@ -6,11 +6,18 @@ import type { Doc, SingleDoc, SqlDoc } from './useDocs';
 export const nextId = () => `d${crypto.randomUUID().slice(0, 8)}`;
 
 // An edited script longer than this is not kept in the drafts: it would be
-// written anew after every pause in typing. Closing asks about it anyway.
+// written anew after every pause in typing. Closing asks about it anyway. The
+// same goes for the source of a routine.
 export const maxScriptDraft = 5_000_000;
 
-// toDrafts lists the tabs to open again after a restart. A new object has no
-// name to open it by, an import would start from nothing: both are left out.
+// isEditKept tells whether the edits of a routine come back after a restart.
+export const isEditKept = (d: Doc) =>
+  d.type === 'object' &&
+  d.edit !== undefined &&
+  d.edit.parts.reduce((n, p) => n + p.length, 0) <= maxScriptDraft;
+
+// toDrafts lists the tabs to open again after a restart. A new object without
+// a text of its own and an import would start from nothing: they are left out.
 export function toDrafts(docs: Doc[], activeId?: string): config.Draft[] {
   return docs.flatMap((d) => {
     const fields = draftFields(d);
@@ -40,7 +47,13 @@ function draftFields(d: Doc): Partial<config.Draft> | undefined {
         ),
       };
     case 'object':
-      return d.name === '' ? undefined : { type: 'object', kind: d.kind, name: d.name };
+      if (d.name === '' && !isEditKept(d)) return undefined;
+      return {
+        type: 'object',
+        kind: d.kind,
+        name: d.name,
+        ...(isEditKept(d) && { routine: config.RoutineDraft.createFrom(d.edit) }),
+      };
     case 'script': {
       const edited = d.text !== d.saved && d.text.length <= maxScriptDraft;
       if (!edited && d.path === '') return undefined;
@@ -71,7 +84,9 @@ export function fromDraft(d: config.Draft): Doc | undefined {
     case '':
       return sqlFromDraft(id, d);
     case 'object':
-      return d.kind && d.name ? { id, type: 'object', kind: d.kind, name: d.name } : undefined;
+      return d.kind && (d.name || d.routine)
+        ? { id, type: 'object', kind: d.kind, name: d.name ?? '', edit: d.routine }
+        : undefined;
     case 'script':
       return d.script
         ? {
@@ -125,14 +140,17 @@ export function join(
   before: { docs: Doc[]; activeId?: string },
   open: Doc[],
 ): { docs: Doc[]; activeId?: string } {
-  const list = before.docs.filter((d) => !open.some((o) => sameTab(o, d)));
+  const list = before.docs.filter((d) => isEditKept(d) || !open.some((o) => sameTab(o, d)));
   const active = list.find((d) => d.id === before.activeId) ?? list[0];
-  return { docs: [...list, ...open], activeId: active?.id };
+  // One opened a moment ago has no edits yet.
+  const rest = open.filter((o) => !list.some((d) => sameTab(o, d)));
+  return { docs: [...list, ...rest], activeId: active?.id };
 }
 
 // sameTab tells two tabs of one object or one tool.
 export function sameTab(a: Doc, b: Doc): boolean {
-  if (a.type === 'object' && b.type === 'object') return a.kind === b.kind && a.name === b.name;
+  if (a.type === 'object' && b.type === 'object')
+    return a.kind === b.kind && a.name === b.name && a.name !== ''; // new ones differ
   const many = ['object', 'sql', 'script', 'import'];
   return a.type === b.type && !many.includes(a.type);
 }
