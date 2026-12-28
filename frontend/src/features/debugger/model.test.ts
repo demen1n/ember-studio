@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { stepper as dbg } from '../../wailsjs/go/models';
-import { maxRows, notes, toggled, valueText, withRows } from './model';
+import { maxRows, notes, pointsOf, toggled, valueText, withRows } from './model';
 
 test.each([
   ['a statement', [], 4, [4]],
@@ -42,9 +42,19 @@ test.each([
   ['an error', { status: 'failed', error: 'E' }, ['error', 'info']],
   ['what it cannot do', { refusal: 'X' }, ['warn']],
   ['a lasting change', { lasting: 'X' }, ['warn']],
+  ['a function that ended', { returned: { name: 'F', value: null } }, ['info']],
+  ['a call left to the server', { note: 'X' }, ['info']],
   ['a cancel in a long loop', { interrupted: true, late: true }, ['info', 'warn']],
 ])('notes: %s', (_, s, want) => {
   expect(notes(state(s as Partial<dbg.State>)).map((n) => n.kind)).toEqual(want);
+});
+
+test('breakpoints of all sources', () => {
+  expect(pointsOf({ '': new Set([2]), P: new Set([3, 1]), Q: new Set() })).toEqual([
+    { unit: '', line: 2 },
+    { unit: 'P', line: 3 },
+    { unit: 'P', line: 1 },
+  ]);
 });
 
 test('a handled error says that WHEN was not run', () => {

@@ -1,15 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { errorText } from '../../shared/errors';
-import { DebugCancel, DebugEnd, DebugOpen, DebugRun, DebugStart } from '../../wailsjs/go/api/App';
+import {
+  DebugCancel,
+  DebugEnd,
+  DebugOpen,
+  DebugRun,
+  DebugStart,
+  DebugUnit,
+} from '../../wailsjs/go/api/App';
 import type { stepper as dbg } from '../../wailsjs/go/models';
 import { api, stepper as models } from '../../wailsjs/go/models';
 import type { Row } from '../results/blob';
 import type { ParamValues } from '../sql-editor/useSqlRunner';
-import { toggled, withRows } from './model';
+import { type Breakpoints, pointsOf, toggled, withRows } from './model';
+
+type Mode = 'step' | 'into' | 'out' | 'continue';
 
 const targetOf = (procedure: string, block: string) =>
   api.DebugTarget.createFrom({ procedure, block });
+
+const noLines: ReadonlySet<number> = new Set();
 
 // useDebugger is a debugging session of a procedure or, when
 // block is its text, of an EXECUTE BLOCK. onBusy tells while the
@@ -24,7 +35,10 @@ export function useDebugger(
   const [program, setProgram] = useState<api.DebugProgram>();
   const [state, setState] = useState<dbg.State>();
   const [rows, setRows] = useState<Row[]>([]);
-  const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(new Set());
+  // The sources gone into, by unit; the program itself is not among them.
+  const [units, setUnits] = useState<Record<string, api.DebugSource>>({});
+  const [level, setLevel] = useState(0); // the frame on the screen
+  const [breakpoints, setBreakpoints] = useState<Breakpoints>({});
   const [busy, setBusyState] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(''); // of the last session
@@ -55,7 +69,7 @@ export function useDebugger(
   // take shows a program; breakpoints of another text would be elsewhere.
   const take = useCallback((p: api.DebugProgram) => {
     setProgram((old) => {
-      if (old && old.source !== p.source) setBreakpoints(new Set());
+      if (old && old.source !== p.source) setBreakpoints((b) => ({ ...b, '': new Set() }));
       return p;
     });
   }, []);
@@ -75,6 +89,22 @@ export function useDebugger(
     };
   }, [connId, name, block, round, take]);
 
+  // show reads the sources a state needs before it is on the screen. One of a
+  // routine changed since the last session loses its breakpoints.
+  const show = async (s: dbg.State, known: Record<string, api.DebugSource>) => {
+    const next = { ...known };
+    for (const { unit } of s.frames) {
+      if (unit === '' || unit in next) continue;
+      const got = await DebugUnit(connId, docId, unit);
+      next[unit] = got;
+      const old = units[unit];
+      if (old && old.source !== got.source) setBreakpoints((b) => ({ ...b, [unit]: new Set() }));
+    }
+    setUnits(next);
+    setLevel(0);
+    setState(s);
+  };
+
   const start = (values: ParamValues) =>
     call(async () => {
       setResult('');
@@ -82,18 +112,24 @@ export function useDebugger(
       setRows([]);
       const s = await DebugStart(connId, docId, targetOf(name, block), values);
       take(s.program);
-      setState(s.state);
+      await show(s.state, {});
     });
 
-  const run = (mode: 'step' | 'continue', o: { line?: number; lasting?: boolean } = {}) =>
+  const frame = state?.frames[level];
+  const unit = frame?.unit ?? '';
+  const source = unit === '' ? program : units[unit];
+  const lines = source?.lines ?? [];
+
+  const run = (mode: Mode, o: { line?: number; lasting?: boolean } = {}) =>
     call(async () => {
-      const lines = [...breakpoints, ...(o.line === undefined ? [] : [o.line])];
+      const points = pointsOf(breakpoints);
+      if (o.line !== undefined) points.push({ unit, line: o.line });
       const s = await DebugRun(
         connId,
         docId,
-        models.Command.createFrom({ mode, breakpoints: lines, lasting: o.lasting ?? false }),
+        models.Command.createFrom({ mode, breakpoints: points, lasting: o.lasting ?? false }),
       );
-      setState(s);
+      await show(s, units);
       setRows((old) => withRows(old, s.rows));
     });
 
@@ -108,7 +144,13 @@ export function useDebugger(
     program,
     state,
     rows,
-    breakpoints,
+    frame,
+    level,
+    setLevel,
+    unit,
+    text: source?.source ?? '',
+    lines,
+    breakpoints: breakpoints[unit] ?? noLines,
     busy,
     error,
     result,
@@ -121,7 +163,7 @@ export function useDebugger(
       });
     },
     toggle: (line: number) => {
-      setBreakpoints((b) => toggled(b, program?.lines ?? [], line));
+      setBreakpoints((b) => ({ ...b, [unit]: toggled(b[unit] ?? noLines, lines, line) }));
     },
     retry: () => {
       setError('');

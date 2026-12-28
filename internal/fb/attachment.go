@@ -33,6 +33,9 @@ func (c *Conn) Attach(ctx context.Context) (*Attachment, error) {
 	}, nil
 }
 
+// Major is the major version of the server.
+func (a *Attachment) Major() int { return a.major }
+
 // BeginTx starts a data transaction in the mode of the connection,
 // read-only for read-only connections. The caller must commit or roll it
 // back.

@@ -47,6 +47,7 @@ func stand(t *testing.T, srv fbtest.Server) *fb.Conn {
 	t.Helper()
 	conn := fbtest.Open(t.Context(), t, srv, "UTF8")
 	fbtest.Exec(t.Context(), t, conn, schema...)
+	fbtest.Exec(t.Context(), t, conn, routines...)
 	return conn
 }
 
@@ -54,14 +55,14 @@ func start(t *testing.T, conn *fb.Conn, src string, args ...string) *Session {
 	t.Helper()
 	p, err := Load(src)
 	require.NoError(t, err)
-	s, err := Start(t.Context(), conn, p, values(p, args))
+	s, err := Start(t.Context(), conn, p, library(t), argsOf(p, args))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = s.Abort(time.Second) })
 	return s
 }
 
-// values gives args to the parameters in order; "NULL" is NULL.
-func values(p *Program, args []string) map[string]*string {
+// argsOf gives args to the parameters in order; "NULL" is NULL.
+func argsOf(p *Program, args []string) map[string]*string {
 	out := map[string]*string{}
 	for i, a := range args {
 		arg := p.Params()[i].Arg
@@ -82,7 +83,7 @@ func run(t *testing.T, s *Session, cmd Command) State {
 
 func value(t *testing.T, st State, name string) any {
 	t.Helper()
-	for _, v := range st.Vars {
+	for _, v := range st.Frames[0].Vars {
 		if v.Name == name {
 			return v.Value
 		}
@@ -91,14 +92,16 @@ func value(t *testing.T, st State, name string) any {
 	return nil
 }
 
-// same are procedures that must do under the debugger what they do on the
-// server: return the same rows and leave the same tables, or fail the same.
-var same = []struct {
+type sample struct {
 	name  string
 	src   string
 	args  []string
 	since int // server major version
-}{
+}
+
+// same are procedures that must do under the debugger what they do on the
+// server: return the same rows and leave the same tables, or fail the same.
+var same = []sample{
 	{"types", `create procedure p (n numeric(18, 4), d double precision, f float, s varchar(20), c char(6), dt date,
   tm time, ts timestamp, b boolean, tx blob sub_type text, bi blob sub_type binary, o char(4) character set octets)
 returns (r varchar(500), n2 numeric(18, 4), d2 double precision, f2 float, c2 char(6), tm2 time, tx2 blob sub_type text)
@@ -238,6 +241,22 @@ begin
   if (twice(r) > 10) then execute procedure put(r);
   suspend;
 end`, nil, 3},
+	{"a subroutine declared ahead", `create procedure p returns (r integer) as
+declare function odd(n integer) returns integer;
+declare k integer = 2;
+declare function even(n integer) returns integer as
+begin
+  return iif(n = 0, 1, odd(n - 1));
+end
+declare function odd(n integer) returns integer as
+begin
+  if (n = 0) then return 0;
+  return even(n - 1);
+end
+begin
+  r = even(k) * 10 + odd(5);
+  suspend;
+end`, nil, 4},
 	{"subroutines that change outer variables", `create procedure p returns (r integer) as
 declare total integer = 1;
 declare procedure bump as
@@ -294,7 +313,7 @@ end`, nil, 0},
 func TestSameAsServer(t *testing.T) {
 	t.Parallel()
 	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
-		for _, tt := range same {
+		for _, tt := range slices.Concat(same, calls) {
 			t.Run(tt.name, func(t *testing.T) {
 				t.Parallel()
 				if srv.Major < tt.since {
@@ -303,14 +322,15 @@ func TestSameAsServer(t *testing.T) {
 				conn := stand(t, srv)
 				fbtest.Exec(t.Context(), t, conn, tt.src)
 				want := onServer(t, conn, callOf(tt.args), tt.args)
-				assert.Equal(t, want, debugged(t, conn, tt.src, tt.args))
+				assert.Equal(t, want, debugged(t, conn, tt.src, tt.args, Continue))
+				assert.Equal(t, want, debugged(t, conn, tt.src, tt.args, Into), "into every call")
 
 				block, ok := asBlock(t, tt.src)
 				if !ok {
 					return
 				}
 				want = onServer(t, conn, block, tt.args)
-				assert.Equal(t, want, debugged(t, conn, block, tt.args), "as a block")
+				assert.Equal(t, want, debugged(t, conn, block, tt.args, Into), "as a block")
 			})
 		}
 	})
@@ -375,18 +395,23 @@ func onServer(t *testing.T, conn *fb.Conn, call string, args []string) outcome {
 	return out
 }
 
-func debugged(t *testing.T, conn *fb.Conn, src string, args []string) outcome {
+func debugged(t *testing.T, conn *fb.Conn, src string, args []string, mode Mode) outcome {
 	t.Helper()
 	p, err := Load(src)
 	require.NoError(t, err)
-	s, err := Start(t.Context(), conn, p, values(p, args))
+	s, err := Start(t.Context(), conn, p, library(t), argsOf(p, args))
 	if err != nil {
 		return outcome{err: err.Error()}
 	}
 	defer func() { require.NoError(t, s.Abort(time.Second)) }()
-	st := run(t, s, Command{Mode: Continue})
+	st := run(t, s, Command{Mode: mode})
+	rows := st.Rows
+	for ; st.Status == Paused && st.Refusal == "" && len(rows) < 1000; rows = append(rows, st.Rows...) {
+		st = run(t, s, Command{Mode: mode})
+	}
+	st.Rows = rows
 	require.Empty(t, st.Refusal)
-	out := outcome{rows: st.Rows, err: st.Error}
+	out := outcome{rows: st.Rows, err: strings.TrimSpace(serverLine.ReplaceAllString(st.Error, ""))}
 	if len(out.rows) == 0 {
 		out.rows = nil
 	}
@@ -452,7 +477,7 @@ end`
 
 		var lines []int
 		for st := s.State(); st.Status == Paused; st = run(t, s, Command{Mode: Step}) {
-			lines = append(lines, st.At.Start.Line)
+			lines = append(lines, st.Frames[0].At.Start.Line)
 		}
 		assert.Equal(t, []int{4, 6, 7, 4, 6, 7, 4, 6, 7, 4, 9, 10}, lines)
 		st := s.State()
@@ -462,10 +487,10 @@ end`
 		require.ErrorIs(t, err, ErrOver)
 
 		s = start(t, conn, src)
-		st = run(t, s, Command{Mode: Continue, Breakpoints: []int{7}})
-		assert.Equal(t, 7, st.At.Start.Line)
+		st = run(t, s, Command{Mode: Continue, Breakpoints: []Breakpoint{{Line: 7}}})
+		assert.Equal(t, 7, st.Frames[0].At.Start.Line)
 		assert.EqualValues(t, 1, value(t, st, "N"))
-		st = run(t, s, Command{Mode: Continue, Breakpoints: []int{7}})
+		st = run(t, s, Command{Mode: Continue, Breakpoints: []Breakpoint{{Line: 7}}})
 		assert.EqualValues(t, 3, value(t, st, "N"))
 		assert.Equal(t, [][]any{{int64(1)}}, st.Rows)
 		assert.Equal(t, Finished, run(t, s, Command{Mode: Continue}).Status)
@@ -480,7 +505,7 @@ func TestBlockIsCompiledFirst(t *testing.T) {
 		conn := stand(t, srv)
 		p, err := Load("execute block (a integer = :id) as\nbegin\n  a = a + 1;\n  update goods set nosuch = 1;\nend")
 		require.NoError(t, err)
-		_, err = Start(t.Context(), conn, p, map[string]*string{"ID": nil})
+		_, err = Start(t.Context(), conn, p, nil, map[string]*string{"ID": nil})
 		require.ErrorContains(t, err, "NOSUCH")
 		require.ErrorContains(t, err, "line 4")
 	})
@@ -529,7 +554,7 @@ end`)
 			st := run(t, s, Command{Mode: Step})
 			assert.True(t, st.Interrupted)
 			assert.Equal(t, Paused, st.Status, st.Error)
-			assert.Equal(t, 4, st.At.Start.Line)
+			assert.Equal(t, 4, st.Frames[0].At.Start.Line)
 			log, err := read(t.Context(), s.tx, "select msg from log")
 			require.NoError(t, err)
 			assert.Equal(t, [][]any{{"p"}}, log)
@@ -558,7 +583,7 @@ begin
 end`)
 		st := run(t, s, Command{Mode: Continue})
 		assert.NotEmpty(t, st.Lasting)
-		assert.Equal(t, 3, st.At.Start.Line)
+		assert.Equal(t, 3, st.Frames[0].At.Start.Line)
 		st = run(t, s, Command{Mode: Continue, Lasting: true})
 		assert.Equal(t, Finished, st.Status, st.Error)
 		assert.EqualValues(t, 6, value(t, st, "N"), "ROW_COUNT inside is that of the INSERT")

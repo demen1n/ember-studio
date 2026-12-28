@@ -69,6 +69,8 @@ export function DebugRun(arg1:string,arg2:string,arg3:stepper.Command):Promise<s
 
 export function DebugStart(arg1:string,arg2:string,arg3:api.DebugTarget,arg4:Record<string, any>):Promise<api.DebugStarted>;
 
+export function DebugUnit(arg1:string,arg2:string,arg3:string):Promise<api.DebugSource>;
+
 export function Definition(arg1:string,arg2:string,arg3:number):Promise<complete.Definition>;
 
 export function DeleteProfile(arg1:string):Promise<void>;

@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/demen1n/ember-studio/internal/fb"
-	"github.com/demen1n/ember-studio/internal/psql"
 	"github.com/demen1n/ember-studio/internal/query"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
 )
@@ -35,144 +34,11 @@ const (
 	maxRows = 1000
 )
 
-// Status tells where a session is.
-type Status string
-
-// Statuses.
-const (
-	Paused   Status = "paused"
-	Finished Status = "finished"
-	Failed   Status = "failed" // on an error of the server
-)
-
-// Mode is how far Run goes.
-type Mode string
-
-// Modes.
-const (
-	Step     Mode = "step"     // one statement
-	Continue Mode = "continue" // to a breakpoint or the end
-)
-
-// Command is what Run is to do.
-type Command struct {
-	Mode Mode `json:"mode"`
-	// Breakpoints are lines; to run to the cursor, that line is one of them.
-	Breakpoints []int `json:"breakpoints"`
-	// Lasting agrees to the statement State.Lasting warns about.
-	Lasting bool `json:"lasting"`
-}
-
-// Variable is a variable as the user sees it.
-type Variable struct {
-	Name    string `json:"name"`
-	Role    string `json:"role"`
-	Type    string `json:"type"`
-	Value   any    `json:"value"` // a cell, see query.Cell
-	Changed bool   `json:"changed"`
-}
-
-// State is what the user sees when the debugger stops.
-type State struct {
-	Status Status `json:"status"`
-	// At is the statement to run next, or the one that failed.
-	At   *Place     `json:"at"`
-	Vars []Variable `json:"vars"`
-	// Rows are those of SUSPEND since the last answer, Suspended counts all.
-	Rows      [][]any `json:"rows"`
-	Suspended int     `json:"suspended"`
-	Error     string  `json:"error"` // of the server
-	// Handled tells that a WHEN around might have caught the error.
-	Handled bool `json:"handled"`
-	// Refusal tells why the debugger cannot run the statement At.
-	Refusal string `json:"refusal"`
-	// Lasting warns that a rollback will not undo the statement At.
-	Lasting     string `json:"lasting"`
-	Interrupted bool   `json:"interrupted"` // by Cancel
-	// Late tells that a loop has too many rows to read them all beforehand:
-	// it may see what its body changes, though on the server it does not.
-	Late bool `json:"late"`
-}
-
-// Program is a procedure or an EXECUTE BLOCK ready to be debugged.
-type Program struct {
-	src     string
-	routine *psql.Routine
-}
-
-// Load parses the source of a procedure or an EXECUTE BLOCK.
-func Load(src string) (*Program, error) {
-	u, err := psql.Parse(src)
-	if pe, ok := errors.AsType[*psql.Error](err); ok {
-		at := position(src, pe.Offset)
-		return nil, fmt.Errorf("строка %d, столбец %d: %w", at.Line, at.Column, err)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if u.Kind != psql.Procedure && u.Kind != psql.ExecuteBlock || u.Routines[0].Body == nil {
-		return nil, errKind
-	}
-	p := &Program{src: src, routine: u.Routines[0]}
-	if _, err := p.scope(); err != nil {
-		return nil, err
-	}
-	return p, nil
-}
-
-// IsBlock tells an EXECUTE BLOCK from a procedure.
-func (p *Program) IsBlock() bool { return p.routine.Kind == psql.ExecuteBlock }
-
-func (p *Program) scope() (*scope, error) {
-	s := newScope(p.src, p.routine)
-	if p.IsBlock() {
-		if err := bindInputs(s.vars); err != nil {
-			return nil, err
-		}
-	}
-	return s, nil
-}
-
-// Param is a parameter to give a value to.
-type Param struct {
-	Arg  string // its key in the arguments of Start
-	Name string
-	Type string // as the source has it
-}
-
-// Params are the parameters in order.
-func (p *Program) Params() []Param {
-	s, err := p.scope()
-	if err != nil { // Load has checked it
-		return nil
-	}
-	var out []Param
-	for _, v := range s.vars {
-		if v.role == RoleIn {
-			out = append(out, Param{Arg: v.arg, Name: v.name, Type: v.full})
-		}
-	}
-	return out
-}
-
-// Lines are the lines where a breakpoint may stand.
-func (p *Program) Lines() []int { return newScope(p.src, p.routine).lines(p.routine.Body) }
-
-// Outputs are the names of the columns SUSPEND fills.
-func (p *Program) Outputs() []string {
-	out := make([]string, 0, len(p.routine.Out))
-	for _, v := range p.routine.Out {
-		out = append(out, v.Name.Name)
-	}
-	return out
-}
-
 // Session is one run of a program, in a transaction of its own. Methods
 // are safe for concurrent use and run one at a time; Cancel interrupts Run.
 type Session struct {
 	ctx     context.Context // of the transaction
 	release context.CancelFunc
-	body    *psql.Block
 
 	mu    sync.Mutex
 	att   *fb.Attachment
@@ -186,13 +52,14 @@ type Session struct {
 
 // Start begins a transaction and stops before the first statement. args are
 // the texts of the parameters by Param.Arg, nil for NULL; one that is absent gets
-// its default. ctx bounds the life of the session.
-func Start(ctx context.Context, conn query.Attacher, p *Program, args map[string]*string) (_ *Session, err error) {
+// its default. lib has the routines to step into. ctx bounds the life of the
+// session.
+func Start(ctx context.Context, conn query.Attacher, p *Program, lib Library, args map[string]*string) (_ *Session, err error) {
 	names, err := p.scope()
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{body: p.routine.Body}
+	s := &Session{}
 	s.ctx, s.release = context.WithCancel(ctx)
 	defer func() {
 		if err != nil {
@@ -207,7 +74,7 @@ func Start(ctx context.Context, conn query.Attacher, p *Program, args map[string
 		return nil, err
 	}
 	srv := &txServer{ctx: s.ctx, tx: s.tx, stmts: map[string]*sql.Stmt{}}
-	s.m = &machine{scope: names, srv: srv, suspend: s.suspended}
+	s.m = &machine{frame: &frame{scope: names, name: p.name(), body: p.routine.Body}, sources: newSources(lib, s.att.Major(), p), srv: srv, suspend: s.suspended}
 	if p.IsBlock() {
 		// The server has never seen it: a mistake further on is to show
 		// before anything runs.
@@ -220,29 +87,21 @@ func Start(ctx context.Context, conn query.Attacher, p *Program, args map[string
 		_ = s.end(false)
 		return nil, errors.New(s.message(err))
 	}
-	s.m.enter(s.body)
+	s.m.enter(p.routine.Body)
 	s.stop()
 	return s, nil
 }
 
 // prepare gives the parameters and the variables their first values.
 func (m *machine) prepare(ctx context.Context, args map[string]*string) error {
-	given, plain := &block{}, &block{}
-	var initial []*variable
+	given := &block{}
 	for _, v := range m.vars {
 		value, ok := args[v.arg]
-		switch {
-		case v.role == RoleIn && ok:
+		if v.role == RoleIn && ok {
 			if value != nil {
 				v.value = *value
 			}
 			given.assigns = append(given.assigns, v)
-		case v.deflt != "":
-			initial = append(initial, v)
-		case v.role == RoleIn:
-			return fmt.Errorf("нет значения параметра %s", v.name)
-		case v.domain:
-			plain.assigns = append(plain.assigns, v)
 		}
 	}
 	if len(given.assigns) > 0 {
@@ -250,13 +109,33 @@ func (m *machine) prepare(ctx context.Context, args map[string]*string) error {
 			return err
 		}
 	}
-	for _, v := range plain.assigns {
+	return m.initialize(ctx, given.assigns)
+}
+
+// initialize gives the first values to all but the parameters given.
+func (m *machine) initialize(ctx context.Context, given []*variable) error {
+	var plain, initial []*variable
+	for _, v := range m.vars {
+		switch {
+		case slices.Contains(given, v):
+		case v.deflt != "":
+			initial = append(initial, v)
+		case v.role == RoleIn:
+			return fmt.Errorf("нет значения параметра %s", v.name)
+		case v.domain:
+			plain = append(plain, v)
+		}
+	}
+	for _, v := range plain {
 		if err := m.domainDefault(ctx, v); err != nil {
 			return err
 		}
 	}
 	for _, v := range initial {
-		b := m.block(v.sql+" = "+v.deflt+"\n;", nil)
+		b, err := m.block(v.sql+" = "+v.deflt+"\n;", nil)
+		if err != nil {
+			return err
+		}
 		b.assigns = []*variable{v}
 		b.touches = slices.DeleteFunc(b.touches, func(t *variable) bool { return t == v })
 		if err := m.evaluate(ctx, b); err != nil {
@@ -313,8 +192,11 @@ func (s *Session) Run(cmd Command) (State, error) {
 	defer s.running(cancel)()
 
 	s.state = State{Status: Paused, Suspended: s.state.Suspended, Late: s.state.Late}
-	for _, v := range s.m.vars {
-		v.changed = false
+	s.m.returned = nil
+	for _, f := range append(s.m.callers[:len(s.m.callers):len(s.m.callers)], s.m.frame) {
+		for _, v := range f.vars {
+			v.changed = false
+		}
 	}
 	s.advance(ctx, cmd)
 	s.stop()
@@ -324,12 +206,19 @@ func (s *Session) Run(cmd Command) (State, error) {
 // advance runs statements until one of the reasons to stop.
 func (s *Session) advance(ctx context.Context, cmd Command) {
 	agreed := cmd.Lasting
+	depth := len(s.m.callers)
+	if cmd.Mode == Into {
+		if c, why := s.m.nextCall(); c == nil {
+			s.state.Note = why
+		}
+	}
 	for {
 		if s.m.refusal(s.m.cur) != "" || lasting(s.m.cur) != "" && !agreed {
 			return // stop tells about it
 		}
 		agreed = false
-		if err := s.m.step(ctx); err != nil {
+		s.m.returned = nil
+		if err := s.m.step(ctx, cmd.Mode == Into || s.awaited(cmd.Breakpoints)); err != nil {
 			s.failed(err)
 			return
 		}
@@ -341,11 +230,57 @@ func (s *Session) advance(ctx context.Context, cmd Command) {
 			s.state.Interrupted = true
 			return
 		}
-		line := position(s.m.src, s.m.cur.Range().Start).Line
-		if cmd.Mode != Continue || slices.Contains(cmd.Breakpoints, line) {
+		if s.over(cmd, len(s.m.callers)-depth) {
 			return
 		}
 	}
+}
+
+// over tells that a command is done. deeper is how many calls more there are
+// than at its start.
+func (s *Session) over(cmd Command, deeper int) bool {
+	halfway := s.m.halfway()
+	here := Breakpoint{Unit: s.m.unit.id, Line: position(s.m.src, s.m.cur.Range().Start).Line}
+	if !halfway && slices.Contains(cmd.Breakpoints, here) {
+		return true
+	}
+	switch cmd.Mode {
+	case Into:
+		return true
+	case Step:
+		return deeper < 0 || deeper == 0 && !halfway
+	case Out:
+		return deeper < 0
+	default:
+		return false
+	}
+}
+
+// awaited tells that there are breakpoints outside of the current routine:
+// calls may lead to them, so none is left to the server.
+func (s *Session) awaited(points []Breakpoint) bool {
+	var own []int
+	return slices.ContainsFunc(points, func(b Breakpoint) bool {
+		if b.Unit != s.m.unit.id {
+			return true
+		}
+		if own == nil {
+			own = s.m.lines(s.m.body)
+		}
+		return !slices.Contains(own, b.Line)
+	})
+}
+
+// Source returns the text of a unit the session has gone into, and the lines
+// where a breakpoint may stand.
+func (s *Session) Source(id string) (src string, lines []int, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u, ok := s.m.sources.units[id]
+	if !ok {
+		return "", nil, false
+	}
+	return u.src, u.lines(), true
 }
 
 // failed takes an error of a statement. One that was only canceled may run
@@ -353,6 +288,10 @@ func (s *Session) advance(ctx context.Context, cmd Command) {
 func (s *Session) failed(err error) {
 	if fb.Canceled(err) && !fb.ConnLost(err) && s.alive() {
 		s.state.Interrupted = true
+		return
+	}
+	if r, ok := errors.AsType[*refused](err); ok {
+		s.state.Refusal = r.text
 		return
 	}
 	s.state.Status = Failed
@@ -373,24 +312,26 @@ func (s *Session) stop() {
 	if st.Status == "" {
 		st.Status = Paused
 	}
-	if s.m.cur != nil {
-		st.At = place(s.m.src, s.m.head(s.m.cur))
-	}
 	if st.Status == Paused {
 		if s.m.cur == nil { // an empty procedure
 			st.Status = Finished
-		} else if st.Refusal = s.m.refusal(s.m.cur); st.Refusal == "" {
+		} else if st.Refusal == "" {
+			st.Refusal = s.m.refusal(s.m.cur)
+		}
+		if s.m.cur != nil && st.Refusal == "" && !s.m.halfway() {
 			st.Lasting = lasting(s.m.cur)
 		}
 	}
-	for _, l := range s.m.stack {
+	for _, l := range s.m.levels() {
 		st.Late = st.Late || l.rows != nil && l.rows.late
 	}
-	st.Vars = make([]Variable, 0, len(s.m.vars))
-	for _, v := range s.m.vars {
-		st.Vars = append(st.Vars, Variable{
-			Name: v.name, Role: v.role, Type: v.typ, Value: query.Cell(v.value, v.dbType), Changed: v.changed,
-		})
+	st.Frames = []Frame{s.m.shown()}
+	for _, f := range slices.Backward(s.m.callers) {
+		st.Frames = append(st.Frames, f.shown())
+	}
+	if v := s.m.returned; v != nil {
+		shown := v.shown()
+		st.Returned = &shown
 	}
 	if st.Rows == nil {
 		st.Rows = [][]any{}
@@ -489,7 +430,7 @@ func (s *Session) end(commit bool) error {
 	if s.tx == nil {
 		return nil
 	}
-	s.m.finish()
+	s.m.abandon()
 	tx, att := s.tx, s.att
 	s.tx = nil
 	defer s.release()

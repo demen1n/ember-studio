@@ -114,6 +114,10 @@ export function DebugStart(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['DebugStart'](arg1, arg2, arg3, arg4);
 }
 
+export function DebugUnit(arg1, arg2, arg3) {
+  return window['go']['api']['App']['DebugUnit'](arg1, arg2, arg3);
+}
+
 export function Definition(arg1, arg2, arg3) {
   return window['go']['api']['App']['Definition'](arg1, arg2, arg3);
 }

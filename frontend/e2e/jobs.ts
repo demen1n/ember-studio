@@ -51,16 +51,40 @@ export function installJobs(options: BackendOptions) {
   };
   let line = 0;
   let id = 0;
+  let inside = false; // in a function of the package called on line 5
+  const unit = {
+    source:
+      'RECREATE PACKAGE BODY PK AS BEGIN\nFUNCTION F RETURNS INTEGER AS BEGIN\n  RETURN 41;\nEND END',
+    lines: [3],
+  };
   const debugState = (from: number) => {
     const n = [null, id, id + 1, id + 1][line - 4];
     const done = line > 6;
     return {
       status: done ? 'finished' : 'paused',
-      at: done ? null : { start: { line, column: 3 }, end: { line, column: 10 } },
-      vars: [
-        { name: 'ID', role: 'in', type: 'INTEGER', value: id, changed: false },
-        { name: 'N', role: 'out', type: 'INTEGER', value: n, changed: from < 6 && from > 0 },
+      frames: [
+        ...(inside
+          ? [
+              {
+                name: 'PK.F',
+                unit: 'PACKAGE BODY PK',
+                at: { start: { line: 3, column: 3 }, end: { line: 3, column: 13 } },
+                vars: [{ name: 'K', role: 'local', type: 'INTEGER', value: 77, changed: false }],
+              },
+            ]
+          : []),
+        {
+          name: 'P_RECALC',
+          unit: '',
+          at: done ? null : { start: { line, column: 3 }, end: { line, column: 10 } },
+          vars: [
+            { name: 'ID', role: 'in', type: 'INTEGER', value: id, changed: false },
+            { name: 'N', role: 'out', type: 'INTEGER', value: n, changed: from < 6 && from > 0 },
+          ],
+        },
       ],
+      returned: null,
+      note: '',
       rows: done ? [[n]] : [],
       suspended: done ? 1 : 0,
       error: '',
@@ -88,12 +112,30 @@ export function installJobs(options: BackendOptions) {
       id = Number(params.ID);
       return { program, state: debugState(0) };
     },
-    DebugRun: (_conn: string, _doc: string, cmd: { mode: string; breakpoints: number[] }) => {
+    DebugRun: (
+      _conn: string,
+      _doc: string,
+      cmd: { mode: string; breakpoints: { line: number }[] },
+    ) => {
       const from = line;
+      if (cmd.mode === 'into' || cmd.mode === 'out') {
+        inside = cmd.mode === 'into';
+        const state = debugState(0);
+        if (inside) return state;
+        const returned = {
+          name: 'PK.F',
+          role: 'local',
+          type: 'INTEGER',
+          value: 41,
+          changed: false,
+        };
+        return { ...state, returned };
+      }
       do line++;
-      while (cmd.mode === 'continue' && line <= 6 && !cmd.breakpoints.includes(line));
+      while (cmd.mode === 'continue' && line <= 6 && !cmd.breakpoints.some((b) => b.line === line));
       return debugState(from);
     },
+    DebugUnit: () => unit,
     DebugEnd: () => null,
     Grants: () => ({
       rows: [

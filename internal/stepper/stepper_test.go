@@ -49,8 +49,9 @@ begin
   s = a || "a" || row_count;
 end`)
 	require.NoError(t, err)
-	sc := newScope(p.src, p.routine)
-	b := sc.block(p.routine.Body.Statements[0].Range().Of(p.src), targets(p.routine.Body.Statements[0]))
+	sc := newScope(p.unit, p.routine, nil)
+	b, err := sc.block(p.routine.Body.Statements[0].Range().Of(p.src), targets(p.routine.Body.Statements[0]))
+	require.NoError(t, err)
 	b.rows = 3
 	sc.vars[0].value = int64(7)
 	text, args := b.text()
@@ -97,7 +98,7 @@ func TestRefusal(t *testing.T) {
 			t.Parallel()
 			p, err := Load("create procedure p as declare n integer; declare c cursor for (select id from goods);\nbegin " + tt.stmt + " end")
 			require.NoError(t, err)
-			got := newScope(p.src, p.routine).refusal(p.routine.Body.Statements[0])
+			got := newScope(p.unit, p.routine, nil).refusal(p.routine.Body.Statements[0])
 			if tt.want == "" {
 				assert.Empty(t, got)
 				return
@@ -172,12 +173,12 @@ func TestWalk(t *testing.T) {
 			t.Parallel()
 			p, err := Load("create procedure p as begin " + strings.Join(tt.body, "\n") + " end")
 			require.NoError(t, err)
-			m := &machine{scope: newScope(p.src, p.routine), srv: &yes{}, suspend: func([]*variable) {}}
+			m := &machine{frame: &frame{scope: newScope(p.unit, p.routine, nil)}, srv: &yes{}, suspend: func([]*variable) {}}
 			m.enter(p.routine.Body)
 			var got []int
 			for m.cur != nil && len(got) < 20 {
 				got = append(got, position(p.src, m.cur.Range().Start).Line)
-				require.NoError(t, m.step(t.Context()))
+				require.NoError(t, m.step(t.Context(), false))
 			}
 			assert.Equal(t, tt.want, got)
 		})

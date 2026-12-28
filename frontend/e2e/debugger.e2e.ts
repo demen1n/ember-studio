@@ -34,7 +34,7 @@ test('a procedure goes step by step, stops at a breakpoint and is rolled back', 
   const runs = await studio.calls('DebugRun');
   expect(runs.map((c) => c.args[2])).toEqual([
     { mode: 'step', breakpoints: [], lasting: false },
-    { mode: 'continue', breakpoints: [6], lasting: false },
+    { mode: 'continue', breakpoints: [{ unit: '', line: 6 }], lasting: false },
   ]);
 
   await page.keyboard.press('F9');
@@ -101,4 +101,44 @@ test('an EXECUTE BLOCK of the editor is debugged as a copy', async ({ studio }) 
   const target = { procedure: '', block };
   expect((await studio.calls('DebugOpen'))[0]?.args[1]).toEqual(target);
   expect((await studio.calls('DebugStart'))[0]?.args[2]).toEqual(target);
+});
+
+test('the debugger goes into a call and back, the stack shows the caller', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  await page.locator('.tree-group', { hasText: 'Процедуры' }).click();
+  await studio.tree('P_RECALC').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Отладить' }).click();
+  const view = page.locator('.debugger-view');
+  await view.getByRole('button', { name: 'Начать отладку' }).click();
+  await studio.dialog('Параметры').getByRole('button', { name: 'Начать' }).click();
+  await expect(view.locator('.debug-at')).toHaveCount(1);
+  const stack = view.getByRole('list', { name: 'Стек вызовов' });
+  await expect(stack).toHaveCount(0);
+
+  await page.keyboard.press('F7');
+  await expect(stack.getByRole('button')).toHaveText(['PK.F строка 3', 'P_RECALC строка 4']);
+  await expect(view.locator('.monaco-editor')).toContainText('PACKAGE BODY');
+  await expect(view.locator('.debug-at')).toHaveCount(1);
+  await expect(view.locator('.view-line', { hasText: '41' })).toBeInViewport();
+  const vars = view.getByRole('table', { name: 'Переменные' });
+  await expect(vars).toContainText('77');
+  await page.keyboard.press('F5'); // a breakpoint in the package
+  await expect(view.locator('.debug-break')).toHaveCount(1);
+
+  await stack.getByRole('button', { name: 'P_RECALC' }).click();
+  await expect(view.locator('.monaco-editor')).toContainText('PROCEDURE');
+  await expect(view.locator('.debug-break')).toHaveCount(0);
+  await expect(vars).toContainText('ID');
+
+  await stack.getByRole('button', { name: 'PK.F' }).click();
+  await expect(view.locator('.debug-break')).toHaveCount(1);
+  await page.keyboard.press('Shift+F8');
+  await expect(view.getByRole('status')).toContainText('PK.F вернула 41');
+  await expect(stack).toHaveCount(0);
+  expect((await studio.calls('DebugRun')).map((c) => c.args[2])).toEqual([
+    { mode: 'into', breakpoints: [], lasting: false },
+    { mode: 'out', breakpoints: [{ unit: 'PACKAGE BODY PK', line: 3 }], lasting: false },
+  ]);
 });

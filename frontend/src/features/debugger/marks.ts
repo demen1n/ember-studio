@@ -30,6 +30,7 @@ export function marksOf(
 // reveal scrolls to a statement and puts the cursor there.
 export function reveal(ed: CodeEditor, at: dbg.Place) {
   const pos = { lineNumber: at.start.line, column: at.start.column };
+  ed.layout(); // one just made does not know its height yet
   ed.setPosition(pos);
   ed.revealPositionInCenterIfOutsideViewport(pos);
 }

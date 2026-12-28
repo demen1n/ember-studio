@@ -5,6 +5,9 @@
 // word for word, inside an EXECUTE BLOCK that gets the variables and gives
 // them back. All of it goes in one transaction.
 //
+// It goes into the procedures and functions a program calls, those of packages
+// too, if told so; otherwise the server runs them as a whole.
+//
 // What it cannot do as the server does, it does not do: it stops there and
 // says why.
 package stepper
