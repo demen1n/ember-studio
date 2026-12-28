@@ -12,6 +12,7 @@ import { marksOf, onMarginClick, reveal } from './marks';
 import { breakLine, notes } from './model';
 import { useDebugger } from './useDebugger';
 import { useDebugKeys } from './useDebugKeys';
+import { StackPanel } from './StackPanel';
 import { RowsPanel, VariablesPanel } from './VariablesPanel';
 import './debugger.css';
 
@@ -39,7 +40,8 @@ export function DebuggerView(props: DebuggerViewProps) {
   const [width, setWidth] = useStoredSize('debugger', 420, 200, 1200);
   const [editor, setEditor] = useState<CodeEditor>();
   const root = useRef<HTMLDivElement>(null);
-  const { program, state, breakpoints, busy } = d;
+  const { program, state, frame, breakpoints, busy } = d;
+  const deep = (state?.frames.length ?? 0) > 1;
   const paused = state?.status === 'paused';
   const canRun = paused && !busy && !state.refusal;
 
@@ -55,14 +57,22 @@ export function DebuggerView(props: DebuggerViewProps) {
   const step = () => {
     if (canRun && !state.lasting) void d.run('step');
   };
+  const into = () => {
+    if (canRun && !state.lasting) void d.run('into');
+  };
+  const out = () => {
+    if (canRun && !state.lasting && deep) void d.run('out');
+  };
   const cursorLine = () => editor?.getPosition()?.lineNumber ?? 1;
   const toCursor = () => {
     if (!canRun || state.lasting) return;
-    void d.run('continue', { line: breakLine(program?.lines ?? [], cursorLine()) });
+    void d.run('continue', { line: breakLine(d.lines, cursorLine()) });
   };
   useDebugKeys(root, {
     F9: go,
     F8: step,
+    F7: into,
+    'Shift+F8': out,
     F4: toCursor,
     F5: () => {
       d.toggle(cursorLine());
@@ -81,15 +91,15 @@ export function DebuggerView(props: DebuggerViewProps) {
     });
   }, [editor]);
 
-  const at = state?.at;
-  const failed = state?.status === 'failed';
+  const at = frame?.at;
+  const failed = state?.status === 'failed' && d.level === 0;
   useEffect(() => {
     if (!editor) return;
     const marks = editor.createDecorationsCollection(marksOf(breakpoints, at, failed));
     return () => {
       marks.clear();
     };
-  }, [editor, breakpoints, at, failed, program?.source]);
+  }, [editor, breakpoints, at, failed, d.text]);
   useEffect(() => {
     if (editor && at) reveal(editor, at);
   }, [editor, at]);
@@ -115,10 +125,26 @@ export function DebuggerView(props: DebuggerViewProps) {
         <button
           type="button"
           disabled={!canRun || !!state.lasting}
-          title="Выполнить один оператор, F8"
+          title="Выполнить один оператор вместе с вызовами, F8"
           onClick={step}
         >
           Шаг
+        </button>
+        <button
+          type="button"
+          disabled={!canRun || !!state.lasting}
+          title="Зайти в следующий вызов оператора, F7"
+          onClick={into}
+        >
+          Зайти
+        </button>
+        <button
+          type="button"
+          disabled={!canRun || !!state.lasting || !deep}
+          title="Выполнить до возврата в вызвавший код, Shift+F8"
+          onClick={out}
+        >
+          Выйти
         </button>
         <button
           type="button"
@@ -181,9 +207,10 @@ export function DebuggerView(props: DebuggerViewProps) {
       <div className="debug-body">
         <div className="debug-source">
           <SqlEditor
-            path={`${connId}/${docId}/debug.sql`}
+            key={d.unit}
+            path={`${connId}/${docId}/debug/${d.unit}.sql`}
             connId={connId}
-            value={program.source}
+            value={d.text}
             readOnly
             onMount={setEditor}
             onOpenObject={onOpenObject}
@@ -193,8 +220,9 @@ export function DebuggerView(props: DebuggerViewProps) {
         <div className="debug-side" style={{ width }}>
           {state ? (
             <>
+              {deep && <StackPanel frames={state.frames} level={d.level} onPick={d.setLevel} />}
               <div className="debug-scroll">
-                <VariablesPanel vars={state.vars} />
+                <VariablesPanel vars={frame?.vars ?? []} />
               </div>
               {program.outputs.length > 0 && (
                 <RowsPanel columns={program.outputs} rows={d.rows} total={state.suspended} />
@@ -243,7 +271,8 @@ function Limits({ block }: { block: boolean }) {
     <div className="debug-limits">
       <p>
         Точка останова ставится щелчком слева от номера строки или клавишей F5. F8 выполняет один
-        оператор, F9 продолжает до точки останова, F4 — до курсора.
+        оператор, F7 заходит в вызов, Shift+F8 выходит из него, F9 продолжает до точки останова, F4
+        — до курсора.
       </p>
       <p>Что важно знать:</p>
       <ul>
@@ -252,10 +281,18 @@ function Limits({ block }: { block: boolean }) {
           Commit всё откатывается, а до этого строки остаются заблокированными.
         </li>
         <li>
-          Генераторы не возвращаются. Автономные транзакции внутри вызванных процедур и триггеров
-          тоже не отменить.
+          Генераторы не возвращаются. Автономные транзакции внутри триггеров и вызовов, в которые вы
+          не зашли, тоже не отменить.
         </li>
-        <li>Вызванные процедуры, функции и триггеры сервер выполняет целиком, за один шаг.</li>
+        <li>
+          Запросы и триггеры сервер выполняет целиком. Поэтому нельзя зайти в процедуру из FOR
+          SELECT … FROM и в функцию внутри запроса или условной части выражения: после AND и OR, в
+          CASE.
+        </li>
+        <li>
+          Пока есть точки останова в других процедурах, отладчик сам заходит во все вызовы. Так
+          выполнение идёт медленнее.
+        </li>
         {block ? (
           <li>
             Это копия текста: правки в редакторе на неё не влияют. Незакоммиченных изменений

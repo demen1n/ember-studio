@@ -65,6 +65,26 @@
   font-weight: 600;
 }
 
+.debug-stack {
+  flex: none;
+  max-height: 30%;
+  margin: 0;
+  padding: var(--s-4) 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+  list-style: none;
+}
+
+.debug-stack button {
+  justify-content: flex-start;
+  width: 100%;
+  border: 0;
+}
+
+.debug-stack button[aria-current='true'] {
+  font-weight: 600;
+}
+
 .debug-caption {
   padding: var(--s-6) var(--s-8);
   border-top: 1px solid var(--border);

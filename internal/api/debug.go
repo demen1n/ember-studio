@@ -159,7 +159,7 @@ func (a *App) DebugStart(connID, docID string, target DebugTarget, params map[st
 	if err != nil {
 		return DebugStarted{}, err
 	}
-	d, err := stepper.Start(sess.ctx, sess.conn, p, params)
+	d, err := stepper.Start(sess.ctx, sess.conn, p, debugLibrary{a, connID}, params)
 	if err != nil {
 		return DebugStarted{}, userErr(err)
 	}
@@ -181,6 +181,72 @@ func (a *App) DebugRun(connID, docID string, cmd stepper.Command) (out stepper.S
 		return stepper.State{}, err
 	}
 	return d.Run(cmd)
+}
+
+// DebugSource is the source of a routine the debugger has gone into.
+type DebugSource struct {
+	Source string `json:"source"`
+	Lines  []int  `json:"lines"` // where a breakpoint may stand
+}
+
+// DebugUnit returns the source that a frame of the session names.
+func (a *App) DebugUnit(connID, docID, unit string) (DebugSource, error) {
+	d, err := a.debugSession(connID, docID)
+	if err != nil {
+		return DebugSource{}, err
+	}
+	src, lines, ok := d.Source(unit)
+	if !ok {
+		return DebugSource{}, errNoDebug
+	}
+	return DebugSource{Source: src, Lines: lines}, nil
+}
+
+// debugLibrary finds what a debugged program calls in the database.
+type debugLibrary struct {
+	app    *App
+	connID string
+}
+
+func (l debugLibrary) Routine(kind psql.Kind, name string) (string, error) {
+	k := meta.KindProcedure
+	if kind == psql.Function {
+		k = meta.KindFunction
+	}
+	parts, err := l.parts(k, name)
+	if err != nil || len(parts) == 0 {
+		return "", err
+	}
+	return parts[0].SQL, nil
+}
+
+func (l debugLibrary) Package(name string) (header, body string, err error) {
+	parts, err := l.parts(meta.KindPackage, name)
+	if err != nil || len(parts) < 2 {
+		return "", "", err
+	}
+	return parts[0].SQL, parts[1].SQL, nil
+}
+
+func (l debugLibrary) HasRelation(name string) bool {
+	s, err := l.app.schema(l.connID, false)
+	return err == nil && (s.Has(meta.KindTable, name) || s.Has(meta.KindView, name))
+}
+
+// parts are the sources of an object, none if there is no such object.
+func (l debugLibrary) parts(kind meta.Kind, name string) ([]meta.SourcePart, error) {
+	s, err := l.app.schema(l.connID, false)
+	if err != nil || !s.Has(kind, name) {
+		return nil, err
+	}
+	if s, err = l.app.withBodies(l.connID, string(kind), name); err != nil {
+		return nil, err
+	}
+	r, err := s.Routine(kind, name)
+	if err != nil {
+		return nil, err
+	}
+	return r.Parts, nil
 }
 
 // DebugCancel interrupts what DebugRun runs.

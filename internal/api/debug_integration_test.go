@@ -50,7 +50,7 @@ end`,
 		require.ErrorContains(t, err, "conversion error")
 		started, err := app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, params)
 		require.NoError(t, err)
-		assert.Equal(t, started.Program.Lines[0], started.State.At.Start.Line)
+		assert.Equal(t, started.Program.Lines[0], started.State.Frames[0].At.Start.Line)
 		require.ErrorIs(t, app.DebugEnd(conn.ID, "d1", true), stepper.ErrNotDone)
 		st, err := app.DebugRun(conn.ID, "d1", stepper.Command{Mode: stepper.Continue})
 		require.NoError(t, err)
@@ -81,6 +81,32 @@ end`,
 		assert.Equal(t, [][]any{{int64(7)}}, st.Rows)
 		_, err = app.DebugOpen(conn.ID, DebugTarget{Block: "create procedure p as begin end"})
 		require.ErrorIs(t, err, errDebugOnlyBlock)
+
+		// Into a package and its private function.
+		for _, sql := range []string{
+			"create package pk as begin function pub(a integer = 4) returns integer; end",
+			"create package body pk as begin function priv(a integer) returns integer as begin return a * 2; end function pub(a integer) returns integer as\nbegin\n  return priv(a) + 1;\nend end",
+		} {
+			res, err := app.Execute(conn.ID, "ddl/1", sql, nil)
+			require.NoError(t, err)
+			require.Nil(t, res.Error, sql)
+			_, err = app.Commit(conn.ID, "ddl/1")
+			require.NoError(t, err)
+		}
+		into := stepper.Command{Mode: stepper.Into}
+		_, err = app.DebugStart(conn.ID, "d4", DebugTarget{Block: "execute block returns (n integer) as begin n = pk.pub(); end"}, nil)
+		require.NoError(t, err)
+		_, err = app.DebugRun(conn.ID, "d4", into)
+		require.NoError(t, err)
+		st, err = app.DebugRun(conn.ID, "d4", into)
+		require.NoError(t, err)
+		require.Len(t, st.Frames, 3, st.Note)
+		assert.Equal(t, "PK.PRIV", st.Frames[0].Name)
+		assert.Equal(t, int64(4), st.Frames[0].Vars[0].Value)
+		unit, err := app.DebugUnit(conn.ID, "d4", st.Frames[0].Unit)
+		require.NoError(t, err)
+		assert.Contains(t, unit.Source, "return priv(a) + 1")
+		assert.Contains(t, unit.Lines, st.Frames[1].At.Start.Line)
 
 		// Disconnecting ends one that runs.
 		_, err = app.DebugStart(conn.ID, "d2", DebugTarget{Procedure: "P_SPIN"}, nil)

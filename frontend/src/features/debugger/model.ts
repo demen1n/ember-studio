@@ -18,6 +18,13 @@ export function toggled(set: ReadonlySet<number>, lines: number[], line: number)
   return next;
 }
 
+// Breakpoints are lines by source; that of the program itself is ''.
+export type Breakpoints = Readonly<Record<string, ReadonlySet<number>>>;
+
+export function pointsOf(all: Breakpoints): { unit: string; line: number }[] {
+  return Object.entries(all).flatMap(([unit, lines]) => [...lines].map((line) => ({ unit, line })));
+}
+
 export function valueText(v: unknown): string {
   if (v === null || v === undefined) return 'NULL';
   if (isBlobRef(v)) {
@@ -51,6 +58,13 @@ export function notes(s: dbg.State): Note[] {
     });
   }
   if (s.status === 'finished') out.push({ kind: 'info', text: 'Выполнено до конца.' });
+  if (s.returned) {
+    out.push({
+      kind: 'info',
+      text: `${s.returned.name} вернула ${valueText(s.returned.value)}. Оператор с этим вызовом ещё не закончен.`,
+    });
+  }
+  if (s.note) out.push({ kind: 'info', text: s.note });
   if (s.interrupted) out.push({ kind: 'info', text: 'Прервано. Можно продолжить с этого места.' });
   if (s.refusal) out.push({ kind: 'warn', text: `${s.refusal} Дальше этого места пройти нельзя.` });
   if (s.lasting) out.push({ kind: 'warn', text: s.lasting });
