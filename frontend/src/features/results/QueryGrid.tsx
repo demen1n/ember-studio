@@ -5,7 +5,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { gridLocale, useGridTheme } from '../../app/grid';
 import { useDateFormat } from '../../app/settings';
 import type { query } from '../../wailsjs/go/models';
-import type { BlobRef, Row } from './blob';
+import type { BlobRef, FileRef, Row } from './blob';
 import { CellView } from './CellView';
 import { CompareButtons } from './CompareButtons';
 import { dateColumn } from './dates';
@@ -13,6 +13,8 @@ import { type Condition, newCondition } from './filter';
 import { FilterPanel } from './FilterPanel';
 import { GridFontControl } from './GridFontControl';
 import { isNumericType, rowsText } from './numbers';
+import { sortKeys } from './sortKeys';
+import { canSort, type SortBy, sortRows } from './sort';
 import { ReadState } from './ReadState';
 import { type ChosenFns, totalColumn, totalsCells } from './totalsRow';
 import { useFilter } from './useFilter';
@@ -25,7 +27,7 @@ interface QueryGridProps {
   columns: query.Column[];
   first: Page;
   fetch: (n: number) => Promise<Page>;
-  onBlob: (row: number, col: number, ref: BlobRef) => void;
+  onBlob: (row: number, col: number, ref: BlobRef | FileRef) => void;
   onError: (message: string) => void;
   source: string; // the connection and the query, for a comparison
   status?: ReactNode; // of the statement, at the left of the footer
@@ -50,25 +52,34 @@ export function QueryGrid(props: QueryGridProps) {
   const { used, filtered } = useFilter(columns, rows, withFilter, conds, busy);
   const totals = useTotals(columns, rows, withTotals, busy, filtered?.rows);
 
-  // The first condition reads the rest of the result: a filter of a part
+  const [by, setBy] = useState<SortBy[]>([]);
+  const view = useMemo(() => {
+    if (by.length === 0 || busy) return filtered;
+    const types = columns.map((c) => c.type);
+    const index = sortRows(rows, filtered?.index ?? rows.map((_, i) => i), by, types);
+    return { index, rows: index.map((i) => rows[i] ?? []) };
+  }, [busy, by, columns, filtered, rows]);
+
+  // The first condition or order reads the rest of the result: that of a part
   // would look like one of all.
   const filtering = used.length > 0;
+  const arranged = filtering || by.length > 0;
   useEffect(() => {
-    if (filtering) void readAll();
-  }, [filtering, readAll]);
+    if (arranged) void readAll();
+  }, [arranged, readAll]);
 
   // A filter of a part of the rows is not the whole of it.
   const copying = useGridCopy({
     gridRef: gridApi,
     columns,
-    shown: filtered?.rows ?? rows,
+    shown: view?.rows ?? rows,
     complete: done,
-    all: () => (filtering ? Promise.resolve(done ? filtered?.rows : undefined) : allRows()),
+    all: () => (arranged ? Promise.resolve(done ? view?.rows : undefined) : allRows()),
   });
   const { isChosen, clear } = copying;
-  useEffect(clear, [clear, filtered]); // other rows are in their places
+  useEffect(clear, [clear, view]); // other rows are in their places
 
-  const index = filtered?.index;
+  const index = view?.index;
   const rowOf = useCallback((shown: number) => index?.[shown] ?? shown, [index]);
 
   const columnDefs = useMemo<ColDef<Row>[]>(
@@ -92,7 +103,7 @@ export function QueryGrid(props: QueryGridProps) {
         cellRendererParams: {
           col: i,
           numeric: isNumericType(c.type),
-          onBlob: (row: number, col: number, ref: BlobRef) => {
+          onBlob: (row: number, col: number, ref: BlobRef | FileRef) => {
             onBlob(rowOf(row), col, ref);
           },
         },
@@ -100,6 +111,7 @@ export function QueryGrid(props: QueryGridProps) {
           setFns((m) => ({ ...m, [col]: fn }));
         }),
         type: isNumericType(c.type) ? 'rightAligned' : undefined,
+        sortable: canSort(c.type),
         ...dateColumn<Row>(c.type, dateFormat),
       })),
     ],
@@ -109,8 +121,8 @@ export function QueryGrid(props: QueryGridProps) {
   const datasource = useMemo<IDatasource>(
     () => ({
       getRows: (p) => {
-        if (filtered) {
-          p.successCallback(filtered.rows.slice(p.startRow, p.endRow), filtered.rows.length);
+        if (view) {
+          p.successCallback(view.rows.slice(p.startRow, p.endRow), view.rows.length);
           return;
         }
         ensure(p.endRow).then(
@@ -125,18 +137,18 @@ export function QueryGrid(props: QueryGridProps) {
         );
       },
     }),
-    [buf, ensure, filtered, onError],
+    [buf, ensure, view, onError],
   );
 
   // The grid learns the number of rows once they are read.
   const wasReading = useRef(false);
   useEffect(() => {
-    if (wasReading.current && !reading && !filtering) {
+    if (wasReading.current && !reading && !arranged) {
       gridApi.current?.setRowCount(buf.current.rows.length, buf.current.done);
       gridApi.current?.refreshInfiniteCache();
     }
     wasReading.current = reading;
-  }, [buf, filtering, reading]);
+  }, [arranged, buf, reading]);
 
   // Totals of a part of the rows would pass for totals of all.
   const toggleTotals = () => {
@@ -163,6 +175,9 @@ export function QueryGrid(props: QueryGridProps) {
             cacheBlockSize={blockSize}
             infiniteInitialRowCount={first.rows.length}
             onColumnMoved={clear}
+            onSortChanged={(e) => {
+              setBy(sortKeys(e.api).map((k) => ({ col: Number(k.colId), desc: k.desc })));
+            }}
             onFirstDataRendered={fitOnFirstData}
             onGridReady={(e) => {
               gridApi.current = e.api;
@@ -181,7 +196,15 @@ export function QueryGrid(props: QueryGridProps) {
           reading={reading}
           paused={paused}
           failed={failed}
-          partial={filtering ? 'Отбор неполный' : withTotals ? 'Итоги неполные' : ''}
+          partial={
+            filtering
+              ? 'Отбор неполный'
+              : arranged
+                ? 'Порядок неполный'
+                : withTotals
+                  ? 'Итоги неполные'
+                  : ''
+          }
           onReadAll={() => void readAll()}
           onStop={stop}
         />

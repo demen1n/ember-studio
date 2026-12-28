@@ -1,4 +1,4 @@
-import type { api, config, ddl, meta, query } from '../src/wailsjs/go/models';
+import type { api, config, ddl, query } from '../src/wailsjs/go/models';
 
 // Plain is a model of the bindings as JSON: without the methods of its class.
 type Plain<T> = T extends (infer U)[]
@@ -14,7 +14,9 @@ export interface BackendOptions {
   changedByOthers?: Record<string, string>;
   // How many of the first calls of a method fail: the connection is lost.
   failures?: Record<string, number>;
-  moreGoods?: string[][]; // rows of GOODS after the usual ones
+  moreGoods?: unknown[][]; // rows of GOODS after the usual ones
+  pageSize?: number; // rows of GOODS that a query and a Fetch give at once
+  binaryNames?: boolean; // NAME is a binary BLOB in the data tab
   // The first page of a query is not all: Fetch gives one more row.
   moreRows?: boolean;
   delays?: Record<string, number>; // ms before a method answers
@@ -71,6 +73,7 @@ export function installBackend(options: BackendOptions) {
     ['3', 'Шайба', '1.20'],
     ...(options.moreGoods ?? []),
   ];
+  let read = 0; // rows of the open result
   const changed = { ...options.changedByOthers };
 
   // Transactions by editor: `<editor>/<tab>` has that of `<editor>`.
@@ -148,7 +151,7 @@ export function installBackend(options: BackendOptions) {
       description: '',
     }) as unknown as Plain<ddl.Table>;
 
-  const result = (docId: string, verb: string, rows: string[][], affected: number) => ({
+  const result = (docId: string, verb: string, rows: unknown[][], affected: number) => ({
     result: {
       columns:
         rows.length > 0
@@ -281,8 +284,9 @@ export function installBackend(options: BackendOptions) {
         return result(docId, verb, rows, -1);
       }
       if (verb === 'SELECT') {
-        const res = result(docId, verb, goods, -1);
-        res.result.more = options.moreRows ?? false;
+        read = options.pageSize ?? goods.length;
+        const res = result(docId, verb, goods.slice(0, read), -1);
+        res.result.more = options.moreRows ?? read < goods.length;
         return res;
       }
       if (verb === 'UPDATE') return result(docId, verb, [], goods.length);
@@ -297,7 +301,12 @@ export function installBackend(options: BackendOptions) {
         },
       };
     },
-    Fetch: () => {
+    Fetch: (_conn: string, _docId: string, n: number) => {
+      if (options.pageSize) {
+        const rows = goods.slice(read, read + n);
+        read += rows.length;
+        return { rows, more: read < goods.length };
+      }
       if (!options.moreRows) return { rows: [], more: false };
       return { rows: [['4', '00123', '12.05']], more: false };
     },
@@ -325,19 +334,6 @@ export function installBackend(options: BackendOptions) {
       charsets: [{ name: 'UTF8', collations: ['UTF8', 'UNICODE_CI'] }],
       tables: ['GOODS', 'STOCK'],
     }),
-    RelationDetails: (_conn: string, kind: string, name: string) => ({
-      kind,
-      name,
-      description: kind === 'view' ? 'Товары в наличии' : '',
-      fields: kind === 'view' ? [{ position: 1, name: 'PRICE', type: 'NUMERIC(15, 2)' }] : [],
-      keys: [],
-      indices: [],
-      triggers: [],
-    }),
-    Dependencies: (): Plain<meta.Dependencies> => ({
-      uses: [],
-      usedBy: [{ kind: 'procedure', name: 'P_RECALC', fields: ['ID', 'PRICE'], known: true }],
-    }),
     RefreshMetadata: (connId: string) => {
       emit('meta:changed', connId);
       return null;
@@ -347,7 +343,7 @@ export function installBackend(options: BackendOptions) {
       sql: `SELECT ID, NAME, PRICE FROM ${name}`,
       columns: [
         { field: 'ID', editable: true, key: true },
-        { field: 'NAME', editable: true, key: false },
+        { field: 'NAME', editable: !options.binaryNames, key: false, binary: options.binaryNames },
         { field: 'PRICE', editable: true, key: false },
       ],
       key: ['ID'],
@@ -414,6 +410,7 @@ export function installBackend(options: BackendOptions) {
         clipboard.push(text);
         return Promise.resolve(true);
       },
+      ClipboardGetText: () => Promise.resolve(clipboard.at(-1) ?? ''),
       EventsOnMultiple: (event: string, f: (data: unknown) => void) => {
         const set = listeners.get(event) ?? new Set();
         listeners.set(event, set.add(f));

@@ -1,6 +1,6 @@
 // Row edits of a result that maps onto one table (api.DataSource).
 import type { api } from '../../wailsjs/go/models';
-import { isBlobRef } from '../results/blob';
+import { isBlobRef, isFileRef } from '../results/blob';
 import { hasDate } from '../results/dates';
 import { isNumericType } from '../results/numbers';
 
@@ -24,6 +24,7 @@ export interface RowEdit {
   values: ColumnValue[];
   // was: cells as read; the edit is refused when they are different by now.
   was: { column: string; value: unknown }[];
+  files?: { column: string; token: string }[]; // for binary BLOBs
 }
 
 // appendRows adds rows read from the server. Their IDs number them as the
@@ -86,10 +87,20 @@ export function buildEdits(
   const changed = (r: DataRow) =>
     src.columns.flatMap((c, i) => {
       const v = r.cur[i];
-      return c.field && c.editable && cellChanged(r, i) && !isBlobRef(v)
-        ? [{ column: c.field, value: param(v) }]
+      return c.field && (c.editable || c.binary) && cellChanged(r, i) && !isBlobRef(v)
+        ? [{ column: c.field, value: v }]
         : [];
     });
+  const parts = (r: DataRow): Pick<RowEdit, 'values' | 'files'> => {
+    const all = changed(r);
+    const files = all.flatMap(({ column, value }) =>
+      isFileRef(value) ? [{ column, token: value.file }] : [],
+    );
+    const values = all.flatMap(({ column, value }) =>
+      isFileRef(value) ? [] : [{ column, value: param(value) }],
+    );
+    return files.length > 0 ? { values, files } : { values };
+  };
   // An update watches the columns it changes, a delete the whole row.
   const was = (orig: unknown[], watched: (i: number) => boolean) =>
     src.columns.flatMap((c, i) =>
@@ -107,13 +118,12 @@ export function buildEdits(
   });
   rows.forEach((r, i) => {
     if (r.deleted || !r.orig) return;
-    const values = changed(r);
-    if (values.length === 0) return;
+    if (changed(r).length === 0) return;
     const watched = (k: number) => cellChanged(r, k) && !isBlobRef(r.cur[k]);
-    add({ op: 'update', key: keyOf(r.orig), values, was: was(r.orig, watched) }, i);
+    add({ op: 'update', key: keyOf(r.orig), ...parts(r), was: was(r.orig, watched) }, i);
   });
   rows.forEach((r, i) => {
-    if (!r.deleted && !r.orig) add({ op: 'insert', key: [], values: changed(r), was: [] }, i);
+    if (!r.deleted && !r.orig) add({ op: 'insert', key: [], ...parts(r), was: [] }, i);
   });
   return out;
 }
@@ -123,3 +133,17 @@ export interface SortKey {
   column: string;
   desc: boolean;
 }
+
+// copyOf is a new row like r. A key of one column is left to the server, as
+// are the columns it fills in itself; BLOBs are read by the caller.
+export function copyOf(r: DataRow, src: api.DataSource): unknown[] {
+  const single = src.key.length === 1;
+  return r.cur.map((v, i) => {
+    const c = src.columns[i];
+    if (isFileRef(v)) return v;
+    return c?.editable && !(single && c.key) ? v : undefined;
+  });
+}
+
+// rowIndex is the place of a row in the result on the server, -1 for a new one.
+export const rowIndex = (r: DataRow) => (r.orig ? Number(r.id.slice(1)) : -1);

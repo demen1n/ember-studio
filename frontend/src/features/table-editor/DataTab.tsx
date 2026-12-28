@@ -8,10 +8,14 @@ import { filterConds } from '../results/filterConds';
 import { FilterPanel } from '../results/FilterPanel';
 import { DataGrid } from '../data-editor/DataGrid';
 import type { SortKey } from '../data-editor/model';
+import { readUpTo } from '../data-editor/readRows';
+import { useDataExport } from '../data-editor/useDataExport';
 import { useDataEditor } from '../data-editor/useDataEditor';
 import { useTxLost } from '../../shared/useTxLost';
 import { RowCount } from './RowCount';
 import { type Counted, useTableTotals } from './useTableTotals';
+
+const maxKept = 50_000; // rows read again after a save
 
 interface Query {
   where: string; // as typed
@@ -73,6 +77,13 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
   const seq = useRef(0); // of the last load; a later one drops it
   const closed = useRef(false);
 
+  const loadedBy = useRef<Query>(undefined); // the query of the rows shown
+  const count = useRef(0);
+  useEffect(() => {
+    count.current = ed.rows.length;
+  }, [ed.rows]);
+  const exporter = useDataExport(connId, `${dataDoc}-export`, ed.src?.sql);
+
   const load = useCallback(() => {
     const id = ++seq.current;
     const stale = () => closed.current || id !== seq.current;
@@ -82,14 +93,19 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
       .then(async (src) => {
         if (stale()) return;
         const res = await Execute(connId, dataDoc, src.sql, {});
+        // The same rows once more: the grid stays where it was.
+        const keep = loadedBy.current === filter ? Math.min(count.current, maxKept) : 0;
         if (closed.current) void CloseDoc(connId, dataDoc, false); // it began a transaction anew
         if (stale()) return;
         onTx(res.result.tx);
         setError(res.error?.message ?? '');
         if (res.error) return;
+        const page = await readUpTo(connId, dataDoc, res.result, keep);
+        if (stale()) return;
+        loadedBy.current = filter;
         setColumns(res.result.columns);
         setShown({ columns: res.result.columns, where: filter.where, conds: filter.conds });
-        reset(src, res.result.rows, res.result.more);
+        reset(src, page.rows, page.more);
       })
       .catch((e: unknown) => {
         if (!stale()) setError(errorText(e));
@@ -201,6 +217,7 @@ export function DataTab({ connId, docId, table, prod, active, onDirty }: DataTab
                 requery({ order });
               }}
               onReload={load}
+              exporter={exporter}
               count={
                 <RowCount
                   connId={connId}

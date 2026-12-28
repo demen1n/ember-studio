@@ -75,6 +75,7 @@ type session struct {
 	runs     map[string]context.CancelFunc // running scripts and loads by run ID
 	imports  map[string]*importReport      // failed rows of finished loads
 	scriptOf keptSchema                    // of the last script compared
+	picked   map[string]string             // paths of files for BLOBs by token
 }
 
 // doc returns the execution state of an editor, creating it, and the key

@@ -1,20 +1,10 @@
 import type { CustomCellRendererProps } from 'ag-grid-react';
 
-import { isBlobRef, type BlobRef, type Row } from './blob';
+import { type BlobRef, type FileRef, isBlobRef, isFileRef, type Row, sizeText } from './blob';
 import { groupThousands } from './numbers';
 
-function size(n: number): string {
-  if (n < 1024) {
-    return `${String(n)} Б`;
-  }
-  if (n < 1024 * 1024) {
-    return `${(n / 1024).toFixed(1)} КБ`;
-  }
-  return `${(n / 1024 / 1024).toFixed(1)} МБ`;
-}
-
 export interface CellViewProps extends CustomCellRendererProps<Row> {
-  onBlob: (row: number, col: number, ref: BlobRef) => void;
+  onBlob: (row: number, col: number, ref: BlobRef | FileRef) => void;
   col: number;
   numeric?: boolean; // group thousands
 }
@@ -28,11 +18,12 @@ export function CellView({ value, valueFormatted, node, onBlob, col, numeric }: 
   if (value === undefined) {
     return null;
   }
-  if (isBlobRef(value)) {
-    const label =
-      value.blob === 'text'
-        ? `${value.preview ?? ''}… [${size(value.size)}]`
-        : `[BLOB ${size(value.size)}]`;
+  if (isBlobRef(value) || isFileRef(value)) {
+    const label = isFileRef(value)
+      ? `[файл ${value.name}, ${sizeText(value.size)}]`
+      : value.blob === 'text'
+        ? `${value.preview ?? ''}… [${sizeText(value.size)}]`
+        : `[BLOB ${sizeText(value.size)}]`;
     return (
       <button
         type="button"

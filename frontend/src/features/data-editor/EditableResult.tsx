@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { api, query } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { DataGrid } from './DataGrid';
+import { readUpTo } from './readRows';
 import { useDataEditor } from './useDataEditor';
 
 interface EditableResultProps {
@@ -24,22 +25,27 @@ export function EditableResult(props: EditableResultProps) {
   const { reset, setStatus } = ed;
   const [columns, setColumns] = useState<query.Column[]>([]);
 
+  const count = useRef(0); // rows on the screen: a save keeps the place
+  useEffect(() => {
+    count.current = ed.rows.length;
+  }, [ed.rows]);
+
   const reload = useCallback(() => {
-    execute().then(
-      (res) => {
+    execute()
+      .then(async (res) => {
         onTx(res.result.tx);
         if (res.error) {
           setStatus({ ok: false, text: res.error.message });
           return;
         }
+        const page = await readUpTo(connId, docId, res.result, count.current);
         setColumns(res.result.columns);
-        reset(src, res.result.rows, res.result.more);
-      },
-      (e: unknown) => {
+        reset(src, page.rows, page.more);
+      })
+      .catch((e: unknown) => {
         setStatus({ ok: false, text: errorText(e) });
-      },
-    );
-  }, [execute, onTx, reset, setStatus, src]);
+      });
+  }, [connId, docId, execute, onTx, reset, setStatus, src]);
 
   useEffect(() => {
     reload();

@@ -10,6 +10,10 @@ export function AutoMapImport(arg1, arg2) {
   return window['go']['api']['App']['AutoMapImport'](arg1, arg2);
 }
 
+export function BlobImage(arg1, arg2, arg3, arg4) {
+  return window['go']['api']['App']['BlobImage'](arg1, arg2, arg3, arg4);
+}
+
 export function BlobText(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['BlobText'](arg1, arg2, arg3, arg4);
 }
@@ -270,12 +274,20 @@ export function OpenTable(arg1, arg2) {
   return window['go']['api']['App']['OpenTable'](arg1, arg2);
 }
 
+export function OpenTextFile() {
+  return window['go']['api']['App']['OpenTextFile']();
+}
+
 export function ParamHints(arg1, arg2) {
   return window['go']['api']['App']['ParamHints'](arg1, arg2);
 }
 
 export function PasteImport() {
   return window['go']['api']['App']['PasteImport']();
+}
+
+export function PickBlobFile(arg1) {
+  return window['go']['api']['App']['PickBlobFile'](arg1);
 }
 
 export function PickImportFile() {
@@ -400,6 +412,10 @@ export function SaveScriptFile(arg1, arg2, arg3, arg4) {
 
 export function SaveSettings(arg1) {
   return window['go']['api']['App']['SaveSettings'](arg1);
+}
+
+export function SaveTextFile(arg1) {
+  return window['go']['api']['App']['SaveTextFile'](arg1);
 }
 
 export function SearchMetadata(arg1, arg2, arg3) {

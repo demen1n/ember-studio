@@ -15,6 +15,12 @@ const maxRows = 500_000;
 let seq = 0;
 const newId = () => `n${String(++seq)}`;
 
+export interface CellEdit {
+  id: string; // of the row
+  col: number;
+  value: unknown;
+}
+
 export interface Status {
   ok: boolean;
   text: string;
@@ -135,17 +141,24 @@ export function useDataEditor(
     );
   }, []);
 
-  const addRow = useCallback(() => {
-    const width = src?.columns.length ?? 0;
-    const row: DataRow = {
-      id: newId(),
-      orig: null,
-      cur: new Array<unknown>(width).fill(undefined),
-      deleted: false,
-    };
-    setRows((list) => [...list, row]);
-    return row.id;
-  }, [src]);
+  // change sets cells and adds rows with the given ones; it returns the ID
+  // of the last row added.
+  const change = useCallback((cells: CellEdit[], added: unknown[][]) => {
+    const byRow = new Map<string, CellEdit[]>();
+    for (const c of cells) byRow.set(c.id, [...(byRow.get(c.id) ?? []), c]);
+    const fresh = added.map((cur) => ({ id: newId(), orig: null, cur, deleted: false }));
+    setRows((list) => [
+      ...list.map((r) => {
+        const edits = byRow.get(r.id);
+        if (!edits) return r;
+        const cur = [...r.cur];
+        for (const e of edits) cur[e.col] = e.value;
+        return { ...r, cur };
+      }),
+      ...fresh,
+    ]);
+    return fresh.at(-1)?.id;
+  }, []);
 
   // toggleDelete marks rows deleted; a new row just goes away.
   const toggleDelete = useCallback((ids: string[]) => {
@@ -277,7 +290,7 @@ export function useDataEditor(
     reading,
     closeCursor,
     setCell,
-    addRow,
+    change,
     toggleDelete,
     revert,
     save,

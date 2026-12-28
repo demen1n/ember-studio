@@ -46,6 +46,27 @@ func (o octetColumns) param(c ColumnValue) (any, error) {
 	return b, nil
 }
 
+type setValue struct {
+	column string
+	value  any
+}
+
+// set lists what an edit writes: typed values, then files.
+func (o octetColumns) set(e RowEdit) ([]setValue, error) {
+	out := make([]setValue, 0, len(e.Values)+len(e.Files))
+	for _, c := range e.Values {
+		v, err := o.param(c)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, setValue{c.Column, v})
+	}
+	for _, f := range e.Files {
+		out = append(out, setValue{f.Column, f.data})
+	}
+	return out, nil
+}
+
 // parseBytes reads bytes as results show them, 0x and hexadecimal digits, or
 // a UUID with dashes.
 func parseBytes(s string) ([]byte, error) {
