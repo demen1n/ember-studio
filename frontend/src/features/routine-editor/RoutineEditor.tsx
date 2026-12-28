@@ -25,7 +25,7 @@ interface RoutineEditorProps {
   goto?: Goto; // a place to show, e.g. a search hit
   onOpenObject: (kind: string, name: string) => void;
   onRunProcedure: (name: string) => void;
-  onDebugProcedure: (name: string) => void;
+  onDebug: (kind: string, name: string) => void;
   onRenamed: (name: string) => void;
   onDirty: (dirty: boolean) => void;
 }
@@ -135,13 +135,15 @@ export function RoutineEditor(props: RoutineEditorProps) {
             Выполнить…
           </button>
         )}
-        {runnable && (
+        {(runnable || kind === 'function') && (
           <button
             type="button"
             disabled={r.busy}
-            title="Пройти процедуру по шагам"
+            title="Пройти по шагам"
             onClick={() => {
-              onServer(props.onDebugProcedure);
+              onServer((n) => {
+                props.onDebug(kind, n);
+              });
             }}
           >
             Отладить

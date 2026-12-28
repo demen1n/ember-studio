@@ -559,7 +559,9 @@ export namespace api {
 		}
 	}
 	export class DebugTarget {
-	    procedure: string;
+	    kind: string;
+	    package: string;
+	    name: string;
 	    block: string;
 	
 	    static createFrom(source: any = {}) {
@@ -568,7 +570,9 @@ export namespace api {
 	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.procedure = source["procedure"];
+	        this.kind = source["kind"];
+	        this.package = source["package"];
+	        this.name = source["name"];
 	        this.block = source["block"];
 	    }
 	}

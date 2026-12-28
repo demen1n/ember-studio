@@ -13,7 +13,7 @@ export interface ExplorerActions {
   openData: (kind: string, name: string) => void;
   importData: (kind: string, name: string) => void; // load a file into a table
   runProcedure: (name: string) => void; // opens its call
-  debugProcedure: (name: string) => void;
+  debug: (kind: string, name: string, pack?: string) => void; // a procedure or a function
   switchObject: (kind: string, name: string, on: boolean) => void; // a trigger, an index
   statistics: (kind: 'index' | 'table', name: string) => void; // '' for the database
   createScript: (kind: string, name: string) => void;
@@ -37,6 +37,7 @@ interface Menu {
   y: number;
   kind: string;
   item?: api.ExplorerItem; // undefined for a group
+  member?: api.ExplorerMember; // of the package item
 }
 
 const relationKinds = new Set(['table', 'view']);
@@ -103,6 +104,23 @@ export function ExplorerTree(props: ExplorerTreeProps) {
           },
         ];
 
+  const debugItem = (
+    it: api.ExplorerItem,
+    kind: string,
+    name: string,
+    pack?: string,
+  ): MenuItem[] =>
+    it.system
+      ? []
+      : [
+          {
+            label: 'Отладить',
+            onClick: () => {
+              actions.debug(kind, name, pack);
+            },
+          },
+        ];
+
   const menuItems = (m: Menu): MenuItem[] => {
     const it = m.item;
     if (!it) {
@@ -110,6 +128,24 @@ export function ExplorerTree(props: ExplorerTreeProps) {
         ...createItem(m.kind),
         ...(m.kind === 'index' ? statisticsItem('index', '') : []),
         { label: 'Обновить', onClick: actions.refresh },
+      ];
+    }
+    const { member } = m;
+    if (member) {
+      return [
+        ...debugItem(it, member.kind, member.name, it.name),
+        {
+          label: 'Открыть пакет',
+          onClick: () => {
+            actions.open(m.kind, it.name);
+          },
+        },
+        {
+          label: 'Скопировать имя',
+          onClick: () => {
+            actions.copyName(member.name);
+          },
+        },
       ];
     }
     return [
@@ -121,14 +157,9 @@ export function ExplorerTree(props: ExplorerTreeProps) {
                 actions.runProcedure(it.name);
               },
             },
-            {
-              label: 'Отладить',
-              onClick: () => {
-                actions.debugProcedure(it.name);
-              },
-            },
           ]
         : []),
+      ...(m.kind === 'procedure' || m.kind === 'function' ? debugItem(it, m.kind, it.name) : []),
       {
         label: 'Открыть данные',
         onClick: () => {
@@ -245,6 +276,10 @@ export function ExplorerTree(props: ExplorerTreeProps) {
                               key={`${m.kind}:${m.name}`}
                               className="tree-leaf"
                               title="Открыть пакет"
+                              onContextMenu={(e) => {
+                                e.preventDefault();
+                                setMenu({ x: e.clientX, y: e.clientY, kind, item: it, member: m });
+                              }}
                               onDoubleClick={() => {
                                 actions.open(kind, it.name);
                               }}

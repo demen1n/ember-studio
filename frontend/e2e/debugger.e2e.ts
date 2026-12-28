@@ -98,7 +98,7 @@ test('an EXECUTE BLOCK of the editor is debugged as a copy', async ({ studio }) 
   await view.getByRole('button', { name: 'Начать отладку' }).click();
   await studio.dialog('Параметры').getByRole('button', { name: 'Начать' }).click();
   await expect(view.locator('.debug-at')).toHaveCount(1);
-  const target = { procedure: '', block };
+  const target = { kind: '', package: '', name: '', block };
   expect((await studio.calls('DebugOpen'))[0]?.args[1]).toEqual(target);
   expect((await studio.calls('DebugStart'))[0]?.args[2]).toEqual(target);
 });
@@ -141,4 +141,25 @@ test('the debugger goes into a call and back, the stack shows the caller', async
     { mode: 'into', breakpoints: [], lasting: false },
     { mode: 'out', breakpoints: [{ unit: 'PACKAGE BODY PK', line: 3 }], lasting: false },
   ]);
+});
+
+test('a private function of a package is debugged from the tree', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  await studio.connect('Склад');
+  await page.locator('.tree-group', { hasText: 'Пакеты' }).click();
+  await studio.tree('PK').click();
+  await page.locator('.tree-leaf', { hasText: 'F_PRICE' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Отладить' }).click();
+  await expect(page.locator('.doc-group.active')).toContainText('Отладка: PK.F_PRICE');
+  const view = page.locator('.debugger-view');
+  await expect(view).toContainText('Функция действительно меняет данные');
+  await view.getByRole('button', { name: 'Начать отладку' }).click();
+  await studio.dialog('Параметры').getByRole('button', { name: 'Начать' }).click();
+  await expect(view.locator('.debug-at')).toHaveCount(1);
+  await page.keyboard.press('F9');
+  await expect(view.getByRole('table', { name: 'Результат функции' })).toContainText('6');
+  const target = { kind: 'function', package: 'PK', name: 'F_PRICE', block: '' };
+  expect((await studio.calls('DebugOpen'))[0]?.args[1]).toEqual(target);
+  expect((await studio.calls('DebugStart'))[0]?.args[2]).toEqual(target);
 });

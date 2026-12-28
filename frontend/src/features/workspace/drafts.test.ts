@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 
+import { routineTarget } from '../debugger/target';
 import { config } from '../../wailsjs/go/models';
 import { fromDraft, maxScriptDraft, restore, toDrafts } from './drafts';
 import type { Doc, ScriptDoc } from './useDocs';
@@ -32,7 +33,7 @@ test('tabs come back in their order, with the open one', () => {
     { id: 'm', type: 'monitor' },
     { id: 'n', type: 'object', kind: 'table', name: '' }, // new: nothing to open
     { id: 'i', type: 'import', table: 'T' },
-    { id: 'd', type: 'debug', name: 'P' },
+    { id: 'd', type: 'debug', target: routineTarget('procedure', 'P') },
   ];
   const got = restore(toDrafts(docs, 'm'), []);
   expect(got.docs.map((d) => d.type)).toEqual(['object', 'sql', 'monitor']);

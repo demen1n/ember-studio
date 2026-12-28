@@ -22,7 +22,7 @@ var (
 	ErrOver    = errors.New("отладка уже закончена")
 	ErrNotDone = errors.New("выполнение не дошло до конца: изменения можно только откатить")
 	ErrBusy    = errors.New("сервер не прервал оператор вовремя")
-	errKind    = errors.New("отладчик пока выполняет только процедуры с телом на PSQL и EXECUTE BLOCK")
+	errKind    = errors.New("отладчик выполняет только процедуры и функции с телом на PSQL и EXECUTE BLOCK")
 )
 
 const (
@@ -55,7 +55,7 @@ type Session struct {
 // its default. lib has the routines to step into. ctx bounds the life of the
 // session.
 func Start(ctx context.Context, conn query.Attacher, p *Program, lib Library, args map[string]*string) (_ *Session, err error) {
-	names, err := p.scope()
+	program, err := p.frame()
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func Start(ctx context.Context, conn query.Attacher, p *Program, lib Library, ar
 		return nil, err
 	}
 	srv := &txServer{ctx: s.ctx, tx: s.tx, stmts: map[string]*sql.Stmt{}}
-	s.m = &machine{frame: &frame{scope: names, name: p.name(), body: p.routine.Body}, sources: newSources(lib, s.att.Major(), p), srv: srv, suspend: s.suspended}
+	s.m = &machine{frame: program, sources: newSources(lib, s.att.Major(), p), srv: srv, suspend: s.suspended}
 	if p.IsBlock() {
 		// The server has never seen it: a mistake further on is to show
 		// before anything runs.

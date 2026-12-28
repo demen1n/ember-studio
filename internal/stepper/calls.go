@@ -21,7 +21,9 @@ type frame struct {
 	// cur is the statement to run next, nil after the last one.
 	cur      psql.Statement
 	rowCount int64
+	wrote    bool      // what rowCount counts are rows changed
 	result   *variable // of a function
+	reads    bool      // a query takes its rows
 
 	// site is the place in the caller where the function was called.
 	site psql.Span
@@ -42,6 +44,7 @@ type call struct {
 	*callee
 	site psql.Span
 	args []psql.Span
+	rows *rowSource // of a query that reads the procedure
 }
 
 // halfway tells that a part of the current statement has run.
@@ -119,6 +122,9 @@ func (m *machine) nextCall() (_ *call, why string) {
 	}
 	st, ok := m.cur.(*psql.ExecuteProcedure)
 	if !ok {
+		if c, reason := m.cursorCall(); c != nil || reason != "" {
+			return c, reason
+		}
 		return nil, why
 	}
 	to, reason := m.sources.resolve(m.scope, psql.Procedure, st.Name)
@@ -155,34 +161,48 @@ func (m *machine) callIn(span psql.Span) (_ *call, why string) {
 	return nil, why
 }
 
+func newFrame(c *callee) *frame {
+	f := &frame{scope: newScope(c.unit, c.routine, c.outer), name: c.name, body: c.routine.Body}
+	if r := c.routine.Returns; r != nil {
+		f.result = newVariable(c.unit.src, RoleLocal, r)
+		f.result.name, f.result.sql = resultName, "DBG$RET"
+	}
+	params := f.role(RoleIn)
+	for i, d := range c.defaults {
+		if i < len(params) && params[i].deflt == "" {
+			params[i].deflt = d
+		}
+	}
+	return f
+}
+
 // call goes into a routine: evaluates the arguments and stops before its first
 // statement.
 func (m *machine) call(ctx context.Context, c *call) error {
 	if len(m.callers) >= maxCalls {
 		return &refused{fmt.Sprintf("Глубина вызовов достигла %d.", maxCalls)}
 	}
-	f := &frame{scope: newScope(c.unit, c.routine, c.outer), name: c.name, body: c.routine.Body, site: c.site}
-	if r := c.routine.Returns; r != nil {
-		f.result = newVariable(c.unit.src, RoleLocal, r)
-		f.result.name, f.result.sql = "RETURN", "DBG$RET"
-	}
+	f := newFrame(c.callee)
+	f.site = c.site
 	params := f.role(RoleIn)
 	if len(c.args) > len(params) {
 		return &refused{fmt.Sprintf("Число параметров вызова %s не сходится с его текстом.", c.name)}
-	}
-	for i, d := range c.defaults {
-		if i < len(params) && params[i].deflt == "" {
-			params[i].deflt = d
-		}
 	}
 	given := params[:len(c.args)]
 	if err := m.pass(ctx, c.args, given); err != nil {
 		return err
 	}
-	m.callers = append(m.callers, m.frame)
-	m.frame = f
+	f.reads = c.rows != nil
+	if f.reads {
+		m.read(f)
+		m.rowCount, m.wrote = 0, false
+	}
+	m.resume(f)
 	if err := m.initialize(ctx, given); err != nil {
 		m.leaveCall()
+		if f.reads {
+			m.pop()
+		}
 		return err
 	}
 	m.enter(c.routine.Body)
@@ -249,6 +269,10 @@ func (m *machine) unwind(ctx context.Context) error {
 func (m *machine) back() {
 	f := m.frame
 	m.leaveCall()
+	if f.reads {
+		m.ended()
+		return
+	}
 	if f.result == nil {
 		m.called, m.outs = true, f.role(RoleOut)
 		return
@@ -256,6 +280,12 @@ func (m *machine) back() {
 	v := f.result.copyAs(fmt.Sprintf("DBG$R%d", len(m.done)))
 	m.done = append(m.done, doneCall{f.site, v})
 	m.returned = f.result.copyAs(f.name)
+}
+
+// ended goes on after a query whose procedure has no more rows.
+func (m *machine) ended() {
+	m.pop()
+	m.advance()
 }
 
 // deliver gives the results of a procedure to the variables after

@@ -108,7 +108,11 @@ type sources struct {
 
 func newSources(lib Library, major int, p *Program) *sources {
 	l := &sources{lib: lib, major: major, units: map[string]*unit{"": p.unit}, packs: map[string]*pack{}, fails: map[string]string{}}
-	if !p.IsBlock() {
+	switch pk := p.unit.pack; {
+	case pk != nil:
+		l.complete(pk)
+		l.units[unitID(psql.PackageBody, pk.name)] = p.unit
+	case !p.IsBlock():
 		l.units[unitID(p.routine.Kind, p.routine.Name.Name)] = p.unit
 	}
 	return l
@@ -169,21 +173,34 @@ func (l *sources) pack(name string) (*pack, string) {
 		if err != nil || header == "" {
 			return nil, err
 		}
-		h, parsed, err := parseUnit("", header)
-		if err != nil {
-			return nil, err
+		b, err := parsePack(id, header, body)
+		if err == nil {
+			l.complete(b.pack)
 		}
-		b, _, err := parseUnit(id, body)
-		if err != nil {
-			return nil, err
-		}
-		b.pack = &pack{name: name, sql: parsed.Name.Of(header), header: h, body: b, table: l.lib.HasRelation, ahead: l.major > 3}
-		return b, nil
+		return b, err
 	})
 	if u == nil {
 		return nil, why
 	}
 	return u.pack, ""
+}
+
+func parsePack(id, header, body string) (*unit, error) {
+	h, parsed, err := parseUnit("", header)
+	if err != nil {
+		return nil, placed(header, err)
+	}
+	b, _, err := parseUnit(id, body)
+	if err != nil {
+		return nil, placed(body, err)
+	}
+	b.pack = &pack{name: parsed.Name.Name, sql: parsed.Name.Of(header), header: h, body: b}
+	return b, nil
+}
+
+// complete tells a package about the database it is in.
+func (l *sources) complete(p *pack) {
+	p.table, p.ahead = l.isTable, l.major > 3
 }
 
 // member finds a routine of a package.

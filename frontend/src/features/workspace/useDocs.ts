@@ -5,6 +5,7 @@ import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
 import { scriptRuns } from '../script-runner/scriptRuns';
 import { newTab, type QueryTabs } from '../sql-editor/queryTabs';
+import { blockTarget, type DebugTarget, sameTarget, targetName } from '../debugger/target';
 import { join, nextId } from './drafts';
 import { DraftSaver } from './draftSaver';
 import { type Share, SharedTabs, type Shown } from './sharedTabs';
@@ -45,9 +46,8 @@ export type ScriptDoc = {
 // ImportDoc is the wizard that loads a file into a table; it asks for the
 // table when there is none yet.
 export type ImportDoc = { id: string; type: 'import'; table: string };
-// DebugDoc steps through a procedure, one tab for each, or through block: the
-// text of an EXECUTE BLOCK, which has no name.
-export type DebugDoc = { id: string; type: 'debug'; name: string; block?: string };
+// DebugDoc steps through a routine or an EXECUTE BLOCK, one tab for each.
+export type DebugDoc = { id: string; type: 'debug'; target: DebugTarget };
 // SingleDoc is a tool with one tab per connection: the metadata search, the
 // comparison with another database, the monitoring.
 export type SingleDoc = { id: string; type: 'search' | 'compare' | 'monitor' | 'validity' };
@@ -76,7 +76,7 @@ const singleTitles: Record<SingleDoc['type'], string> = {
 export function docTitle(d: Doc): string {
   if (d.type === 'sql' || d.type === 'script') return d.title;
   if (d.type === 'import') return d.table || 'Импорт';
-  if (d.type === 'debug') return `Отладка: ${d.name || 'EXECUTE BLOCK'}`;
+  if (d.type === 'debug') return `Отладка: ${targetName(d.target)}`;
   if (d.type !== 'object') return singleTitles[d.type];
   return d.name || (newTitles[d.kind] ?? 'новый объект');
 }
@@ -183,13 +183,13 @@ export function useDocs(profileId: string) {
   );
 
   const openDebug = useCallback(
-    (name: string, block?: string) => {
-      const found = docs.find((d) => d.type === 'debug' && d.name === name && d.block === block);
+    (target: DebugTarget) => {
+      const found = docs.find((d) => d.type === 'debug' && sameTarget(d.target, target));
       if (found) {
         setActiveId(found.id);
         return;
       }
-      const doc: DebugDoc = { id: nextId(), type: 'debug', name, block };
+      const doc: DebugDoc = { id: nextId(), type: 'debug', target };
       setDocs((list) => [...list, doc]);
       setActiveId(doc.id);
     },
@@ -198,7 +198,7 @@ export function useDocs(profileId: string) {
 
   const openDebugBlock = useCallback(
     (block: string) => {
-      openDebug('', block);
+      openDebug(blockTarget(block));
     },
     [openDebug],
   );

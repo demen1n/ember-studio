@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { DropDDL, ObjectDDL, ProcedureCall, SelectQuery } from '../../wailsjs/go/api/App';
 import { ClipboardSetText } from '../../wailsjs/runtime/runtime';
 import { errorText } from '../../shared/errors';
+import { type DebugTarget, routineTarget } from '../debugger/target';
 import type { ExplorerActions } from '../explorer/ExplorerTree';
 import { computeStatistics, switchObject } from '../object-actions/actions';
 import type { Ask } from '../object-actions/context';
@@ -13,7 +14,7 @@ interface Docs {
   openObject: (kind: string, name: string, goto?: Goto) => void;
   openSql: (title: string, text: string, autorun?: boolean) => void;
   openImport: (table: string) => void;
-  openDebug: (name: string) => void;
+  openDebug: (target: DebugTarget) => void;
 }
 
 // useExplorerActions turns explorer commands into tabs of the workspace.
@@ -53,7 +54,9 @@ export function useExplorerActions(connId: string, docs: Docs, ask: Ask) {
           }),
         );
       },
-      debugProcedure: docs.openDebug,
+      debug: (kind, name, pack) => {
+        docs.openDebug(routineTarget(kind, name, pack));
+      },
       switchObject: (kind, name, on) => {
         ask(switchObject(connId, kind, name, on));
       },
