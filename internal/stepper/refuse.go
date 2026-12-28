@@ -14,8 +14,6 @@ func (s *scope) refusal(st psql.Statement) string {
 		return "Явные курсоры (OPEN, FETCH, CLOSE) отладчик пока не выполняет."
 	case *psql.Session:
 		return "Оператор меняет настройки соединения, они остались бы и после отладки. Отладчик его не выполняет."
-	case *psql.Return:
-		return "RETURN есть только в функциях, их отладчик пока не выполняет."
 	case *psql.Raise:
 		if st.Name.Name == "" {
 			return "EXCEPTION без имени повторяет обработанную ошибку, а WHEN … DO отладчик пока не выполняет."

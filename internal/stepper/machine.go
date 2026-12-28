@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/demen1n/ember-studio/internal/psql"
 )
@@ -36,21 +37,21 @@ type level struct {
 	rows  *ahead // of a FOR
 }
 
-// machine is the state of a procedure between two statements.
+// machine is the state of a program between two statements.
 type machine struct {
-	*scope
-	srv   server
-	stack []*level
-	// cur is the statement to run next, nil after the last one.
-	cur      psql.Statement
-	rowCount int64
-	suspend  func([]*variable) // takes the row of a SUSPEND
+	*frame           // the routine under way
+	callers []*frame // the program itself first
+	sources *sources
+	srv     server
+	suspend func([]*variable) // takes the row of a SUSPEND of the program
+	// returned is the value of the function that ended last.
+	returned *variable
 	// assigned are the variables of the last block, to name them in errors.
 	assigned []*variable
 }
 
 // enter goes to a statement: into a block, to its first one.
-func (m *machine) enter(st psql.Statement) {
+func (m *frame) enter(st psql.Statement) {
 	if b, ok := st.(*psql.Block); ok {
 		m.stack = append(m.stack, &level{block: b})
 		m.advance()
@@ -60,7 +61,7 @@ func (m *machine) enter(st psql.Statement) {
 }
 
 // advance goes to what follows the statement that is over.
-func (m *machine) advance() {
+func (m *frame) advance() {
 	for len(m.stack) > 0 {
 		top := m.stack[len(m.stack)-1]
 		if top.loop != nil { // the next turn
@@ -77,7 +78,7 @@ func (m *machine) advance() {
 	m.cur = nil
 }
 
-func (m *machine) pop() {
+func (m *frame) pop() {
 	top := m.stack[len(m.stack)-1]
 	if top.rows != nil {
 		top.rows.close()
@@ -85,27 +86,72 @@ func (m *machine) pop() {
 	m.stack = m.stack[:len(m.stack)-1]
 }
 
-// finish ends the procedure and releases its loops.
-func (m *machine) finish() {
+// finish ends the routine and releases its loops.
+func (m *frame) finish() {
 	for len(m.stack) > 0 {
 		m.pop()
 	}
 	m.cur = nil
 }
 
-// handled tells that WHEN of a block around may catch an error here.
-func (m *machine) handled() bool {
-	for _, l := range m.stack {
-		if l.block != nil && len(l.block.Handlers) > 0 {
-			return true
-		}
+// levels are those of all the routines under way.
+func (m *machine) levels() []*level {
+	out := slices.Clone(m.stack)
+	for _, f := range m.callers {
+		out = append(out, f.stack...)
 	}
-	return false
+	return out
 }
 
-// step runs the current statement and goes to the next. After an error the
+// abandon releases the loops of all the routines.
+func (m *machine) abandon() {
+	m.finish()
+	for _, f := range m.callers {
+		f.finish()
+	}
+}
+
+// handled tells that WHEN of a block around may catch an error here.
+func (m *machine) handled() bool {
+	return slices.ContainsFunc(m.levels(), func(l *level) bool {
+		return l.block != nil && len(l.block.Handlers) > 0
+	})
+}
+
+// step runs the current statement and goes to the next, or with into goes
+// into the first call of it that has not been made yet. After an error the
 // current statement stays, and the variables too.
-func (m *machine) step(ctx context.Context) error {
+func (m *machine) step(ctx context.Context, into bool) error {
+	if !m.called {
+		if err := m.perform(ctx, into); err != nil {
+			return err
+		}
+	}
+	return m.unwind(ctx)
+}
+
+func (m *machine) perform(ctx context.Context, into bool) error {
+	if into {
+		if c, _ := m.nextCall(); c != nil {
+			return m.call(ctx, c)
+		}
+	}
+	f := m.frame
+	err := m.execute(ctx)
+	if r, ok := errors.AsType[*refused](err); ok {
+		// What cannot run as a whole may still go step by step.
+		if c, _ := m.nextCall(); c != nil {
+			return m.call(ctx, c)
+		}
+		return r
+	}
+	if err == nil {
+		f.done = nil
+	}
+	return err
+}
+
+func (m *machine) execute(ctx context.Context) error {
 	switch st := m.cur.(type) {
 	case *psql.If:
 		yes, err := m.test(ctx, st.Cond)
@@ -126,16 +172,13 @@ func (m *machine) step(ctx context.Context) error {
 		return m.turn(ctx, st, st.Label, st.Body)
 	case *psql.ForExecute:
 		return m.turn(ctx, st, st.Label, st.Body)
-	case *psql.Leave:
-		return m.leave(st.Label, false)
-	case *psql.Continue:
-		return m.leave(st.Label, true)
-	case *psql.Suspend:
-		m.suspend(m.outputs())
-		m.advance()
-	case *psql.Exit:
-		m.finish()
+	case *psql.Leave, *psql.Continue, *psql.Suspend, *psql.Exit, *psql.Return:
+		return m.jump(ctx, st)
 	default:
+		if _, ok := st.(*psql.Call); ok && slices.ContainsFunc(m.done, func(d doneCall) bool { return d.Start == st.Range().Start }) {
+			m.advance() // nobody needs its value
+			return nil
+		}
 		if err := m.run(ctx, st); err != nil {
 			return err
 		}
@@ -144,9 +187,34 @@ func (m *machine) step(ctx context.Context) error {
 	return nil
 }
 
+// jump runs a statement that leads elsewhere than to the next one.
+func (m *machine) jump(ctx context.Context, st psql.Statement) error {
+	switch st := st.(type) {
+	case *psql.Leave:
+		return m.leave(st.Label, false)
+	case *psql.Continue:
+		return m.leave(st.Label, true)
+	case *psql.Suspend:
+		if len(m.callers) > 0 { // EXECUTE PROCEDURE takes one row
+			m.finish()
+			return nil
+		}
+		m.suspend(m.role(RoleOut))
+		m.advance()
+	case *psql.Return:
+		return m.returns(ctx, st)
+	case *psql.Exit:
+		m.finish()
+	}
+	return nil
+}
+
 // run has the server run a statement as it is.
 func (m *machine) run(ctx context.Context, st psql.Statement) error {
-	b := m.block(st.Range().Of(m.src), targets(st))
+	b, err := m.block(m.text(st.Range()), targets(st))
+	if err != nil {
+		return err
+	}
 	switch st := st.(type) {
 	case *psql.SQL:
 		b.counts = true
@@ -171,7 +239,10 @@ func (m *machine) evaluate(ctx context.Context, b *block) error {
 
 // test evaluates a condition.
 func (m *machine) test(ctx context.Context, cond psql.Span) (bool, error) {
-	b := m.block(cond.Of(m.src), nil)
+	b, err := m.block(m.text(cond), nil)
+	if err != nil {
+		return false, err
+	}
 	b.cond = true
 	return m.one(ctx, b)
 }
@@ -220,10 +291,20 @@ func (m *machine) take(b *block, row []any, types []string) {
 }
 
 // block prepares a piece of the source to run.
-func (m *machine) block(code string, names []psql.Name) *block {
-	b := m.scope.block(code, names)
+func (m *machine) block(code string, names []psql.Name) (*block, error) {
+	b, err := m.scope.block(code, names)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range significant(b.code) {
+		for _, d := range m.done {
+			if t.Text == d.value.sql {
+				b.read(d.value)
+			}
+		}
+	}
 	b.rows = m.rowCount
-	return b
+	return b, nil
 }
 
 func (m *machine) while(ctx context.Context, st *psql.While) error {
@@ -253,7 +334,10 @@ func (m *machine) looping(st psql.Statement) bool {
 
 // turn takes the next row of a FOR, opening it at the first one.
 func (m *machine) turn(ctx context.Context, st psql.Statement, label string, body psql.Statement) error {
-	b := m.block(m.head(st).Of(m.src), targets(st))
+	b, err := m.block(m.head(st).Of(m.src), targets(st))
+	if err != nil {
+		return err
+	}
 	b.loop, b.counts, b.live = true, true, m.suspends(body)
 	if !m.looping(st) {
 		rs, err := m.open(ctx, b)
@@ -298,10 +382,11 @@ func (m *machine) leave(label string, again bool) error {
 	return errNoLoop
 }
 
-func (m *machine) outputs() []*variable {
+// role are the parameters or the variables of a scope.
+func (s *scope) role(role string) []*variable {
 	var out []*variable
-	for _, v := range m.vars {
-		if v.role == RoleOut {
+	for _, v := range s.vars {
+		if v.role == role {
 			out = append(out, v)
 		}
 	}

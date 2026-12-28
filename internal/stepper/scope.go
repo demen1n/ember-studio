@@ -1,7 +1,9 @@
 package stepper
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/demen1n/ember-studio/internal/psql"
 	"github.com/demen1n/ember-studio/internal/sqlparse"
@@ -9,16 +11,18 @@ import (
 
 // scope are the names a routine declares.
 type scope struct {
-	src         string
-	vars        []*variable // parameters, then local variables
-	cursors     []string
-	subroutines []string
-	// bodies are the declarations of the subroutines, forward ones included.
-	bodies []string
+	src     string
+	unit    *unit
+	outer   *scope      // of a local subroutine: what is around it
+	vars    []*variable // parameters, then local variables
+	cursors []string
+	// subs are the local subroutines, declarations without a body included.
+	subs []*psql.Routine
 }
 
-func newScope(src string, r *psql.Routine) *scope {
-	s := &scope{src: src}
+func newScope(u *unit, r *psql.Routine, outer *scope) *scope {
+	src := u.src
+	s := &scope{src: src, unit: u, outer: outer}
 	for _, v := range r.In {
 		s.vars = append(s.vars, newVariable(src, RoleIn, v))
 	}
@@ -32,13 +36,11 @@ func newScope(src string, r *psql.Routine) *scope {
 		case *psql.Cursor:
 			s.cursors = append(s.cursors, d.Name.Name)
 		case *psql.Routine:
-			s.subroutines = append(s.subroutines, d.Name.Name)
-			body := d.Of(src)
-			if d.Body == nil && body[len(body)-1] != ';' {
-				body += ";"
-			}
-			s.bodies = append(s.bodies, body)
+			s.subs = append(s.subs, d)
 		}
+	}
+	if r.Body == nil {
+		return s
 	}
 	walk(r.Body, func(st psql.Statement) {
 		if f, ok := st.(*psql.ForSelect); ok && f.Cursor.Name != "" {
@@ -46,6 +48,29 @@ func newScope(src string, r *psql.Routine) *scope {
 		}
 	})
 	return s
+}
+
+// home is the scope that declares the local subroutines.
+func (s *scope) home() *scope {
+	if s.outer != nil {
+		return s.outer
+	}
+	return s
+}
+
+// visible are the variables of the scope and those around it that it does not
+// hide. Since Firebird 5 a subroutine may use them.
+func (s *scope) visible() []*variable {
+	out := slices.Clone(s.vars)
+	if s.outer == nil {
+		return out
+	}
+	for _, v := range s.outer.vars {
+		if !slices.ContainsFunc(s.vars, func(own *variable) bool { return own.name == v.name }) {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // mentioned are the variables whose names stand in a text. Some of them may
@@ -56,7 +81,7 @@ func (s *scope) mentioned(text string) []*variable {
 		names[nameOf(t)] = true
 	}
 	var out []*variable
-	for _, v := range s.vars {
+	for _, v := range s.visible() {
 		if names[v.name] {
 			out = append(out, v)
 		}
@@ -68,7 +93,7 @@ func (s *scope) mentioned(text string) []*variable {
 func (s *scope) named(names []psql.Name) []*variable {
 	var out []*variable
 	for _, n := range names {
-		for _, v := range s.vars {
+		for _, v := range s.visible() {
 			if v.name == n.Name && n.Qualifier == "" && !slices.Contains(out, v) {
 				out = append(out, v)
 			}
@@ -78,23 +103,64 @@ func (s *scope) named(names []psql.Name) []*variable {
 }
 
 // block prepares a piece of the source to run; targets are what it assigns.
-func (s *scope) block(code string, targets []psql.Name) *block {
+func (s *scope) block(code string, targets []psql.Name) (*block, error) {
+	home := s.home()
+	local := func(k psql.Kind, name string) bool { return home.local(k, name) != nil }
+	code, need := s.unit.pack.adapt(code, local)
 	b := &block{code: code, reads: s.mentioned(code), assigns: s.named(targets)}
-	if !s.callsSubroutine(code) {
-		return b
-	}
-	// All of them: they may call each other, and since Firebird 5 use and
-	// change the variables of the routine.
-	b.routines = s.bodies
-	for _, body := range s.bodies {
-		for _, v := range s.mentioned(body) {
-			if !slices.Contains(b.reads, v) {
-				b.reads = append(b.reads, v)
+	if home.callsSubroutine(code) {
+		// All of them: they may call each other, and since Firebird 5 use and
+		// change the variables of the routine.
+		for _, r := range home.subs {
+			for _, v := range home.reached(r) {
+				b.read(v)
+				b.touch(v)
 			}
-			b.touch(v)
+			body, more := s.unit.pack.adapt(r.Of(s.src), local)
+			need = append(need, more...)
+			if r.Body == nil {
+				b.headers = append(b.headers, strings.TrimSuffix(body, ";")+";")
+				continue
+			}
+			b.routines = append(b.routines, body)
 		}
 	}
-	return b
+	if len(need) > 0 {
+		headers, bodies, err := s.unit.pack.embed(need)
+		if err != nil {
+			return nil, err
+		}
+		b.headers = append(b.headers, headers...)
+		b.routines = append(b.routines, bodies...)
+	}
+	return b, b.clash()
+}
+
+// reached are the variables around a subroutine that its text may use.
+func (s *scope) reached(r *psql.Routine) []*variable {
+	inner := newScope(s.unit, r, nil)
+	return slices.DeleteFunc(s.mentioned(r.Of(s.src)), func(v *variable) bool {
+		return slices.ContainsFunc(inner.vars, func(own *variable) bool { return own.name == v.name })
+	})
+}
+
+func (b *block) read(v *variable) {
+	if !slices.Contains(b.reads, v) {
+		b.reads = append(b.reads, v)
+	}
+}
+
+// clash finds two variables of one name: a subroutine has one, and calls
+// another that uses the one around them. A block has place for one only.
+func (b *block) clash() error {
+	seen := map[string]*variable{}
+	for _, v := range slices.Concat(b.reads, b.returned()) {
+		if old := seen[v.name]; old != nil && old != v {
+			return &refused{fmt.Sprintf("Здесь нужны сразу две переменные %s, подпрограммы и внешняя: целиком отладчик оператор выполнить не может.", v.name)}
+		}
+		seen[v.name] = v
+	}
+	return nil
 }
 
 // touch has a variable come back without the checks of an assignment.
@@ -106,7 +172,8 @@ func (b *block) touch(v *variable) {
 
 func (s *scope) callsSubroutine(text string) bool {
 	return slices.ContainsFunc(significant(text), func(t sqlparse.Token) bool {
-		return slices.Contains(s.subroutines, nameOf(t))
+		name := nameOf(t)
+		return slices.ContainsFunc(s.subs, func(r *psql.Routine) bool { return r.Name.Name == name })
 	})
 }
 

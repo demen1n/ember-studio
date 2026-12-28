@@ -42,7 +42,10 @@ type block struct {
 	reads, assigns, touches []*variable
 	// routines are the declarations of the local subroutines it may call.
 	routines []string
-	rows     int64 // ROW_COUNT so far
+	// headers declare some of them ahead: the server wants those before the
+	// variables.
+	headers []string
+	rows    int64 // ROW_COUNT so far
 	// counts tells that code changes ROW_COUNT, which comes back last.
 	counts bool
 	// keepsNull tells that an assigned variable may stay as it was: a SELECT
@@ -78,6 +81,7 @@ func (b *block) text() (string, []any) {
 		line("(" + strings.Join(p.in, ", ") + ")")
 	}
 	line("RETURNS ("+strings.Join(p.out, ", ")+")", "AS")
+	line(b.headers...)
 	line(p.declare...)
 	line(b.routines...)
 	line("BEGIN")
