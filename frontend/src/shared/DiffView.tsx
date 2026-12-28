@@ -3,10 +3,13 @@ import { useEffect, useRef } from 'react';
 
 import { useCodeFontOptions } from '../app/fonts';
 import { useMonacoTheme } from '../app/theme';
+import { useObjectMarks } from '../monaco/useObjectMarks';
 
 interface DiffViewProps {
   original: string; // on the left
   modified: string;
+  connId?: string; // whose objects are marked
+  originalConnId?: string; // of the left side, when it is another database
 }
 
 const options = {
@@ -19,9 +22,11 @@ const options = {
 };
 
 // DiffView shows two SQL texts side by side.
-export function DiffView({ original, modified }: DiffViewProps) {
+export function DiffView({ original, modified, connId, originalConnId = connId }: DiffViewProps) {
   const theme = useMonacoTheme();
   const font = useCodeFontOptions();
+  const markOriginal = useObjectMarks(originalConnId);
+  const markModified = useObjectMarks(connId);
   const editor = useRef<Parameters<DiffOnMount>[0]>(null);
 
   // DiffEditor disposes the models while its widget still holds them, and
@@ -45,6 +50,8 @@ export function DiffView({ original, modified }: DiffViewProps) {
       options={{ ...options, ...font }}
       onMount={(e) => {
         editor.current = e;
+        markOriginal(e.getOriginalEditor());
+        markModified(e.getModifiedEditor());
       }}
     />
   );

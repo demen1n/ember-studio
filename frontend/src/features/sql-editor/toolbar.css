@@ -5,6 +5,11 @@
   text-underline-offset: 3px;
 }
 
+/* a domain in the place of a data type: the colour of the built-in types */
+.monaco-editor .sql-domain {
+  color: var(--sql-type);
+}
+
 /* toolbar of an SQL editor: what acts on the text, then the transaction */
 .sql-run {
   container-type: inline-size;

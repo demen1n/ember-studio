@@ -28,6 +28,9 @@ import type { useDataEditor } from './useDataEditor';
 import { useTableTxKeys } from './useTableTxKeys';
 import { fitOnFirstData } from '../results/fitColumns';
 
+// Constants: a new object on a render makes the grid build its columns again.
+const defaultColDef = { resizable: true, minWidth: 60 };
+
 export type DataEditor = ReturnType<typeof useDataEditor>;
 
 interface DataGridProps {
@@ -280,7 +283,7 @@ export function DataGrid(props: DataGridProps) {
           columnDefs={columnDefs}
           rowData={ed.rows}
           getRowId={(p) => p.data.id}
-          defaultColDef={{ resizable: true, minWidth: 60 }}
+          defaultColDef={defaultColDef}
           rowClassRules={rowClassRules}
           pinnedBottomRowData={totalsRow}
           rowSelection={{

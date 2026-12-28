@@ -1192,6 +1192,20 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class ObjectMarks {
+	    objects: number[];
+	    domains: number[];
+	
+	    static createFrom(source: any = {}) {
+	        return new ObjectMarks(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.objects = source["objects"];
+	        this.domains = source["domains"];
+	    }
+	}
 	export class ObjectPlan {
 	    plan: ddl.Plan;
 	    script: string;

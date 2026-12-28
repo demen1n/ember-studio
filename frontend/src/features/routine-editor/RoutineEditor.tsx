@@ -1,7 +1,7 @@
 import { LoadError } from '../../shared/LoadError';
 import { Tabs } from '../../shared/Tabs';
 import { EmptyState } from '../../shared/EmptyState';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
@@ -70,12 +70,15 @@ export function RoutineEditor(props: RoutineEditorProps) {
   const [edit] = useState(props.edit); // later ones come from here
   const r = useRoutine(connId, kind, name, events, edit);
 
-  useEffect(() => {
+  // Layout effects: they change the workspace on every key, and what an
+  // ordinary effect changes waits for a pause in typing. React takes 50 keys
+  // without one for an endless loop and stops the editor.
+  useLayoutEffect(() => {
     onDirty(r.dirty);
   }, [r.dirty, onDirty]);
   const { onEdit } = props;
   const { edited } = r;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (edited !== 'loading') onEdit(docId, edited);
   }, [docId, edited, onEdit]);
 
@@ -267,6 +270,7 @@ export function RoutineEditor(props: RoutineEditorProps) {
       </div>
       {r.review && (
         <CompileDialog
+          connId={connId}
           review={r.review}
           edited={routineText({ parts: r.parts, form: r.form })}
           view={r.view}

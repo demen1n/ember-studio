@@ -15,6 +15,10 @@ import { isNumericType } from '../results/numbers';
 import { lookupDoc, lookupKey, picked } from './lookup';
 import { fitOnFirstData } from '../results/fitColumns';
 
+// Constants: a new object on a render makes the grid build its columns again.
+const defaultColDef = { resizable: true, sortable: false, minWidth: 60 };
+const rowSelection = { mode: 'singleRow', checkboxes: false, enableClickSelection: true } as const;
+
 export interface LookupTarget {
   rowId: string;
   cells: unknown[]; // of the row, as edited
@@ -160,8 +164,8 @@ export function LookupDialog({ connId, docId, target, onPick, onClose }: LookupD
           rowData={res?.rows ?? []}
           pinnedTopRowData={res?.current ? [res.current] : []}
           rowClassRules={{ 'lookup-current': (p) => p.node.rowPinned === 'top' }}
-          defaultColDef={{ resizable: true, sortable: false, minWidth: 60 }}
-          rowSelection={{ mode: 'singleRow', checkboxes: false, enableClickSelection: true }}
+          defaultColDef={defaultColDef}
+          rowSelection={rowSelection}
           loading={loading && !res}
           overlayNoRowsTemplate="ничего не найдено"
           onFirstDataRendered={fitOnFirstData}

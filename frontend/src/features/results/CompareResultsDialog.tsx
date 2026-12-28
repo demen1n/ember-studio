@@ -19,6 +19,9 @@ import { fitOnFirstData } from './fitColumns';
 import type { KeptResult } from './keptResult';
 import { groupThousands, rowsText } from './numbers';
 
+// Constants: a new object on a render makes the grid build its columns again.
+const defaultColDef = { resizable: true, minWidth: 60 };
+
 interface CompareResultsDialogProps {
   before: KeptResult;
   after: ResultData;
@@ -150,7 +153,7 @@ export function CompareResultsDialog({ before, after, onClose }: CompareResultsD
               theme={gridTheme}
               columnDefs={columnDefs}
               rowData={shown}
-              defaultColDef={{ resizable: true, minWidth: 60 }}
+              defaultColDef={defaultColDef}
               rowClassRules={{
                 'row-new': (p) => p.data?.status === 'added',
                 'row-deleted': (p) => p.data?.status === 'removed',

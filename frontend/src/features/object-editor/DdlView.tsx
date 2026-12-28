@@ -5,6 +5,7 @@ import { LoadError } from '../../shared/LoadError';
 import { useLoaded } from '../../shared/useLoaded';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
+import { useObjectMarks } from '../../monaco/useObjectMarks';
 
 interface DdlViewProps {
   connId: string;
@@ -15,6 +16,7 @@ interface DdlViewProps {
 export function DdlView({ connId, kind, name }: DdlViewProps) {
   const monacoTheme = useMonacoTheme();
   const font = useCodeFontOptions();
+  const mark = useObjectMarks(connId);
   const { value, error, busy, retry } = useLoaded(connId, [connId, kind, name].join('\n'), () =>
     ObjectDDL(connId, kind, name),
   );
@@ -25,6 +27,7 @@ export function DdlView({ connId, kind, name }: DdlViewProps) {
       language="sql"
       theme={monacoTheme}
       value={value ?? ''}
+      onMount={mark}
       options={{ readOnly: true, minimap: { enabled: false }, ...font, automaticLayout: true }}
     />
   );

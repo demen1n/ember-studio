@@ -5,6 +5,10 @@ import { useRef } from 'react';
 import { gridLocale, useGridTheme } from '../../app/grid';
 import { copyCell } from '../results/copy';
 
+// Constants: a new object on a render makes the grid build its columns again.
+const defaultColDef = { resizable: true, sortable: true, filter: true };
+const rowSelection = { mode: 'singleRow', checkboxes: false, enableClickSelection: true } as const;
+
 interface MonitorGridProps<T> {
   columns: ColDef<T>[];
   rows: T[];
@@ -24,8 +28,8 @@ export function MonitorGrid<T extends { id: number }>(props: MonitorGridProps<T>
       columnDefs={columns}
       rowData={rows}
       getRowId={(p) => String(p.data.id)}
-      defaultColDef={{ resizable: true, sortable: true, filter: true }}
-      rowSelection={{ mode: 'singleRow', checkboxes: false, enableClickSelection: true }}
+      defaultColDef={defaultColDef}
+      rowSelection={rowSelection}
       onGridReady={(e) => {
         api.current = e.api;
       }}
