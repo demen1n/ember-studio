@@ -17,6 +17,9 @@ import (
 func TestBlobFiles(t *testing.T) {
 	t.Parallel()
 	everywhere(t, "WIN1251", func(t *testing.T, app testApp, conn Connection) {
+		// Set once: a reload of metadata after a commit reads app.ui in the background.
+		ui := &recordUI{}
+		app.ui = ui
 		execCommit(t, app, conn.ID, "create table pics (id integer not null primary key, pic blob, note varchar(10))")
 		execCommit(t, app, conn.ID, "insert into pics (id) values (1)")
 		src, err := app.TableData(conn.ID, "PICS", "", nil, []SortKey{{Column: "ID"}})
@@ -25,9 +28,8 @@ func TestBlobFiles(t *testing.T) {
 		assert.True(t, src.Columns[1].Binary)
 
 		pick := func(data []byte) string {
-			ui := &recordUI{path: filepath.Join(t.TempDir(), "pic")}
+			ui.path = filepath.Join(t.TempDir(), "pic")
 			require.NoError(t, os.WriteFile(ui.path, data, 0o600))
-			app.ui = ui
 			f, err := app.PickBlobFile(conn.ID)
 			require.NoError(t, err)
 			assert.Equal(t, "pic", f.Name)
@@ -52,8 +54,7 @@ func TestBlobFiles(t *testing.T) {
 		url, err := app.BlobImage(conn.ID, "data", 0, 1)
 		require.NoError(t, err)
 		assert.True(t, strings.HasPrefix(url, "data:image/png;base64,"))
-		ui := &recordUI{path: filepath.Join(t.TempDir(), "out")}
-		app.ui = ui
+		ui.path = filepath.Join(t.TempDir(), "out")
 		_, err = app.SaveBlob(conn.ID, "data", 0, 1)
 		require.NoError(t, err)
 		got, err := os.ReadFile(ui.path)
