@@ -103,51 +103,27 @@ type text struct {
 	need []member
 }
 
-// embed returns declarations of private routines and of those they call, each
-// after what it calls. Those that call each other need headers ahead, which
-// Firebird 3 does not have.
+// embed returns declarations of private routines and of those they call. They
+// need headers ahead to see each other. Firebird 3 has none, and there a
+// subroutine does not see even itself.
 func (p *pack) embed(need []member) (headers, bodies []string, err error) {
-	texts := map[member]*text{}
-	var order []member
-	open := map[member]bool{}
-	circle := false
-	var visit func(m member) error
-	visit = func(m member) error {
-		if texts[m] != nil {
-			circle = circle || open[m]
-			return nil
+	for i := 0; i < len(need); i++ {
+		m := need[i]
+		if slices.Contains(need[:i], m) {
+			continue
 		}
 		t, err := p.text(m)
 		if err != nil {
-			return err
-		}
-		texts[m], open[m] = t, true
-		for _, n := range t.need {
-			if n == m {
-				continue // it sees itself
-			}
-			if err := visit(n); err != nil {
-				return err
-			}
-		}
-		open[m] = false
-		order = append(order, m)
-		return nil
-	}
-	for _, m := range need {
-		if err := visit(m); err != nil {
 			return nil, nil, err
 		}
-	}
-	if circle && !p.ahead {
-		return nil, nil, &refused{fmt.Sprintf("Приватные подпрограммы пакета %s вызывают друг друга по кругу. На Firebird 3 отладчик не может выполнить их целиком.", p.name)}
-	}
-	for _, m := range order {
-		t := texts[m]
-		if circle {
+		if p.ahead {
 			headers = append(headers, t.head+";")
 			bodies = append(bodies, t.bare)
+			need = append(need, t.need...)
 			continue
+		}
+		if len(t.need) > 0 {
+			return nil, nil, &refused{fmt.Sprintf("Приватная %s.%s вызывает другие приватные подпрограммы. На Firebird 3 отладчик не может выполнить её целиком. Зайти в неё можно, если вызов стоит не в запросе.", p.name, m.name)}
 		}
 		bodies = append(bodies, t.head+" "+t.body)
 	}
@@ -170,11 +146,10 @@ func (p *pack) text(m member) (*text, error) {
 		t.head = strings.TrimSuffix(d.Of(p.body.src), ";")
 	}
 	t.head, t.bare = "DECLARE "+t.head, "DECLARE "+t.bare
-	for _, s := range []*string{&t.head, &t.body, &t.bare} {
-		var more []member
-		*s, more = p.adapt(*s, func(psql.Kind, string) bool { return false })
-		t.need = append(t.need, more...)
-	}
+	shown := func(psql.Kind, string) bool { return false }
+	t.head, _ = p.adapt(t.head, shown)
+	t.bare, _ = p.adapt(t.bare, shown)
+	t.body, t.need = p.adapt(t.body, shown) // the headers name the routine itself
 	return t, nil
 }
 

@@ -107,29 +107,25 @@ function a(x integer = 1, y varchar(5) default 'as') returns integer as begin re
 function b(x integer = 2) returns integer;
 function b(x integer) returns integer as begin return a(x); end
 function d(x integer = 5) returns integer;
-function e() returns integer as begin return d(); end
-function d(x integer) returns integer as begin return d(x - 1); end
+function d(x integer) returns integer as begin return x; end
 function c() returns integer as declare procedure s as begin end begin return 1; end`)
 	_, _, err := p.embed([]member{{psql.Function, "A"}})
-	require.ErrorContains(t, err, "по кругу")
-	p.ahead = true
-	headers, bodies, err := p.embed([]member{{psql.Function, "A"}})
-	require.NoError(t, err)
-	assert.Equal(t, []string{
-		"DECLARE function b(x integer = 2) returns integer;",
-		"DECLARE function a(x integer = 1, y varchar(5) default 'as') returns integer;",
-	}, headers)
-	assert.Equal(t, []string{
-		"DECLARE function b(x integer) returns integer as begin return a(x); end",
-		"DECLARE function a(x integer , y varchar(5) ) returns integer as begin return b(x) + pk.pub(); end",
-	}, bodies)
-
-	headers, bodies, err = p.embed([]member{{psql.Function, "E"}})
+	require.ErrorContains(t, err, "Firebird 3")
+	headers, bodies, err := p.embed([]member{{psql.Function, "D"}})
 	require.NoError(t, err)
 	assert.Empty(t, headers)
+	assert.Equal(t, []string{"DECLARE function d(x integer = 5) returns integer as begin return x; end"}, bodies)
+
+	p.ahead = true
+	headers, bodies, err = p.embed([]member{{psql.Function, "A"}})
+	require.NoError(t, err)
 	assert.Equal(t, []string{
-		"DECLARE function d(x integer = 5) returns integer as begin return d(x - 1); end",
-		"DECLARE function e() returns integer as begin return d(); end",
+		"DECLARE function a(x integer = 1, y varchar(5) default 'as') returns integer;",
+		"DECLARE function b(x integer = 2) returns integer;",
+	}, headers)
+	assert.Equal(t, []string{
+		"DECLARE function a(x integer , y varchar(5) ) returns integer as begin return b(x) + pk.pub(); end",
+		"DECLARE function b(x integer) returns integer as begin return a(x); end",
 	}, bodies)
 	_, _, err = p.embed([]member{{psql.Function, "C"}})
 	require.ErrorContains(t, err, "свои подпрограммы")

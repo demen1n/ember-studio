@@ -131,7 +131,7 @@ begin
   function circle(n integer) returns integer as
   declare r integer;
   begin
-    select odd(:n) * 10 + even(:n) from rdb$database into :r;
+    select odd(:n) * 10 + even(:n) + priv(:n) from rdb$database into :r;
     return r;
   end
 
@@ -164,7 +164,7 @@ begin
     execute procedure remember('start');
     r = pub() + priv(n, 2);
     for select i from list(3) into :i do r = r + i + even(i);
-    select sum(priv(id)) from goods into :k;
+    select sum(pub_or(id)) from goods into :k;
     r = r + k;
     select id from goods(8) into :k;
     r = r + k;
@@ -225,7 +225,7 @@ end`, []string{"6"}, 0},
 begin
   r = pk.fact(6);
   suspend;
-end`, nil, 0},
+end`, nil, 4},
 	{"private functions that call each other", `create procedure p returns (r integer) as
 begin
   r = pk.circle(5);
