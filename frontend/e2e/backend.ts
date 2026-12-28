@@ -99,6 +99,11 @@ export function installBackend(options: BackendOptions) {
     groups: [
       { kind: 'table', title: 'Таблицы', items: [item('GOODS'), item('STOCK')] },
       { kind: 'procedure', title: 'Процедуры', items: [item('P_RECALC')] },
+      {
+        kind: 'package',
+        title: 'Пакеты',
+        items: [{ ...item('PK'), members: [{ kind: 'function', name: 'F_PRICE', private: true }] }],
+      },
       { kind: 'view', title: 'Представления', items: [item('V_GOODS')] },
       { kind: 'generator', title: 'Генераторы', items: [item('G_ID')] },
       { kind: 'exception', title: 'Исключения', items: [item('E_STOP')] },

@@ -5,7 +5,6 @@ package stepper
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -399,6 +398,11 @@ func debugged(t *testing.T, conn *fb.Conn, src string, args []string, mode Mode)
 	t.Helper()
 	p, err := Load(src)
 	require.NoError(t, err)
+	return outcomeOf(t, conn, p, args, mode)
+}
+
+func outcomeOf(t *testing.T, conn *fb.Conn, p *Program, args []string, mode Mode) outcome {
+	t.Helper()
 	s, err := Start(t.Context(), conn, p, library(t), argsOf(p, args))
 	if err != nil {
 		return outcome{err: err.Error()}
@@ -602,17 +606,18 @@ func TestManyRows(t *testing.T) {
 	t.Parallel()
 	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
 		conn := stand(t, srv)
-		s := start(t, conn, fmt.Sprintf(`create procedure p returns (n integer) as
-declare procedure many returns (i integer) as
+		s := start(t, conn, `create procedure p returns (n integer) as
+declare i integer;
 begin
-  i = 0;
-  while (i < %d) do begin i = i + 1; suspend; end
-end
-begin
-  for select i from many into :n do
+  n = 0;
+  for select a.rdb$type from rdb$types a, rdb$types b, rdb$types c into :i do
+  begin
+    n = n + 1;
     if (n = 3) then leave;
+  end
   n = -n;
-end`, aheadRows+10))
+end`)
+		run(t, s, Command{Mode: Step})
 		st := run(t, s, Command{Mode: Step})
 		assert.True(t, st.Late)
 		st = run(t, s, Command{Mode: Continue})

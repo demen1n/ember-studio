@@ -341,8 +341,7 @@ export function Workspace(props: WorkspaceProps) {
                           <DebuggerView
                             connId={connection.id}
                             docId={d.id}
-                            name={d.name}
-                            block={d.block}
+                            target={d.target}
                             prod={env === 'prod'}
                             readOnly={connection.readOnly}
                             onBusy={closing.onBusy}
@@ -360,7 +359,7 @@ export function Workspace(props: WorkspaceProps) {
                             onOpenObject={docs.openObject}
                             onImport={docs.openImport}
                             onRunProcedure={actions.runProcedure}
-                            onDebugProcedure={actions.debugProcedure}
+                            onDebug={actions.debug}
                             onRenamed={docs.renameObject}
                             onDirty={closing.onEdited}
                             onClose={docs.close}

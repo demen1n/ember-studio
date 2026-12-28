@@ -53,6 +53,14 @@ begin
   end
   s = 'no rows';
 end`,
+	`create procedure p_goods returns (id integer, price numeric(18, 4)) as
+begin
+  for select id, price from goods order by id into id, price do
+  begin
+    execute procedure note('goods ' || id || ' ' || price);
+    suspend;
+  end
+end`,
 	`create procedure p_exit (n integer) returns (r d_money) as
 begin
   if (n > 0) then
@@ -231,6 +239,126 @@ begin
   r = pk.circle(5);
   suspend;
 end`, nil, 4},
+	{"rows of a procedure", `create procedure p returns (i integer, s varchar(100), n integer) as
+declare k integer = 2;
+begin
+  for select i, s from p_rows(3, 1) into :i, :s do
+  begin
+    n = row_count;
+    execute procedure note('body ' || i);
+    suspend;
+  end
+  n = row_count;
+  suspend;
+  for select r.i * 10, upper(r.s) || f_log(r.i) from p_rows(f_log(2)) as r where r.i > :k into i, s do
+  begin
+    k = k + 1;
+    suspend;
+  end
+  for select p_rows.i, (select count(*) from log) from p_rows(4, 1) where p_rows.i <> 2 into i, n do
+  begin
+    if (i = 3) then leave;
+    if (i = 1) then continue;
+    s = 'never';
+  end
+  suspend;
+  for select i from p_rows(0) into i do s = 'never';
+  n = row_count;
+  suspend;
+end`, nil, 0},
+	{"a query of one row", `create procedure p returns (i integer, s varchar(100), n integer) as
+begin
+  select i, s from p_rows(3, 1) where i = 2 into i, s;
+  n = row_count;
+  suspend;
+  select i, s from p_rows(3, 1) where i = 7 into i, s;
+  n = row_count;
+  suspend;
+  select id from pk.goods(5) into i;
+  select id from pk.goods into n;
+  suspend;
+end`, nil, 0},
+	{"loops in loops", `create procedure p returns (i integer, j integer) as
+declare procedure pairs(n integer) returns (a integer, b integer) as
+begin
+  for select i from p_rows(:n, 1) into a do
+    for select i from p_rows(:a, 1) into b do suspend;
+end
+begin
+  for select a, b from pairs(3) into i, j do
+  begin
+    if (j = 2) then insert into log values (500, 'two');
+    suspend;
+  end
+  for select count(*), max(i) from p_rows(3) into i, j do suspend;
+  for select first 1 i from p_rows(3) order by i desc into i do suspend;
+end`, nil, 0},
+	{"two rows for one", `create procedure p returns (i integer) as
+begin
+  select i from p_rows(3, 1) into i;
+  suspend;
+end`, nil, 0},
+	{"rows of a table changed by the body", `create procedure p returns (id integer, n integer) as
+begin
+  for select id from p_goods into id do
+  begin
+    insert into log values (:id, 'x');
+    update goods set price = price + 1 where id = :id + 1;
+    select count(*) from log into n;
+    suspend;
+  end
+end`, nil, 0},
+	{"a procedure in turns with the body", `create procedure p returns (n integer, s varchar(100)) as
+declare i integer;
+begin
+  s = '';
+  for select i from p_rows(4, 1) into i do
+  begin
+    execute procedure note('body ' || i);
+    n = row_count;
+    s = s || ' ' || n;
+    update goods set price = price + 1;
+    s = s || '/' || row_count;
+  end
+  s = s || ' end ' || row_count;
+  for select id from goods into i do
+  begin
+    s = s || ' ' || row_count;
+    update goods set price = price + 1;
+  end
+  s = s || ' end ' || row_count;
+  for select i from p_rows(4, 1) into i do
+  begin
+    s = s || ' ' || row_count;
+    if (i = 2) then update goods set price = 0 where 1 = 0;
+    if (i = 3) then select id from goods where id = 1 into n;
+  end
+  s = s || ' end ' || row_count;
+  for select i from p_rows(3, 1) into i do
+  begin
+    for select id from goods into n do n = 0;
+    s = s || ' ' || row_count;
+  end
+  s = s || ' end ' || row_count;
+  suspend;
+  for select i from p_rows(4, 1) order by i desc into i do
+  begin
+    execute procedure note('sorted ' || i);
+    if (i = 3) then leave;
+  end
+end`, nil, 0},
+	{"exit from a loop", `create procedure p returns (i integer) as
+begin
+  for select i from p_rows(9, 1) into i do
+  begin
+    suspend;
+    if (i = 2) then exit;
+  end
+end`, nil, 0},
+	{"an error in the query of a row", `create procedure p returns (i integer) as
+begin
+  for select 10 / (2 - i) from p_rows(3, 1) into i do suspend;
+end`, nil, 0},
 	{"an error deep in calls", `create procedure p returns (n integer) as
 begin
   execute procedure p_fail(3);
@@ -372,6 +500,40 @@ end`
 	})
 }
 
+// TestIntoCursor: the procedure and the body of the loop go in turns.
+func TestIntoCursor(t *testing.T) {
+	t.Parallel()
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		conn := stand(t, srv)
+		s := start(t, conn, `create procedure p returns (n integer) as
+declare i integer;
+begin
+  for select i from p_rows(2, 1) where i > 0 into i do
+    n = i;
+  for select max(i) from p_rows(2, 1) into i do
+    n = -i;
+end`)
+		step := func(mode Mode, line int, frames ...string) State {
+			t.Helper()
+			st := run(t, s, Command{Mode: mode})
+			require.Equal(t, frames, names(st))
+			assert.Equal(t, line, st.Frames[0].At.Start.Line)
+			return st
+		}
+		step(Into, 3, "P_ROWS", "P")
+		st := step(Out, 5, "P")
+		assert.EqualValues(t, 1, value(t, st, "I"))
+		step(Step, 4, "P")
+		step(Into, 9, "P_ROWS", "P") // on after SUSPEND
+		step(Out, 5, "P")
+		step(Step, 4, "P")
+		step(Step, 6, "P") // no more rows
+		st = step(Into, 7, "P")
+		assert.Contains(t, st.Note, "P_ROWS")
+		assert.EqualValues(t, 2, value(t, st, "N"))
+	})
+}
+
 // TestCancelInCall: a canceled call leaves the routine where it was.
 func TestCancelInCall(t *testing.T) {
 	t.Parallel()
@@ -385,5 +547,55 @@ func TestCancelInCall(t *testing.T) {
 		assert.Equal(t, []string{"P_SPIN", "P"}, names(st))
 		st = run(t, s, Command{Mode: Step})
 		assert.Equal(t, Paused, st.Status, st.Error)
+	})
+}
+
+// TestRoutinesAsPrograms: functions and routines of a package from the start,
+// private ones too; those the server runs only through a public one.
+func TestRoutinesAsPrograms(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		pack   bool
+		kind   psql.Kind
+		args   []string
+		server string // the call on the server
+		want   [][]any
+	}{
+		{name: "F_LOG", kind: psql.Function, args: []string{"4"}, server: "select f_log(cast(? as integer)) from rdb$database"},
+		{name: "F_LOG", kind: psql.Function, args: []string{"NULL"}, server: "select f_log(cast(? as integer)) from rdb$database"},
+		{name: "F_LOG", kind: psql.Function, server: "select f_log() from rdb$database"},
+		{name: "F_NOTHING", kind: psql.Function, server: "select f_nothing() from rdb$database"},
+		{name: "F_FACT", kind: psql.Function, args: []string{"5"}, server: "select f_fact(cast(? as integer)) from rdb$database"},
+		{name: "PUB", pack: true, kind: psql.Function, server: "select pk.pub() from rdb$database"},
+		{name: "RUN", pack: true, kind: psql.Procedure, args: []string{"6"}, server: "execute block (n integer = ?) returns (r integer, s varchar(100)) as begin execute procedure pk.run(n) returning_values r, s; end"},
+		{name: "GOODS", pack: true, kind: psql.Procedure, server: "select * from pk.goods"},
+		{name: "PRIV", pack: true, kind: psql.Function, args: []string{"3"}, want: [][]any{{int64(30)}}},
+		{name: "LIST", pack: true, kind: psql.Procedure, args: []string{"2"}, want: [][]any{{int64(1)}, {int64(2)}}},
+	}
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		for _, tt := range tests {
+			conn := stand(t, srv)
+			lib := library(t)
+			var p *Program
+			var err error
+			if tt.pack {
+				p, err = LoadMember(lib["PK"][0], lib["PK"][1], tt.kind, tt.name)
+			} else {
+				var src string
+				src, err = lib.Routine(tt.kind, tt.name)
+				require.NoError(t, err)
+				p, err = Load(src)
+			}
+			require.NoError(t, err)
+			for _, mode := range []Mode{Continue, Into} {
+				got := outcomeOf(t, conn, p, tt.args, mode)
+				if tt.server == "" {
+					assert.Equal(t, tt.want, got.rows, tt.name)
+					continue
+				}
+				assert.Equal(t, onServer(t, conn, tt.server, tt.args), got, "%s %s", tt.name, mode)
+			}
+		}
 	})
 }

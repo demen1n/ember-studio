@@ -14,11 +14,13 @@ import (
 	"github.com/demen1n/ember-studio/internal/stepper"
 )
 
-// DebugTarget is what to debug: a procedure by its name, or the text of an
-// EXECUTE BLOCK.
+// DebugTarget is what to debug: a procedure or a function, of a package if
+// Package is not empty, or the text of an EXECUTE BLOCK.
 type DebugTarget struct {
-	Procedure string `json:"procedure"`
-	Block     string `json:"block"`
+	Kind    string `json:"kind"`
+	Package string `json:"package"`
+	Name    string `json:"name"`
+	Block   string `json:"block"`
 }
 
 // DebugProgram is a program as the debugger shows it.
@@ -36,7 +38,8 @@ var (
 	errNoDebug        = errors.New("отладка не запущена")
 	errDebugNotEnded  = errors.New("сервер не прервал оператор вовремя. Повторите позже или отключитесь от базы, тогда соединение будет разорвано")
 	errDebugNotSaved  = errors.New("транзакция отладчика не зафиксирована")
-	errDebugOnlyBlock = errors.New("из редактора SQL отлаживается только EXECUTE BLOCK. Процедуру можно отладить из дерева объектов")
+	errDebugOnlyBlock = errors.New("из редактора SQL отлаживается только EXECUTE BLOCK. Процедуру или функцию можно отладить из дерева объектов")
+	errDebugNoBody    = errors.New("в базе нет текста тела пакета")
 	errDebugReadsOnly = errors.New("подключение только для чтения")
 )
 
@@ -75,23 +78,16 @@ func (a *App) debugProgram(connID string, target DebugTarget) (DebugProgram, *st
 	if target.Block != "" {
 		return a.debugBlock(connID, target.Block)
 	}
-	name := target.Procedure
-	s, err := a.withBodies(connID, string(meta.KindProcedure), name)
+	p, inputs, err := a.debugRoutine(connID, target)
 	if err != nil {
 		return DebugProgram{}, nil, err
 	}
-	r, err := s.Routine(meta.KindProcedure, name)
+	s, err := a.schema(connID, false)
 	if err != nil {
 		return DebugProgram{}, nil, err
 	}
-	src := r.Parts[0].SQL
-	p, err := stepper.Load(src)
-	if err != nil {
-		return DebugProgram{}, nil, err
-	}
-	out := newDebugProgram(src, p)
-	proc, _ := s.Procedure(name)
-	for _, in := range proc.Inputs {
+	out := newDebugProgram(p)
+	for _, in := range inputs {
 		v, has := literal(in)
 		if in.Default != "" && !has {
 			continue
@@ -101,6 +97,61 @@ func (a *App) debugProgram(connID string, target DebugTarget) (DebugProgram, *st
 		})
 	}
 	return out, p, nil
+}
+
+// debugRoutine loads a stored routine; inputs are its parameters.
+func (a *App) debugRoutine(connID string, target DebugTarget) (_ *stepper.Program, inputs []*meta.Param, err error) {
+	kind, owner := meta.Kind(target.Kind), target.Name
+	if target.Package != "" {
+		kind, owner = meta.KindPackage, target.Package
+	}
+	s, err := a.withBodies(connID, string(kind), owner)
+	if err != nil {
+		return nil, nil, err
+	}
+	r, err := s.Routine(kind, owner)
+	if err != nil {
+		return nil, nil, err
+	}
+	inputs = routineInputs(s, target)
+	if target.Package == "" {
+		p, err := stepper.Load(r.Parts[0].SQL)
+		return p, inputs, err
+	}
+	if len(r.Parts) < 2 {
+		return nil, nil, errDebugNoBody
+	}
+	psqlKind := psql.Procedure
+	if target.Kind == string(meta.KindFunction) {
+		psqlKind = psql.Function
+	}
+	p, err := stepper.LoadMember(r.Parts[0].SQL, r.Parts[1].SQL, psqlKind, target.Name)
+	return p, inputs, err
+}
+
+func routineInputs(s *meta.Schema, target DebugTarget) []*meta.Param {
+	procedures, functions := s.Procedures, s.Functions
+	if target.Package != "" {
+		pk, ok := s.Package(target.Package)
+		if !ok {
+			return nil
+		}
+		procedures, functions = pk.Procedures, pk.Functions
+	}
+	if target.Kind == string(meta.KindFunction) {
+		for _, f := range functions {
+			if f.Name == target.Name {
+				return f.Inputs
+			}
+		}
+		return nil
+	}
+	for _, p := range procedures {
+		if p.Name == target.Name {
+			return p.Inputs
+		}
+	}
+	return nil
 }
 
 func (a *App) debugBlock(connID, src string) (DebugProgram, *stepper.Program, error) {
@@ -118,7 +169,7 @@ func (a *App) debugBlock(connID, src string) (DebugProgram, *stepper.Program, er
 	if !p.IsBlock() {
 		return DebugProgram{}, nil, errDebugOnlyBlock
 	}
-	out := newDebugProgram(src, p)
+	out := newDebugProgram(p)
 	seen := map[string]bool{} // a :name may stand for several parameters
 	for _, in := range p.Params() {
 		if !seen[in.Arg] {
@@ -129,8 +180,8 @@ func (a *App) debugBlock(connID, src string) (DebugProgram, *stepper.Program, er
 	return out, p, nil
 }
 
-func newDebugProgram(src string, p *stepper.Program) DebugProgram {
-	return DebugProgram{Source: src, Lines: p.Lines(), Outputs: p.Outputs(), Params: []ParamHint{}}
+func newDebugProgram(p *stepper.Program) DebugProgram {
+	return DebugProgram{Source: p.Text(), Lines: p.Lines(), Outputs: p.Outputs(), Params: []ParamHint{}}
 }
 
 // DebugStarted is a session that waits before the first statement.

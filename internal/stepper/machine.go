@@ -35,6 +35,10 @@ type level struct {
 	loop  psql.Statement
 	label string
 	rows  *ahead // of a FOR
+	// reader is the procedure whose rows the loop or the SELECT INTO reads,
+	// found is how many the query has taken.
+	reader *frame
+	found  int64
 }
 
 // machine is the state of a program between two statements.
@@ -83,6 +87,9 @@ func (m *frame) pop() {
 	if top.rows != nil {
 		top.rows.close()
 	}
+	if top.reader != nil {
+		top.reader.finish()
+	}
 	m.stack = m.stack[:len(m.stack)-1]
 }
 
@@ -127,7 +134,13 @@ func (m *machine) step(ctx context.Context, into bool) error {
 			return err
 		}
 	}
-	return m.unwind(ctx)
+	if err := m.unwind(ctx); err != nil {
+		return err
+	}
+	if m.cur == nil && m.result != nil {
+		m.suspend([]*variable{m.result}) // the program is a function
+	}
+	return nil
 }
 
 func (m *machine) perform(ctx context.Context, into bool) error {
@@ -195,6 +208,9 @@ func (m *machine) jump(ctx context.Context, st psql.Statement) error {
 	case *psql.Continue:
 		return m.leave(st.Label, true)
 	case *psql.Suspend:
+		if m.reads {
+			return m.yield(ctx)
+		}
 		if len(m.callers) > 0 { // EXECUTE PROCEDURE takes one row
 			m.finish()
 			return nil
@@ -228,7 +244,11 @@ func (m *machine) run(ctx context.Context, st psql.Statement) error {
 			b.touch(v)
 		}
 	}
-	return m.evaluate(ctx, b)
+	err = m.evaluate(ctx, b)
+	if _, ok := st.(*psql.SQL); ok && err == nil {
+		m.wrote = !b.keepsNull && m.rowCount > 0
+	}
+	return err
 }
 
 // evaluate runs a block of one row and takes the variables from it.
@@ -334,12 +354,18 @@ func (m *machine) looping(st psql.Statement) bool {
 
 // turn takes the next row of a FOR, opening it at the first one.
 func (m *machine) turn(ctx context.Context, st psql.Statement, label string, body psql.Statement) error {
+	if m.looping(st) && m.stack[len(m.stack)-1].reader != nil {
+		m.resume(m.stack[len(m.stack)-1].reader)
+		return nil
+	}
 	b, err := m.block(m.head(st).Of(m.src), targets(st))
 	if err != nil {
 		return err
 	}
-	b.loop, b.counts, b.live = true, true, m.suspends(body)
+	b.loop, b.counts = true, true
 	if !m.looping(st) {
+		// The server runs a procedure in turns with the body.
+		b.live = m.suspends(body) || m.readsProcedure(st)
 		rs, err := m.open(ctx, b)
 		if err != nil {
 			return err
@@ -348,6 +374,7 @@ func (m *machine) turn(ctx context.Context, st psql.Statement, label string, bod
 		if err := a.start(ctx); err != nil {
 			return err
 		}
+		m.rowCount, m.wrote = 0, false
 		m.stack = append(m.stack, &level{loop: st, label: label, rows: a})
 	}
 	l := m.stack[len(m.stack)-1]
@@ -360,7 +387,10 @@ func (m *machine) turn(ctx context.Context, st psql.Statement, label string, bod
 		m.advance()
 		return nil
 	}
+	count := m.rowCount
 	m.take(b, row, l.rows.types)
+	m.rowCount = count
+	m.fetched()
 	m.enter(body)
 	return nil
 }

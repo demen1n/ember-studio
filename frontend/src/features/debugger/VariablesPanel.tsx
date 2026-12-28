@@ -34,23 +34,24 @@ export function VariablesPanel({ vars }: { vars: dbg.Variable[] }) {
 }
 
 interface RowsPanelProps {
+  title: string;
   columns: string[];
   rows: Row[];
   total: number;
 }
 
 // RowsPanel shows what SUSPEND has returned.
-export function RowsPanel({ columns, rows, total }: RowsPanelProps) {
+export function RowsPanel({ title, columns, rows, total }: RowsPanelProps) {
   return (
     <>
       <div className="muted debug-caption">
         {total > rows.length
-          ? `Строки SUSPEND: первые ${String(rows.length)} из ${String(total)}`
-          : `Строки SUSPEND: ${String(total)}`}
+          ? `${title}: первые ${String(rows.length)} из ${String(total)}`
+          : `${title}: ${String(total)}`}
       </div>
       {rows.length > 0 && (
         <div className="debug-scroll">
-          <table className="te-grid" aria-label="Строки SUSPEND">
+          <table className="te-grid" aria-label={title}>
             <thead>
               <tr>
                 {columns.map((c) => (

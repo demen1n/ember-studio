@@ -13,27 +13,27 @@ import { breakLine, notes } from './model';
 import { useDebugger } from './useDebugger';
 import { useDebugKeys } from './useDebugKeys';
 import { StackPanel } from './StackPanel';
+import type { DebugTarget } from './target';
 import { RowsPanel, VariablesPanel } from './VariablesPanel';
 import './debugger.css';
 
 interface DebuggerViewProps {
   connId: string;
   docId: string;
-  name: string;
-  block?: string; // the text of an EXECUTE BLOCK, in place of the name
+  target: DebugTarget;
   prod: boolean;
   readOnly: boolean;
   onBusy: (docId: string, busy: boolean) => void;
   onOpenObject: (kind: string, name: string) => void;
 }
 
-// DebuggerView steps through a procedure or an EXECUTE BLOCK.
+// DebuggerView steps through a routine or an EXECUTE BLOCK.
 export function DebuggerView(props: DebuggerViewProps) {
-  const { connId, docId, name, block = '', prod, readOnly, onBusy, onOpenObject } = props;
+  const { connId, docId, target, prod, readOnly, onBusy, onOpenObject } = props;
   const [busyOf] = useState(() => (b: boolean) => {
     onBusy(docId, b);
   });
-  const d = useDebugger(connId, docId, name, block, busyOf);
+  const d = useDebugger(connId, docId, target, busyOf);
   const [asking, setAsking] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [last, setLast] = useState<ParamValues>({});
@@ -225,11 +225,16 @@ export function DebuggerView(props: DebuggerViewProps) {
                 <VariablesPanel vars={frame?.vars ?? []} />
               </div>
               {program.outputs.length > 0 && (
-                <RowsPanel columns={program.outputs} rows={d.rows} total={state.suspended} />
+                <RowsPanel
+                  title={target.kind === 'function' ? 'Результат функции' : 'Строки SUSPEND'}
+                  columns={program.outputs}
+                  rows={d.rows}
+                  total={state.suspended}
+                />
               )}
             </>
           ) : (
-            <Limits block={block !== ''} />
+            <Limits block={target.block !== ''} kind={target.kind} />
           )}
         </div>
       </div>
@@ -266,7 +271,7 @@ export function DebuggerView(props: DebuggerViewProps) {
 }
 
 // Limits tell how a run under the debugger differs from one on the server.
-function Limits({ block }: { block: boolean }) {
+function Limits({ block, kind }: { block: boolean; kind: string }) {
   return (
     <div className="debug-limits">
       <p>
@@ -277,17 +282,21 @@ function Limits({ block }: { block: boolean }) {
       <p>Что важно знать:</p>
       <ul>
         <li>
-          {block ? 'Блок' : 'Процедура'} действительно меняет данные, но в отдельной транзакции. Без
-          Commit всё откатывается, а до этого строки остаются заблокированными.
+          {block ? 'Блок' : kind === 'function' ? 'Функция' : 'Процедура'} действительно меняет
+          данные, но в отдельной транзакции. Без Commit всё откатывается, а до этого строки остаются
+          заблокированными.
         </li>
         <li>
           Генераторы не возвращаются. Автономные транзакции внутри триггеров и вызовов, в которые вы
           не зашли, тоже не отменить.
         </li>
         <li>
-          Запросы и триггеры сервер выполняет целиком. Поэтому нельзя зайти в процедуру из FOR
-          SELECT … FROM и в функцию внутри запроса или условной части выражения: после AND и OR, в
-          CASE.
+          Запросы и триггеры сервер выполняет целиком. Поэтому нельзя зайти в функцию внутри запроса
+          или условной части выражения: после AND и OR, в CASE.
+        </li>
+        <li>
+          В процедуру из SELECT … FROM зайти можно, если запрос просто перебирает её строки: без
+          соединений, сортировки, FIRST, агрегатов и вложенных запросов.
         </li>
         <li>
           Пока есть точки останова в других процедурах, отладчик сам заходит во все вызовы. Так
@@ -301,8 +310,8 @@ function Limits({ block }: { block: boolean }) {
           </li>
         ) : (
           <li>
-            Операторы идут с вашими правами, а не с правами процедуры. Поэтому с SQL SECURITY
-            DEFINER и правами, выданными самой процедуре, результат может отличаться.
+            Операторы идут с вашими правами, а не с правами отлаживаемого кода. Поэтому с SQL
+            SECURITY DEFINER и правами, выданными ему самому, результат может отличаться.
           </li>
         )}
         <li>Обработчики WHEN … DO пока не выполняются: на ошибке отладка заканчивается.</li>

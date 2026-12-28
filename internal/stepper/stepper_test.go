@@ -14,7 +14,7 @@ import (
 func TestLoad(t *testing.T) {
 	t.Parallel()
 	tests := []struct{ name, src, err string }{
-		{"a function", "create function f returns integer as begin return 1; end", errKind.Error()},
+		{"a trigger", "create trigger t for goods before insert as begin end", errKind.Error()},
 		{"no body", "create procedure p external name 'a!b' engine java", errKind.Error()},
 		{"a block parameter without a value", "execute block (a integer) as begin end", "параметру A блока нужно значение"},
 		{"unknown statement", "create procedure p as\nbegin\n  frobnicate;\nend", "строка 3, столбец 3: "},

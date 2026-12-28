@@ -40,15 +40,15 @@ end`,
 			return len(res.Result.Rows)
 		}
 
-		p, err := app.DebugOpen(conn.ID, DebugTarget{Procedure: "P_RUN"})
+		p, err := app.DebugOpen(conn.ID, DebugTarget{Kind: "procedure", Name: "P_RUN"})
 		require.NoError(t, err)
 		require.Len(t, p.Params, 2, "the date is left to the server")
 		assert.Equal(t, []string{"N", "Y"}, p.Outputs)
 
 		params := map[string]*string{"ID": ptr("2"), "K": ptr("3")}
-		_, err = app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, map[string]*string{"ID": ptr("two"), "K": nil})
+		_, err = app.DebugStart(conn.ID, "d1", DebugTarget{Kind: "procedure", Name: "P_RUN"}, map[string]*string{"ID": ptr("two"), "K": nil})
 		require.ErrorContains(t, err, "conversion error")
-		started, err := app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, params)
+		started, err := app.DebugStart(conn.ID, "d1", DebugTarget{Kind: "procedure", Name: "P_RUN"}, params)
 		require.NoError(t, err)
 		assert.Equal(t, started.Program.Lines[0], started.State.Frames[0].At.Start.Line)
 		require.ErrorIs(t, app.DebugEnd(conn.ID, "d1", true), stepper.ErrNotDone)
@@ -59,7 +59,7 @@ end`,
 		assert.Zero(t, logged(), "nothing is committed by itself")
 
 		// A new start rolls the old one back; a commit keeps the work.
-		_, err = app.DebugStart(conn.ID, "d1", DebugTarget{Procedure: "P_RUN"}, params)
+		_, err = app.DebugStart(conn.ID, "d1", DebugTarget{Kind: "procedure", Name: "P_RUN"}, params)
 		require.NoError(t, err)
 		_, err = app.DebugRun(conn.ID, "d1", stepper.Command{Mode: stepper.Continue})
 		require.NoError(t, err)
@@ -108,8 +108,24 @@ end`,
 		assert.Contains(t, unit.Source, "return priv(a) + 1")
 		assert.Contains(t, unit.Lines, st.Frames[1].At.Start.Line)
 
+		// A routine of the package from the start.
+		pub := DebugTarget{Kind: "function", Package: "PK", Name: "PUB"}
+		p, err = app.DebugOpen(conn.ID, pub)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"RETURN"}, p.Outputs)
+		require.Len(t, p.Params, 1)
+		assert.Equal(t, "4", *p.Params[0].Value)
+		_, err = app.DebugStart(conn.ID, "d5", pub, map[string]*string{"A": ptr("5")})
+		require.NoError(t, err)
+		st, err = app.DebugRun(conn.ID, "d5", stepper.Command{Mode: stepper.Continue})
+		require.NoError(t, err)
+		assert.Equal(t, stepper.Finished, st.Status, st.Error)
+		assert.Equal(t, [][]any{{int64(11)}}, st.Rows)
+		_, err = app.DebugOpen(conn.ID, DebugTarget{Kind: "function", Package: "PK", Name: "NOSUCH"})
+		require.ErrorContains(t, err, "NOSUCH")
+
 		// Disconnecting ends one that runs.
-		_, err = app.DebugStart(conn.ID, "d2", DebugTarget{Procedure: "P_SPIN"}, nil)
+		_, err = app.DebugStart(conn.ID, "d2", DebugTarget{Kind: "procedure", Name: "P_SPIN"}, nil)
 		require.NoError(t, err)
 		done := make(chan error, 1)
 		go func() {

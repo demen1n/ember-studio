@@ -14,22 +14,18 @@ import { api, stepper as models } from '../../wailsjs/go/models';
 import type { Row } from '../results/blob';
 import type { ParamValues } from '../sql-editor/useSqlRunner';
 import { type Breakpoints, pointsOf, toggled, withRows } from './model';
+import type { DebugTarget } from './target';
 
 type Mode = 'step' | 'into' | 'out' | 'continue';
 
-const targetOf = (procedure: string, block: string) =>
-  api.DebugTarget.createFrom({ procedure, block });
-
 const noLines: ReadonlySet<number> = new Set();
 
-// useDebugger is a debugging session of a procedure or, when
-// block is its text, of an EXECUTE BLOCK. onBusy tells while the
-// server runs something: closing the tab then has to stop it first.
+// useDebugger is a debugging session of a target, which must stay the same
+// object. onBusy tells while the server runs something: closing the tab then has to stop it first.
 export function useDebugger(
   connId: string,
   docId: string,
-  name: string,
-  block: string,
+  target: DebugTarget,
   onBusy: (busy: boolean) => void,
 ) {
   const [program, setProgram] = useState<api.DebugProgram>();
@@ -76,7 +72,7 @@ export function useDebugger(
 
   useEffect(() => {
     let current = true;
-    DebugOpen(connId, targetOf(name, block)).then(
+    DebugOpen(connId, api.DebugTarget.createFrom(target)).then(
       (p) => {
         if (current) take(p);
       },
@@ -87,7 +83,7 @@ export function useDebugger(
     return () => {
       current = false;
     };
-  }, [connId, name, block, round, take]);
+  }, [connId, target, round, take]);
 
   // show reads the sources a state needs before it is on the screen. One of a
   // routine changed since the last session loses its breakpoints.
@@ -110,7 +106,7 @@ export function useDebugger(
       setResult('');
       setState(undefined); // the session before is rolled back
       setRows([]);
-      const s = await DebugStart(connId, docId, targetOf(name, block), values);
+      const s = await DebugStart(connId, docId, api.DebugTarget.createFrom(target), values);
       take(s.program);
       await show(s.state, {});
     });
