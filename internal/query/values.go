@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +32,21 @@ func TextCell(s string) any {
 	c, _ := encode(s, "BLOB")
 	return c
 }
+
+// Cell returns a driver value as a cell; typ is what the driver calls its
+// type. The full value of a BlobRef is not kept.
+func Cell(v any, typ string) any {
+	switch s, ok := v.(string); {
+	case ok && slices.Contains(exactTypes, typ):
+		return fixedPoint(s)
+	default:
+		c, _ := encode(v, typ)
+		return c
+	}
+}
+
+// exactTypes are the integers, which NUMERIC and DECIMAL are stored as.
+var exactTypes = []string{"SHORT", "LONG", "INT64", "INT128"}
 
 // encode turns a driver value into a JSON-friendly cell. keep reports that
 // the full value must be kept for Doc.Blob.

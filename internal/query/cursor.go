@@ -124,12 +124,7 @@ func (c *cursor) next(vals, ptrs []any) (ok bool, err error) {
 // gives small ones with an exponent, 0E-8 for a zero of scale 8.
 func (c *cursor) fixPoint(vals []any) {
 	for i, v := range vals {
-		s, ok := v.(string)
-		if !ok {
-			continue
-		}
-		switch c.cols[i].Type {
-		case "SHORT", "LONG", "INT64", "INT128":
+		if s, ok := v.(string); ok && slices.Contains(exactTypes, c.cols[i].Type) {
 			vals[i] = fixedPoint(s)
 		}
 	}
