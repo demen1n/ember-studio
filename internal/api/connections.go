@@ -37,6 +37,8 @@ type ServerInfo struct {
 	Version string `json:"version"`
 	ODS     string `json:"ods"`
 	Charset string `json:"charset"`
+	// Cipher of the connection, e.g. ChaCha64; empty when it is not encrypted.
+	Cipher string `json:"cipher"`
 }
 
 // Connection is an open connection as the frontend sees it.
@@ -302,7 +304,7 @@ func (a *App) CancelConnect(profileID string) {
 
 func logOpened(sp *diag.Span, v Connection, charset string) {
 	sp.Add("conn", v.ID, "env", v.Env, "readOnly", v.ReadOnly, "server", v.Server.Version,
-		"ods", v.Server.ODS, "charset", charset, "tx", v.TxMode)
+		"ods", v.Server.ODS, "charset", charset, "tx", v.TxMode, "cipher", v.Server.Cipher)
 }
 
 // session returns the open connection with the given ID.
@@ -373,14 +375,15 @@ func (a *App) closeAll() {
 
 func params(p config.Profile, password string) fb.Params {
 	return fb.Params{
-		Host:     p.Host,
-		Port:     p.Port,
-		Database: p.Database,
-		User:     p.User,
-		Password: password,
-		Role:     p.Role,
-		Charset:  p.Charset,
-		ReadOnly: p.ReadOnly,
+		Host:         p.Host,
+		Port:         p.Port,
+		Database:     p.Database,
+		User:         p.User,
+		Password:     password,
+		Role:         p.Role,
+		Charset:      p.Charset,
+		ReadOnly:     p.ReadOnly,
+		RequireCrypt: p.RequireCrypt,
 		Tx: fb.TxMode{
 			Isolation:   fb.Isolation(p.Tx.Isolation),
 			NoWait:      p.Tx.NoWait,
@@ -391,5 +394,5 @@ func params(p config.Profile, password string) fb.Params {
 }
 
 func serverInfo(i fb.ServerInfo) ServerInfo {
-	return ServerInfo{Version: i.Version.String(), ODS: i.ODS, Charset: i.Charset}
+	return ServerInfo{Version: i.Version.String(), ODS: i.ODS, Charset: i.Charset, Cipher: i.Cipher}
 }

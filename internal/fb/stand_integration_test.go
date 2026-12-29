@@ -4,6 +4,7 @@ package fb_test
 
 import (
 	"context"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -30,8 +31,46 @@ func TestOpenInfo(t *testing.T) {
 			assert.Equal(t, srv.Major, info.Version.Major)
 			assert.Regexp(t, `^\d+\.\d+$`, info.ODS)
 			assert.Equal(t, "UTF8", info.Charset)
+			assert.NotEmpty(t, info.Cipher, "the servers of the stand encrypt")
 		})
 	}
+}
+
+func TestRequireCrypt(t *testing.T) {
+	t.Parallel()
+	fbtest.Each(t, func(t *testing.T, srv fbtest.Server) {
+		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		p := fbtest.CreateDB(ctx, t, srv, "UTF8")
+		p.RequireCrypt = true
+		conn, err := fb.Open(ctx, p)
+		require.NoError(t, err)
+		assert.NotEmpty(t, conn.Info().Cipher)
+		require.NoError(t, conn.Close())
+	})
+}
+
+// TestRequireCryptPlainServer needs a server with WireCrypt = Disabled:
+// EMBER_TEST_PLAIN_SERVER, as in EMBER_TEST_SERVERS.
+func TestRequireCryptPlainServer(t *testing.T) {
+	t.Parallel()
+	addr := os.Getenv("EMBER_TEST_PLAIN_SERVER")
+	if addr == "" {
+		t.Skip("no EMBER_TEST_PLAIN_SERVER")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	p := fbtest.CreateDB(ctx, t, fbtest.Server{Name: "plain", Addr: addr}, "UTF8")
+
+	conn, err := fb.Open(ctx, p)
+	require.NoError(t, err)
+	assert.Empty(t, conn.Info().Cipher)
+	require.NoError(t, conn.Close())
+
+	p.RequireCrypt = true
+	_, err = fb.Open(ctx, p)
+	var refused *fb.NotEncryptedError
+	require.ErrorAs(t, err, &refused)
 }
 
 func TestReadOnlyConn(t *testing.T) {

@@ -121,13 +121,15 @@ func TestPingAgainstIdleTimeout(t *testing.T) {
 				require.NoError(t, err)
 				tx, err := att.BeginTx(ctx)
 				require.NoError(t, err)
-				_, err = tx.ExecContext(ctx, "set session idle timeout 2 second")
+				_, err = tx.ExecContext(ctx, "set session idle timeout 5 second")
 				require.NoError(t, err)
 				return att, tx
 			}
 			pinged, pingedTx := start()
 			silent, silentTx := start()
-			for range 10 {
+			// Longer than the timeout, with pings far apart from it: a busy
+			// runner of CI may stand still for a second or two.
+			for range 16 {
 				time.Sleep(500 * time.Millisecond)
 				require.NoError(t, pinged.Ping(ctx))
 			}

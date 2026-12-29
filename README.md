@@ -81,7 +81,8 @@ binary, so it is meant to work offline.
 - Light and dark themes, a choice of fonts and of the date format.
 
 No `fbclient` is needed: the program speaks the wire protocol itself, with SRP
-and wire encryption.
+and wire encryption. The status bar shows whether the connection is encrypted,
+and a profile can require it.
 
 ### Keys
 

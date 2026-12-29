@@ -24,3 +24,11 @@ services:
     <<: *firebird
     image: firebirdsql/firebird:3.0.14
     ports: ["3053:3050"]
+  # Does not encrypt connections: for the tests of that.
+  plain:
+    <<: *firebird
+    image: firebirdsql/firebird:5.0.3
+    environment:
+      FIREBIRD_ROOT_PASSWORD: masterkey
+      FIREBIRD_CONF_WireCrypt: Disabled
+    ports: ["3056:3050"]

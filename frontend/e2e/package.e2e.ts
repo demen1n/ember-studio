@@ -42,3 +42,15 @@ test('a routine of a package opens by Ctrl+P', async ({ studio }) => {
   await studio.page.keyboard.press('Enter');
   await expectAtFunction(studio);
 });
+
+// The focus went to the body while it was still hidden, and was lost.
+test('the definition has the focus on a slow machine too', async ({ studio }) => {
+  await studio.open();
+  const cdp = await studio.page.context().newCDPSession(studio.page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  await studio.connect('Склад');
+  await studio.page.locator('.tree-group', { hasText: 'Пакеты' }).click();
+  await studio.tree('PK').click();
+  await studio.page.locator('.tree-leaf', { hasText: 'F_PRICE' }).dblclick();
+  await expectAtFunction(studio);
+});

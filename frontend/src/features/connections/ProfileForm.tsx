@@ -56,7 +56,7 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
       const info = await TestConnection(form);
       setStatus({
         kind: 'ok',
-        text: `Firebird ${info.version}, ODS ${info.ods}, кодировка базы ${info.charset}`,
+        text: `Firebird ${info.version}, ODS ${info.ods}, кодировка базы ${info.charset}, ${info.cipher ? `шифрование ${info.cipher}` : 'без шифрования'}`,
       });
     } catch (e) {
       setStatus({ kind: 'error', text: errorText(e) });
@@ -197,6 +197,19 @@ export function ProfileForm({ initial, onSave, onCancel }: ProfileFormProps) {
           }}
         />
         Только чтение (транзакции READ ONLY)
+      </label>
+      <label
+        className="check"
+        title="Не подключаться, если сервер не шифрует соединение. Иначе оно шифруется, только когда сервер это умеет"
+      >
+        <input
+          type="checkbox"
+          checked={form.requireCrypt}
+          onChange={(e) => {
+            set('requireCrypt', e.target.checked);
+          }}
+        />
+        Требовать шифрование
       </label>
       <TxFields
         tx={form.tx}

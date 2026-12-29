@@ -6,6 +6,8 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/nakagami/firebirdsql"
@@ -28,6 +30,29 @@ func (e *NoAnswerError) Error() string {
 
 // Is makes it a timeout for errors.Is.
 func (e *NoAnswerError) Is(target error) bool { return target == context.DeadlineExceeded }
+
+// NotEncryptedError tells that the connection had to be encrypted and the
+// server does not do so.
+type NotEncryptedError struct{ err error }
+
+func (e *NotEncryptedError) Error() string {
+	return "Сервер не шифрует соединение, а в подключении включено «Требовать шифрование»"
+}
+
+func (e *NotEncryptedError) Unwrap() error { return e.err }
+
+// incompatibleCrypt is isc_wirecrypt_incompatible: the server refused what
+// the client asks for.
+const incompatibleCrypt = 335545064
+
+// notEncrypted recognizes a refusal of wire_crypt=required. That of the
+// driver has a text only.
+func notEncrypted(err error) bool {
+	if fe, ok := errors.AsType[*firebirdsql.FbError](err); ok {
+		return slices.Contains(fe.GDSCodes, incompatibleCrypt)
+	}
+	return strings.Contains(err.Error(), "wire_crypt=required")
+}
 
 // limitedConnector bounds each attempt to connect.
 type limitedConnector struct {
@@ -56,6 +81,9 @@ func (c limitedConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	}
 	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
 		err = &NoAnswerError{After: c.limit}
+	}
+	if notEncrypted(err) {
+		err = &NotEncryptedError{err: err}
 	}
 	return nil, err
 }

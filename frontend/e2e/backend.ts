@@ -234,7 +234,6 @@ export function installBackend(options: BackendOptions) {
       return null;
     },
     Profiles: () => profiles,
-    DeleteProfile: () => null,
     Connections: () => [],
     Connect: (id: string) => {
       const p = profiles.find((x) => x.id === id);
@@ -247,7 +246,12 @@ export function installBackend(options: BackendOptions) {
         name: p.name,
         env: p.env,
         readOnly: false,
-        server: { version: '5.0.3', ods: '13.1', charset: 'UTF8' },
+        server: {
+          version: '5.0.3',
+          ods: '13.1',
+          charset: 'UTF8',
+          cipher: id === 'dev' ? 'ChaCha64' : '',
+        },
         txMode: 'READ COMMITTED, NO WAIT',
       };
     },
@@ -261,7 +265,6 @@ export function installBackend(options: BackendOptions) {
     },
     Explorer: () => explorer,
     Complete: () => ({ from: 0, items: [], loading: false }),
-    Hover: () => '',
     // Only a FROM gets a line of its own.
     FormatSQL: (text: string) => {
       const out = text.replace(/ from /g, '\nfrom ');
@@ -361,8 +364,6 @@ export function installBackend(options: BackendOptions) {
       commit: boolean,
     ) => save(docId, edits, commit),
     LogClient: () => null,
-    HoldClose: () => null,
-    Quit: () => null,
   };
 
   const calls: Call[] = [];

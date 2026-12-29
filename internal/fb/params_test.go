@@ -53,6 +53,12 @@ func TestParamsDSN(t *testing.T) {
 			wantPath:  "/x",
 			wantQuery: url.Values{"fetch_size": {"5000"}, "cancel_keep_conn": {"true"}},
 		},
+		{
+			name:      "encryption required",
+			params:    Params{Host: "db", Port: 3050, Database: "x", User: "u", Password: "p", RequireCrypt: true},
+			wantPath:  "/x",
+			wantQuery: url.Values{"wire_crypt": {"required"}, "cancel_keep_conn": {"true"}},
+		},
 	}
 
 	for _, tt := range tests {
