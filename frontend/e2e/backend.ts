@@ -263,7 +263,6 @@ export function installBackend(options: BackendOptions) {
     Complete: () => ({ from: 0, items: [], loading: false }),
     Hover: () => '',
     Definition: () => null,
-    History: () => [],
     // Only a FROM gets a line of its own.
     FormatSQL: (text: string) => {
       const out = text.replace(/ from /g, '\nfrom ');
@@ -276,6 +275,7 @@ export function installBackend(options: BackendOptions) {
       end: text.length,
       params: text.includes(':ID') ? ['ID'] : [],
       error: text.trim() ? '' : 'Нет оператора под курсором',
+      endsTx: /^(commit|rollback)$/i.test(text) ? text.toLowerCase() : '',
     }),
     Execute: (_conn: string, docId: string, sql: string) => {
       const verb = sql.trim().split(/\s/)[0]?.toUpperCase() ?? '';
@@ -289,6 +289,9 @@ export function installBackend(options: BackendOptions) {
         const res = result(docId, verb, goods.slice(0, read), -1);
         res.result.more = options.moreRows ?? read < goods.length;
         return res;
+      }
+      if (verb === 'COMMIT') {
+        return { result: { ...result(docId, verb, [], -1).result, tx: end(docId) } };
       }
       if (verb === 'UPDATE') return result(docId, verb, [], goods.length);
       return {

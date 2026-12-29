@@ -3,9 +3,10 @@ import { AgGridReact } from 'ag-grid-react';
 import { useEffect, useMemo, useState } from 'react';
 
 import { gridLocale, useGridTheme } from '../../app/grid';
-import { History } from '../../wailsjs/go/api/App';
+import { ClearHistory, History } from '../../wailsjs/go/api/App';
 import type { config } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { Modal } from '../../shared/Modal';
 import { statTerms } from '../../shared/statTerms';
 
 // Constants: a new object on a render makes the grid build its columns again.
@@ -44,6 +45,8 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
   const [items, setItems] = useState<Entry[]>([]);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<Entry>();
+  const [clearing, setClearing] = useState(false); // asks to confirm
+  const [clears, setClears] = useState(0);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -60,7 +63,20 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
     return () => {
       window.clearTimeout(t);
     };
-  }, [profileId, q, revision]);
+  }, [profileId, q, revision, clears]);
+
+  const clear = () => {
+    setClearing(false);
+    ClearHistory(profileId).then(
+      () => {
+        setSelected(undefined);
+        setClears((n) => n + 1);
+      },
+      (e: unknown) => {
+        setError(errorText(e));
+      },
+    );
+  };
 
   const columns = useMemo<ColDef<Entry>[]>(
     () => [
@@ -110,6 +126,17 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
           }}
         />
         {error && <span className="status-error">{error}</span>}
+        <span className="grow" />
+        <button
+          type="button"
+          disabled={items.length === 0}
+          title="Удалить всю историю запросов этого подключения"
+          onClick={() => {
+            setClearing(true);
+          }}
+        >
+          Очистить…
+        </button>
       </div>
       <div className="history-grid">
         <AgGridReact<Entry>
@@ -152,6 +179,35 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
           </div>
           <pre>{selected.sql}</pre>
         </div>
+      )}
+      {clearing && (
+        <Modal
+          title="Очистить историю запросов?"
+          alert
+          onClose={() => {
+            setClearing(false);
+          }}
+        >
+          <div>
+            Все запросы этого подключения будут удалены из истории, не только найденные фильтром.
+            Вернуть их будет нельзя.
+          </div>
+          <div className="actions">
+            <span className="grow" />
+            <button type="button" className="danger" onClick={clear}>
+              Очистить
+            </button>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                setClearing(false);
+              }}
+            >
+              Отмена
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );

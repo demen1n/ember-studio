@@ -187,6 +187,25 @@ func TestEditorFlow(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, hist, 2)
 	assert.True(t, strings.HasPrefix(hist[1].SQL, "insert into t values (:id"))
+
+	// A password does not get there, whether the server takes the statement or not.
+	for _, sql := range []string{"create user hist_u password 'S3cretPw'", "create user hist_u password 'S3cretPw' oops"} {
+		_, err = app.Execute(conn.ID, "u", sql, nil)
+		require.NoError(t, err)
+	}
+	_, err = app.Rollback(conn.ID, "u")
+	require.NoError(t, err)
+	hist, err = app.History(conn.ProfileID, "hist_u")
+	require.NoError(t, err)
+	require.Len(t, hist, 2)
+	for _, e := range hist {
+		assert.Contains(t, e.SQL, "password '***'")
+		assert.NotContains(t, e.SQL+e.Error, "S3cretPw")
+	}
+	require.NoError(t, app.ClearHistory(conn.ProfileID))
+	hist, err = app.History(conn.ProfileID, "")
+	require.NoError(t, err)
+	assert.Empty(t, hist)
 }
 
 func TestEditorPaging(t *testing.T) {

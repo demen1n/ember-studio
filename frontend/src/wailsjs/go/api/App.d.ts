@@ -41,6 +41,8 @@ export function CancelStatement(arg1:string,arg2:number):Promise<void>;
 
 export function CheckRoutine(arg1:string,arg2:string,arg3:string,arg4:string):Promise<api.RoutineCheck>;
 
+export function ClearHistory(arg1:string):Promise<void>;
+
 export function CloseDoc(arg1:string,arg2:string,arg3:boolean):Promise<void>;
 
 export function Commit(arg1:string,arg2:string):Promise<query.TxState>;

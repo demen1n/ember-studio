@@ -35,6 +35,46 @@ test('changes are committed after a question', async ({ studio }) => {
   expect(await studio.calls('Commit')).toHaveLength(1);
 });
 
+test('a COMMIT typed in the text asks as the button does', async ({ studio }) => {
+  await studio.run('update goods set price = 1');
+  await studio.typeSql('commit');
+  await studio.page.keyboard.press('F9');
+  const question = studio.dialog('Закоммитить изменения?');
+  await expect(question).toBeVisible();
+  await studio.page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+  const tx = studio.page.getByRole('group', { name: 'Транзакция' });
+  await expect(tx).toContainText('Есть незакоммиченные изменения');
+  expect(await studio.calls('Execute')).toHaveLength(1);
+
+  await studio.page.keyboard.press('F9');
+  await expect(question).toBeVisible();
+  await studio.page.keyboard.press('Enter');
+  await expect(tx).toContainText('Нет транзакции');
+  expect(await studio.calls('Execute')).toHaveLength(2);
+});
+
+test('a COMMIT with nothing to lose does not ask', async ({ studio }) => {
+  await studio.run('select * from goods');
+  await studio.run('commit');
+  const tx = studio.page.getByRole('group', { name: 'Транзакция' });
+  await expect(tx).toContainText('Нет транзакции');
+});
+
+test('the history is cleared after a question', async ({ studio }) => {
+  await studio.section('История').click();
+  const entry = studio.page.getByText('select 1 from old');
+  await expect(entry).toBeVisible();
+  await studio.button('Очистить…').click();
+  const question = studio.dialog('Очистить историю запросов?');
+  await question.getByRole('button', { name: 'Отмена' }).click();
+  await expect(entry).toBeVisible();
+  await studio.button('Очистить…').click();
+  await question.getByRole('button', { name: 'Очистить' }).click();
+  await expect(entry).toBeHidden();
+  await expect(studio.button('Очистить…')).toBeDisabled();
+});
+
 test('query tabs share the transaction, and the control says so', async ({ studio }) => {
   await studio.run('update goods set price = 1');
   await studio.page.keyboard.press('Control+KeyT');

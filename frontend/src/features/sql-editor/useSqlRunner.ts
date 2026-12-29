@@ -26,6 +26,9 @@ export type AskParams = (
   hints: api.ParamHint[],
 ) => Promise<ParamValues | null>;
 
+// ConfirmEnd asks before the transaction is committed or rolled back.
+export type ConfirmEnd = (commit: boolean) => Promise<boolean>;
+
 export interface ShownResult {
   key: number; // new grid per result
   columns: query.Column[];
@@ -90,13 +93,14 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   );
 
   const runOnce = useCallback(
-    async (editor: CodeEditor, ask: AskParams) => {
+    async (editor: CodeEditor, ask: AskParams, confirmEnd: ConfirmEnd) => {
       const sel = selectionOffsets(editor);
       const plan = await PlanRun(sel.text, sel.cursor, sel.start, sel.end);
       if (plan.error) {
         setError({ message: plan.error });
         return;
       }
+      if (plan.endsTx && !(await confirmEnd(plan.endsTx === 'commit'))) return;
       let params: ParamValues = {};
       if (plan.params.length > 0) {
         // Types are a help: without them the values are asked for all the same.
@@ -153,12 +157,12 @@ export function useSqlRunner(connId: string, docId: string, onTx: (tx: TxView) =
   // A second F9 may come before the first shows as running: it must not run
   // an UPDATE twice.
   const run = useCallback(
-    async (editor: CodeEditor, ask: AskParams) => {
+    async (editor: CodeEditor, ask: AskParams, confirmEnd: ConfirmEnd) => {
       if (started.current) return;
       started.current = true;
       try {
         setMessage('');
-        await runOnce(editor, ask);
+        await runOnce(editor, ask, confirmEnd);
       } catch (e) {
         setError({ message: errorText(e) });
       } finally {
