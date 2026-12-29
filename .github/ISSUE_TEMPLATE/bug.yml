@@ -1,0 +1,41 @@
+name: Ошибка / Bug report
+description: Что-то работает не так / Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Эта страница видна всем.** Не прикладывайте пароли, имена серверов, пути к рабочим базам и настоящие данные. Файлы `crash-….log` просмотрите перед отправкой: в них могут быть данные из базы.
+
+        **This page is public.** Leave out passwords, server names, paths to real databases and real data. Read `crash-….log` files before you attach them: they may quote data.
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло / What happened
+      description: Что вы сделали, чего ждали и что получили / What you did, what you expected and what you got
+    validations:
+      required: true
+  - type: textarea
+    id: sql
+    attributes:
+      label: Как повторить / How to reproduce
+      description: Если дело в базе, поможет короткий скрипт с выдуманными именами / If it is about a database, a short script with made-up names helps
+      render: sql
+  - type: textarea
+    id: about
+    attributes:
+      label: Сведения о программе / About the program
+      description: 'Меню «Ember» внизу справа → «О программе…» → «Копировать сведения». Если программа не запускается, напишите её версию и версию системы / The "Ember" menu at the bottom right → «О программе…» → «Копировать сведения»; if it does not start, the versions of the program and of the system'
+    validations:
+      required: true
+  - type: input
+    id: firebird
+    attributes:
+      label: Версия Firebird / Firebird version
+      placeholder: 5.0.3
+  - type: textarea
+    id: log
+    attributes:
+      label: Лог / Log
+      description: Меню «Ember» → «Открыть папку с логами», строки `ember-studio.log` около времени ошибки / Lines of `ember-studio.log` around the time of the fault
+      render: text
