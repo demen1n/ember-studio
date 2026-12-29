@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -53,20 +54,27 @@ func run() error {
 	if err != nil {
 		log.Warn("crash file", "failed", true) // the error holds user paths
 	}
+	dir := filepath.Dir(path)
+	restored, restoreErr := config.ApplyRestore(dir, time.Now())
+	if restored || restoreErr != nil {
+		log.Info("restore from a copy", "done", restored, "failed", restoreErr != nil) // the error holds user paths
+	}
 	profiles, profilesErr := config.Open(path)
 
-	dir := filepath.Dir(path)
-	app := api.New(api.Stores{
+	st := api.Stores{
 		Profiles:  profiles,
 		Unread:    profilesErr,
 		Passwords: config.Keyring{},
-		History:   config.NewHistory(filepath.Join(dir, "history"), config.DefaultHistoryLimit),
+		History:   config.NewHistory(filepath.Join(dir, "history"), config.DefaultHistoryFold),
 		Versions:  config.NewVersions(filepath.Join(dir, "versions")),
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
 		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
 		LogDir:    logDir,
 		Crashed:   crashed,
-	}, log)
+		Restored:  api.Restored{Done: restored, Err: restoreErr},
+	}
+	st.Backups = config.NewBackups(dir, st.Profiles, st.Settings, st.History, st.Drafts, st.Versions)
+	app := api.New(st, log)
 
 	allowForeground()
 	if err := wails.Run(&options.App{

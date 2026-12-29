@@ -1,7 +1,6 @@
 package config
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,43 +10,78 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHistory(t *testing.T) {
+// find returns the texts found in one profile.
+func find(t *testing.T, h *History, id string, q HistoryQuery) []string {
+	t.Helper()
+	rows, total, err := h.Find([]string{id}, q, 100)
+	require.NoError(t, err)
+	assert.Equal(t, len(rows), total)
+	out := make([]string, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, r.SQL)
+	}
+	return out
+}
+
+func TestHistoryFind(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	h := NewHistory(dir, 100)
+	add := func(id string, at int64, sql string) {
+		require.NoError(t, h.Add(id, HistoryEntry{Time: time.Unix(at, 0), SQL: sql}))
+	}
+	add("ab12", 1, "select 1 from T")
+	add("cd34", 2, "select 2 from T")
+	add("ab12", 3, "update T")
+	add("ab12", 4, "select 1 from T")
+
+	for name, h := range map[string]*History{"same": h, "read again": NewHistory(dir, 100)} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, []string{"select 1 from T", "update T", "select 1 from T"}, find(t, h, "ab12", HistoryQuery{}))
+			assert.Equal(t, []string{"select 1 from T", "select 1 from T"}, find(t, h, "ab12", HistoryQuery{Text: "FROM t"}))
+			assert.Equal(t, []string{"select 1 from T", "update T"}, find(t, h, "ab12", HistoryQuery{Unique: true}))
+			assert.Equal(t, []string{"update T"},
+				find(t, h, "ab12", HistoryQuery{From: time.Unix(3, 0), To: time.Unix(4, 0)}))
+			assert.Empty(t, find(t, h, "ffff", HistoryQuery{}))
+
+			ids, err := h.ProfileIDs()
+			require.NoError(t, err)
+			assert.Equal(t, []string{"ab12", "cd34"}, ids)
+			rows, total, err := h.Find(ids, HistoryQuery{}, 3)
+			require.NoError(t, err)
+			assert.Equal(t, 4, total)
+			require.Len(t, rows, 3)
+			assert.Equal(t, "cd34", rows[2].ProfileID, "by time over all profiles")
+		})
+	}
+}
+
+// TestHistoryFold: nothing but repeated old runs goes away.
+func TestHistoryFold(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := NewHistory(dir, 3)
-
-	for i := range 7 {
-		require.NoError(t, h.Add("ab12", HistoryEntry{Time: time.Unix(int64(i), 0), SQL: fmt.Sprintf("select %d from T", i), Rows: -1}))
+	now := time.Now()
+	year := now.AddDate(-1, 0, 0)
+	for i, sql := range []string{"tricky", "daily", "daily", "daily"} {
+		require.NoError(t, h.Add("ab12", HistoryEntry{Time: year.Add(time.Duration(i) * time.Hour), SQL: sql}))
 	}
-	got, err := h.Search("ab12", "", 100)
-	require.NoError(t, err)
-	assert.Equal(t, "select 6 from T", got[0].SQL)
-	assert.LessOrEqual(t, len(got), 6, "trimmed past twice the limit")
+	for range 2 {
+		require.NoError(t, h.Add("ab12", HistoryEntry{Time: now, SQL: "new"}))
+	}
+	assert.Len(t, find(t, h, "ab12", HistoryQuery{}), 6)
 
-	// A fresh store reads the file back.
-	got, err = NewHistory(dir, 3).Search("ab12", "FROM t", 2)
-	require.NoError(t, err)
-	require.Len(t, got, 2)
-	assert.Equal(t, "select 6 from T", got[0].SQL)
-	assert.Equal(t, "select 5 from T", got[1].SQL)
-
-	got, err = h.Search("ab12", "select 1 ", 10)
-	require.NoError(t, err)
-	assert.Empty(t, got)
-
-	got, err = h.Search("ffff", "", 10)
-	require.NoError(t, err)
-	assert.Empty(t, got)
+	want := []string{"new", "new", "daily", "tricky"}
+	assert.Equal(t, want, find(t, NewHistory(dir, 3), "ab12", HistoryQuery{}))
+	assert.Equal(t, want, find(t, NewHistory(dir, 100), "ab12", HistoryQuery{}), "the file is folded too")
 }
 
 func TestHistoryTornLine(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "01.jsonl"), []byte("{\"sql\":\"a\"}\n{\"sql\":"), 0o600))
-	got, err := NewHistory(dir, 10).Search("01", "", 10)
-	require.NoError(t, err)
-	require.Len(t, got, 1)
-	assert.Equal(t, "a", got[0].SQL)
+	assert.Equal(t, []string{"a"}, find(t, NewHistory(dir, 10), "01", HistoryQuery{}))
 }
 
 func TestBadProfileID(t *testing.T) {
@@ -117,17 +151,11 @@ func TestHistoryClear(t *testing.T) {
 	require.NoError(t, h.Clear("ab12"))
 	assert.NoFileExists(t, filepath.Join(dir, "ab12.jsonl"))
 	for _, store := range []*History{h, NewHistory(dir, 3)} {
-		got, err := store.Search("ab12", "", 10)
-		require.NoError(t, err)
-		assert.Empty(t, got)
-		got, err = store.Search("cd34", "", 10)
-		require.NoError(t, err)
-		assert.Len(t, got, 1, "of another profile")
+		assert.Empty(t, find(t, store, "ab12", HistoryQuery{}))
+		assert.Len(t, find(t, store, "cd34", HistoryQuery{}), 1, "of another profile")
 	}
 
 	require.NoError(t, h.Add("ab12", HistoryEntry{SQL: "select 3"}))
-	got, err := h.Search("ab12", "", 10)
-	require.NoError(t, err)
-	assert.Len(t, got, 1)
+	assert.Len(t, find(t, h, "ab12", HistoryQuery{}), 1)
 	require.ErrorIs(t, h.Clear("../x"), ErrBadProfileID)
 }

@@ -4,7 +4,17 @@ import type { BackendOptions } from './backend';
 // changes of tables and exports, the dialog about the program, and the procedure P_RECALC, the view V_GOODS and the cards of small objects. Like installBackend it runs in the page and uses nothing from outside.
 export function installJobs(options: BackendOptions) {
   let runs = 0;
-  let history = [{ sql: 'select 1 from old', time: '2026-01-01T00:00:00Z', elapsedMs: 1, rows: 1 }];
+  const ran = (sql: string, day: string, profile: string) => ({
+    entry: { sql, time: `${day}T00:00:00Z`, elapsedMs: 1, rows: 1 },
+    profile,
+  });
+  let history = [
+    ran('select 1 from old', '2026-01-01', 'Склад'),
+    ran('select 2 from older', '2025-01-01', ''),
+  ];
+  const copies = [
+    { name: 'ember-studio-20261228-080000.zip', time: '2026-12-28T08:00:00', size: 2048 },
+  ];
   const plan = (steps: boolean) => ({
     plan: {
       statements: [
@@ -115,7 +125,19 @@ export function installJobs(options: BackendOptions) {
     Hover: () => '',
     DeleteProfile: () => null,
     TestConnection: () => ({ version: '5.0.3', ods: '13.1', charset: 'UTF8', cipher: 'ChaCha64' }),
-    History: () => history,
+    // The deleted connection is found among all only.
+    History: (_profile: string, f: { text: string; all: boolean }, limit: number) => {
+      const found = history.filter((h) => (f.all || h.profile) && h.entry.sql.includes(f.text));
+      return { items: found.slice(0, limit), total: found.length };
+    },
+    Backups: () => ({ dir: 'C:\\copies', items: copies }),
+    MakeBackup: () => {
+      copies.unshift({ name: 'new.zip', time: '2026-12-29T09:30:00', size: 4096 });
+      return null;
+    },
+    PickBackupDir: () => 'D:\\safe',
+    RestoreBackup: () => null,
+    RestoreNews: () => options.restored ?? { done: false, error: '' },
     ClearHistory: () => {
       history = [];
       return null;
@@ -328,6 +350,11 @@ export function installJobs(options: BackendOptions) {
     OpenPage: () => null,
     OpenLogs: () => null,
     PreviousCrash: () => options.crashedAt ?? '',
+    // Only a FROM gets a line of its own.
+    FormatSQL: (text: string) => {
+      const out = text.replace(/ from /g, '\nfrom ');
+      return out === text ? [] : [{ start: 0, end: text.length, text: out }];
+    },
     CancelConnect: () => null,
     // The columns of GOODS after an alias, and nothing elsewhere.
     Complete: (_conn: string, text: string, offset: number) => {

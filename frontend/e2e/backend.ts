@@ -25,6 +25,7 @@ export interface BackendOptions {
   // The connection is lost while the server runs a COMMIT.
   commitUnknown?: boolean;
   crashedAt?: string; // the previous run crashed then
+  restored?: { done: boolean; error: string }; // by the start
   latest?: string; // version of the latest release
   triggered?: boolean; // GOODS has a BEFORE INSERT trigger
 }
@@ -229,6 +230,8 @@ export function installBackend(options: BackendOptions) {
       panels: {},
       favorites: [],
       snippets: [],
+      backupsOff: false,
+      backupDir: '',
       ...(JSON.parse(sessionStorage.getItem('e2e:settings') ?? '{}') as object),
     }),
     SaveSettings: (settings: unknown) => {
@@ -266,11 +269,6 @@ export function installBackend(options: BackendOptions) {
       return null;
     },
     Explorer: () => explorer,
-    // Only a FROM gets a line of its own.
-    FormatSQL: (text: string) => {
-      const out = text.replace(/ from /g, '\nfrom ');
-      return out === text ? [] : [{ start: 0, end: text.length, text: out }];
-    },
     // The whole text is the statement.
     PlanRun: (text: string) => ({
       sql: text,

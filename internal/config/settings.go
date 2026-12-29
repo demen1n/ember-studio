@@ -37,6 +37,10 @@ type Settings struct {
 	Favorites []Favorite `json:"favorites"`
 	// Snippets are texts that completion offers by a short name.
 	Snippets []Snippet `json:"snippets"`
+	// BackupsOff stops the daily copies of the local data.
+	BackupsOff bool `json:"backupsOff"`
+	// BackupDir is the folder of the copies; empty for the default one.
+	BackupDir string `json:"backupDir"`
 }
 
 // Snippet is a text with places to fill, $1 or ${1:default}.

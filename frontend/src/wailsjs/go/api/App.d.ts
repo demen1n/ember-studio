@@ -19,6 +19,8 @@ export function About():Promise<api.About>;
 
 export function AutoMapImport(arg1:Array<string>,arg2:Array<importer.Field>):Promise<Array<importer.FieldMap>>;
 
+export function Backups():Promise<api.BackupList>;
+
 export function BlobImage(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
 
 export function BlobText(arg1:string,arg2:string,arg3:number,arg4:number):Promise<string>;
@@ -115,7 +117,7 @@ export function FormatSQL(arg1:string,arg2:number,arg3:number):Promise<Array<api
 
 export function Grants(arg1:string,arg2:string,arg3:string):Promise<api.ObjectGrants>;
 
-export function History(arg1:string,arg2:string):Promise<Array<config.HistoryEntry>>;
+export function History(arg1:string,arg2:api.HistoryFilter,arg3:number):Promise<api.HistoryPage>;
 
 export function HistoryPlan(arg1:string):Promise<api.HistoryPlan>;
 
@@ -133,6 +135,8 @@ export function LogClient(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function LookupRows(arg1:string,arg2:string,arg3:string,arg4:Array<api.ColumnValue>,arg5:string):Promise<api.LookupResult>;
 
+export function MakeBackup():Promise<void>;
+
 export function Monitor(arg1:string):Promise<monitor.Snapshot>;
 
 export function MonitorStatement(arg1:string,arg2:number):Promise<monitor.StatementText>;
@@ -149,6 +153,8 @@ export function ObjectHistory(arg1:string,arg2:string,arg3:string):Promise<api.O
 
 export function ObjectNames(arg1:string,arg2:string):Promise<api.ObjectMarks>;
 
+export function OpenBackupDir():Promise<void>;
+
 export function OpenLogs():Promise<void>;
 
 export function OpenPage(arg1:string):Promise<void>;
@@ -164,6 +170,8 @@ export function OpenTextFile():Promise<api.ScriptFile>;
 export function ParamHints(arg1:string,arg2:string):Promise<Array<api.ParamHint>>;
 
 export function PasteImport():Promise<importer.FileOptions>;
+
+export function PickBackupDir():Promise<string>;
 
 export function PickBlobFile(arg1:string):Promise<api.PickedFile>;
 
@@ -212,6 +220,10 @@ export function RefreshMetadata(arg1:string):Promise<void>;
 export function RelationDetails(arg1:string,arg2:string,arg3:string):Promise<api.RelationDetails>;
 
 export function ReplacedRoutine(arg1:string,arg2:meta.Routine):Promise<meta.Routine>;
+
+export function RestoreBackup(arg1:string):Promise<void>;
+
+export function RestoreNews():Promise<api.RestoreNews>;
 
 export function ResultSource(arg1:string,arg2:string):Promise<api.DataSource>;
 

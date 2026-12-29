@@ -28,6 +28,7 @@
 @import '../features/monitoring/monitor.css';
 @import '../features/settings/settings.css';
 @import '../features/about/about.css';
+@import '../features/backups/backups.css';
 @import '../features/sql-editor/toolbar.css';
 @import '../features/sql-editor/result.css';
 @import '../shared/menu.css';

@@ -18,6 +18,8 @@ import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SnippetsDialog } from '../features/snippets/SnippetsDialog';
 import { AboutDialog } from '../features/about/AboutDialog';
 import { CrashBanner } from '../features/about/CrashBanner';
+import { BackupBanners } from '../features/backups/BackupBanners';
+import { BackupsDialog } from '../features/backups/BackupsDialog';
 import { QuitDialog } from './QuitDialog';
 import { StatusBar } from './StatusBar';
 import { useQuit } from './useQuit';
@@ -31,6 +33,7 @@ export function App() {
   const [settings, setSettings] = useState(false);
   const [snippets, setSnippets] = useState(false);
   const [about, setAbout] = useState(false);
+  const [backups, setBackups] = useState(false);
   const quit = useQuit(panel.losses.length > 0);
 
   useEffect(() => {
@@ -51,6 +54,10 @@ export function App() {
   const openSnippets = () => {
     setSettings(false);
     setSnippets(true);
+  };
+  const openBackups = () => {
+    setSettings(false);
+    setBackups(true);
   };
   const openAbout = () => {
     setAbout(true);
@@ -96,6 +103,7 @@ export function App() {
     <div className="app">
       {panel.error && <ErrorBanner text={panel.error} onHide={panel.clearError} />}
       <CrashBanner onLogs={openLogs} />
+      <BackupBanners onBackups={openBackups} />
       <main className="app-main">
         {panel.connections.map((c) => (
           <ErrorBoundary
@@ -125,6 +133,7 @@ export function App() {
                 onSettings={openSettings}
                 onLogs={openLogs}
                 onAbout={openAbout}
+                onBackups={openBackups}
                 onTabState={panel.reportTabs}
               />
             )}
@@ -149,6 +158,7 @@ export function App() {
         onSettings={openSettings}
         onLogs={openLogs}
         onAbout={openAbout}
+        onBackups={openBackups}
       />
 
       {panel.picking && panel.active && (
@@ -176,8 +186,17 @@ export function App() {
       {settings && (
         <SettingsDialog
           onSnippets={openSnippets}
+          onBackups={openBackups}
           onClose={() => {
             setSettings(false);
+          }}
+        />
+      )}
+      {backups && (
+        <BackupsDialog
+          busy={panel.losses.length > 0}
+          onClose={() => {
+            setBackups(false);
           }}
         />
       )}

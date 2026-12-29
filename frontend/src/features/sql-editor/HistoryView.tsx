@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { gridLocale, useGridTheme } from '../../app/grid';
 import { ClearHistory, History } from '../../wailsjs/go/api/App';
-import type { config } from '../../wailsjs/go/models';
+import { api } from '../../wailsjs/go/models';
 import { errorText } from '../../shared/errors';
+import { rowsText } from '../results/numbers';
 import { Modal } from '../../shared/Modal';
 import { statTerms } from '../../shared/statTerms';
 
@@ -20,16 +21,16 @@ interface HistoryViewProps {
   onPlan: (sql: string) => void;
 }
 
-type Entry = config.HistoryEntry;
+type Item = api.HistoryItem;
+type Entry = Item['entry'];
 
-const num = (
-  get: (e: Entry) => number | undefined,
-  header: string,
-  tip: string,
-): ColDef<Entry> => ({
+const pageSize = 500;
+const noFilter = { text: '', all: false, from: '', to: '', unique: false };
+
+const num = (get: (e: Entry) => number | undefined, header: string, tip: string): ColDef<Item> => ({
   headerName: header,
   headerTooltip: tip,
-  valueGetter: (p) => (p.data ? get(p.data) : undefined),
+  valueGetter: (p) => (p.data ? get(p.data.entry) : undefined),
   valueFormatter: (p) => (typeof p.value === 'number' ? p.value.toLocaleString('ru-RU') : ''),
   type: 'rightAligned',
   width: 96,
@@ -37,33 +38,44 @@ const num = (
 
 const firstLine = (sql: string) => sql.trim().split('\n', 1)[0] ?? '';
 
-// HistoryView lists the statements of the profile, newest first, with the
-// work each did on the server; a statement without index reads stands out.
+// HistoryView lists the statements of the profile, or of all of them, newest
+// first, with the work each did on the server; a statement without index reads stands out.
 export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryViewProps) {
   const gridTheme = useGridTheme();
-  const [q, setQ] = useState('');
-  const [items, setItems] = useState<Entry[]>([]);
+  const [filter, setFilter] = useState(noFilter);
+  const [limit, setLimit] = useState(pageSize);
+  const [items, setItems] = useState<Item[]>([]);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState('');
-  const [selected, setSelected] = useState<Entry>();
+  const [selected, setSelected] = useState<Item>();
   const [clearing, setClearing] = useState(false); // asks to confirm
   const [clears, setClears] = useState(0);
 
   useEffect(() => {
+    let old = false; // an answer to a filter changed since
     const t = window.setTimeout(() => {
-      History(profileId, q).then(
-        (list) => {
-          setItems(list);
+      History(profileId, api.HistoryFilter.createFrom(filter), limit).then(
+        (page) => {
+          if (old) return;
+          setItems(page.items);
+          setTotal(page.total);
           setError('');
         },
         (e: unknown) => {
-          setError(errorText(e));
+          if (!old) setError(errorText(e));
         },
       );
     }, 150);
     return () => {
+      old = true;
       window.clearTimeout(t);
     };
-  }, [profileId, q, revision, clears]);
+  }, [profileId, filter, limit, revision, clears]);
+
+  const change = (patch: Partial<typeof noFilter>) => {
+    setFilter({ ...filter, ...patch });
+    setLimit(pageSize);
+  };
 
   const clear = () => {
     setClearing(false);
@@ -78,18 +90,24 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
     );
   };
 
-  const columns = useMemo<ColDef<Entry>[]>(
+  const columns = useMemo<ColDef<Item>[]>(
     () => [
       {
         headerName: 'Оператор',
-        valueGetter: (p) => (p.data ? firstLine(p.data.sql) : ''),
+        valueGetter: (p) => (p.data ? firstLine(p.data.entry.sql) : ''),
         flex: 1,
         minWidth: 240,
       },
       {
         headerName: 'Время',
-        valueGetter: (p) => (p.data ? new Date(p.data.time as string) : undefined),
+        valueGetter: (p) => (p.data ? new Date(p.data.entry.time as string) : undefined),
         valueFormatter: (p) => (p.value instanceof Date ? p.value.toLocaleString() : ''),
+        width: 150,
+      },
+      {
+        headerName: 'Подключение',
+        hide: !filter.all,
+        valueGetter: (p) => (p.data ? p.data.profile || 'удалено' : ''),
         width: 150,
       },
       num((e) => e.elapsedMs, 'мс', 'Время выполнения с первой страницей результата'),
@@ -104,13 +122,13 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
       num((e) => e.stats?.fetches, statTerms.fetches.title, statTerms.fetches.hint),
       num((e) => e.stats?.marks, statTerms.marks.title, statTerms.marks.hint),
     ],
-    [],
+    [filter.all],
   );
 
-  const rowClassRules = useMemo<RowClassRules<Entry>>(
+  const rowClassRules = useMemo<RowClassRules<Item>>(
     () => ({
-      'row-failed': (p) => !!p.data?.error,
-      'row-natural': (p) => (p.data?.stats?.seqReads ?? 0) > 0,
+      'row-failed': (p) => !!p.data?.entry.error,
+      'row-natural': (p) => (p.data?.entry.stats?.seqReads ?? 0) > 0,
     }),
     [],
   );
@@ -120,13 +138,70 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
       <div className="history-filter">
         <input
           placeholder="Фильтр по тексту"
-          value={q}
+          value={filter.text}
           onChange={(e) => {
-            setQ(e.target.value);
+            change({ text: e.target.value });
           }}
         />
+        <label>
+          с{' '}
+          <input
+            type="date"
+            aria-label="С даты"
+            value={filter.from}
+            onChange={(e) => {
+              change({ from: e.target.value });
+            }}
+          />
+        </label>
+        <label>
+          по{' '}
+          <input
+            type="date"
+            aria-label="По дату"
+            value={filter.to}
+            onChange={(e) => {
+              change({ to: e.target.value });
+            }}
+          />
+        </label>
+        <label title="Искать в истории всех подключений, в том числе удалённых">
+          <input
+            type="checkbox"
+            checked={filter.all}
+            onChange={(e) => {
+              change({ all: e.target.checked });
+            }}
+          />{' '}
+          Все подключения
+        </label>
+        <label title="Одинаковые запросы показать один раз, с последним запуском">
+          <input
+            type="checkbox"
+            checked={filter.unique}
+            onChange={(e) => {
+              change({ unique: e.target.checked });
+            }}
+          />{' '}
+          Без повторов
+        </label>
         {error && <span className="status-error">{error}</span>}
         <span className="grow" />
+        <span className="muted">
+          {items.length < total
+            ? `${rowsText(items.length)} из ${rowsText(total)}`
+            : `Найдено: ${rowsText(total)}`}
+        </span>
+        {items.length < total && (
+          <button
+            type="button"
+            onClick={() => {
+              setLimit(limit + pageSize);
+            }}
+          >
+            Показать ещё
+          </button>
+        )}
         <button
           type="button"
           disabled={items.length === 0}
@@ -139,7 +214,7 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
         </button>
       </div>
       <div className="history-grid">
-        <AgGridReact<Entry>
+        <AgGridReact<Item>
           localeText={gridLocale}
           theme={gridTheme}
           columnDefs={columns}
@@ -151,7 +226,7 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
             setSelected(e.api.getSelectedRows()[0]);
           }}
           onRowDoubleClicked={(e) => {
-            if (e.data) onPick(e.data.sql);
+            if (e.data) onPick(e.data.entry.sql);
           }}
         />
       </div>
@@ -161,7 +236,7 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
             <button
               type="button"
               onClick={() => {
-                onPick(selected.sql);
+                onPick(selected.entry.sql);
               }}
             >
               В редактор
@@ -170,14 +245,14 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
               type="button"
               title="План в текущей транзакции вкладки"
               onClick={() => {
-                onPlan(selected.sql);
+                onPlan(selected.entry.sql);
               }}
             >
               План
             </button>
-            {selected.error && <span className="status-error">{selected.error}</span>}
+            {selected.entry.error && <span className="status-error">{selected.entry.error}</span>}
           </div>
-          <pre>{selected.sql}</pre>
+          <pre>{selected.entry.sql}</pre>
         </div>
       )}
       {clearing && (
@@ -189,8 +264,8 @@ export function HistoryView({ profileId, revision, onPick, onPlan }: HistoryView
           }}
         >
           <div>
-            Все запросы этого подключения будут удалены из истории, не только найденные фильтром.
-            Вернуть их будет нельзя.
+            Все запросы этого подключения будут удалены из истории, не только найденные фильтром. В
+            резервных копиях они останутся.
           </div>
           <div className="actions">
             <span className="grow" />

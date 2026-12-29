@@ -1,0 +1,33 @@
+/* backups */
+
+.backups-dir,
+.backups-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-8);
+}
+
+.backups-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.backups-list {
+  max-height: calc(var(--px) * 240);
+  overflow: auto;
+}
+
+.backups-item {
+  min-height: var(--h-row);
+}
+
+.news-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-8);
+  padding: var(--s-6) var(--s-12);
+  background: var(--ok-bg);
+}

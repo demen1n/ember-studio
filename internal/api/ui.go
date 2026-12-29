@@ -18,6 +18,8 @@ type UI interface {
 	SaveFile(title, name, pattern string) (string, error)
 	// OpenFile asks for a file to read; "" when the user cancels.
 	OpenFile(title, pattern string) (string, error)
+	// PickDir asks for a folder; "" when the user cancels.
+	PickDir(title string) (string, error)
 	// OpenDir shows a directory in the file manager.
 	OpenDir(path string) error
 	// OpenURL shows a page in the browser of the user.
@@ -46,6 +48,9 @@ const (
 	EventTxIdle = "tx:idle"
 	// EventCompileProgress carries a CompileProgress.
 	EventCompileProgress = "compile:progress"
+	// EventBackupFailed carries the error of the daily copy, "" once a copy
+	// is made again.
+	EventBackupFailed = "backup:failed"
 	// EventClosing asks the frontend whether the window may close.
 	EventClosing = "app:closing"
 )
@@ -91,6 +96,14 @@ func (u wailsUI) OpenFile(title, pattern string) (string, error) {
 	return path, nil
 }
 
+func (u wailsUI) PickDir(title string) (string, error) {
+	path, err := runtime.OpenDirectoryDialog(u.ctx, runtime.OpenDialogOptions{Title: title, CanCreateDirectories: true})
+	if err != nil {
+		return "", fmt.Errorf("folder dialog: %w", err)
+	}
+	return path, nil
+}
+
 func (u wailsUI) ClipboardText() (string, error) {
 	text, err := runtime.ClipboardGetText(u.ctx)
 	if err != nil {
@@ -117,11 +130,11 @@ func (wailsUI) OpenDir(path string) error {
 	var cmd *exec.Cmd
 	switch goruntime.GOOS {
 	case "windows":
-		cmd = exec.Command("explorer", path) //nolint:gosec // our own log directory
+		cmd = exec.Command("explorer", path) //nolint:gosec // the log directory or that of the copies
 	case "darwin":
-		cmd = exec.Command("open", path) //nolint:gosec // our own log directory
+		cmd = exec.Command("open", path) //nolint:gosec // the log directory or that of the copies
 	default:
-		cmd = exec.Command("xdg-open", path) //nolint:gosec // our own log directory
+		cmd = exec.Command("xdg-open", path) //nolint:gosec // the log directory or that of the copies
 	}
 	// explorer exits with 1 even when it opened the folder: start, do not wait.
 	if err := cmd.Start(); err != nil {
@@ -149,5 +162,7 @@ func (noUI) OpenDir(string) error { return nil }
 func (noUI) SaveFile(string, string, string) (string, error) { return "", nil }
 
 func (noUI) OpenFile(string, string) (string, error) { return "", nil }
+
+func (noUI) PickDir(string) (string, error) { return "", nil }
 
 func (noUI) ClipboardText() (string, error) { return "", nil }
