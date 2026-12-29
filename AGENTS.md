@@ -24,7 +24,7 @@
 
 На Linux с WebKitGTK 4.1 (Ubuntu 24.04+) — `make check TAGS=webkit2_41`.
 
-CI (`.github/workflows/ci.yml`) гоняет `make check` на каждый push в `main` и PR. Релиз: тег `vX.Y.Z` → `release.yml` собирает Windows (zip и NSIS-установщик), macOS (universal) и Linux (tar.gz) на своих раннерах и складывает в черновик релиза; версия зашивается через `-ldflags -X .../internal/api.version`.
+CI (`.github/workflows/ci.yml`) на каждый push в `main` и PR гоняет `make check`, `make e2e`, интеграционные тесты на стенде и на Windows — юнит-тесты и сборку установщика. Уязвимости зависимостей (`govulncheck`, `npm audit`) — `vulnerabilities.yml`: при смене зависимостей и раз в неделю. Релиз: тег `vX.Y.Z` → `release.yml` повторяет весь CI и собирает Windows (zip и NSIS-установщик), macOS (universal) и Linux (tar.gz) на своих раннерах и складывает в черновик релиза; версия зашивается через `-ldflags -X .../internal/api.version`.
 
 Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...` цепляет Go-файлы из `frontend/node_modules`.
 
