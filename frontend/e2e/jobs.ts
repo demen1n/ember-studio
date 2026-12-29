@@ -329,6 +329,20 @@ export function installJobs(options: BackendOptions) {
     OpenLogs: () => null,
     PreviousCrash: () => options.crashedAt ?? '',
     CancelConnect: () => null,
+    // The columns of GOODS after an alias, and nothing elsewhere.
+    Complete: (_conn: string, text: string, offset: number) => {
+      const word = /\.(\w*)$/.exec(text.slice(0, offset))?.[1];
+      const items = ['ID', 'NAME', 'PRICE', 'PLACE'].map((label) => ({
+        label,
+        kind: 'field',
+        detail: 'GOODS',
+        insert: label,
+        snippet: false,
+      }));
+      return word === undefined
+        ? { from: 0, items: [], loading: false }
+        : { from: offset - word.length, items, loading: false };
+    },
     BlobImage: () => 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
     PickBlobFile: () => ({ token: 'f1', name: 'logo.png', size: 2048 }),
     Cancel: () => {

@@ -266,7 +266,6 @@ export function installBackend(options: BackendOptions) {
       return null;
     },
     Explorer: () => explorer,
-    Complete: () => ({ from: 0, items: [], loading: false }),
     // Only a FROM gets a line of its own.
     FormatSQL: (text: string) => {
       const out = text.replace(/ from /g, '\nfrom ');
