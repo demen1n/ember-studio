@@ -94,6 +94,7 @@ and a profile can require it.
 | Ctrl+P, Ctrl+Shift+P | Jump to an object, command palette |
 | Alt+G, Ctrl+G | Go to a line by its number |
 | Alt+Shift+F | Format the queries of the text or of the selection |
+| Ctrl+Space, then Shift+↓, Shift+↑ | Mark several columns in the completion list; Enter inserts them all |
 | Alt+←, Alt+→ | Back and forward over the tabs and objects shown before |
 | Ctrl+Shift+F | Search in metadata |
 | Ctrl+T, Ctrl+W | New query tab, close the tab |

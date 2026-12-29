@@ -205,3 +205,12 @@
   margin: var(--s-4) 0 0;
   white-space: pre-wrap;
 }
+
+/* columns marked in the completion list, see pickColumns.ts */
+.monaco-editor .suggest-widget .monaco-list-row.column-marked:not(.focused) {
+  background: var(--selected);
+}
+
+.monaco-editor .suggest-widget .monaco-list-row.column-marked {
+  box-shadow: inset 3px 0 0 var(--accent);
+}

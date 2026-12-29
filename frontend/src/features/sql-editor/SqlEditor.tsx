@@ -7,6 +7,7 @@ import { addFormatAction } from './formatAction';
 import { addGotoLineAction } from './gotoLine';
 import { changeCase } from './letterCase';
 import { joinLines, splitIndent, splitList } from './lists';
+import { addColumnPicker } from './pickColumns';
 import { bindModel, definitionAt } from './providers';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
@@ -123,6 +124,7 @@ export function SqlEditor(props: SqlEditorProps) {
         addCaseActions(ed);
         addFormatAction(ed);
         addGotoLineAction(ed);
+        addColumnPicker(ed);
         const model = ed.getModel();
         if (model && connId) {
           const unbindModel = bindModel(model, connId);
