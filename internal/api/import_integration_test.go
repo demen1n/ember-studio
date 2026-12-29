@@ -220,3 +220,52 @@ func TestImportPasteAndClear(t *testing.T) {
 	_, err = app.Rollback(conn.ID, "check")
 	require.NoError(t, err)
 }
+
+// TestImportTriggerFillsNotNull: NOT NULL is checked after the BEFORE
+// triggers, so a field they fill may be skipped or empty in the file.
+func TestImportTriggerFillsNotNull(t *testing.T) {
+	t.Parallel()
+	app, conn := connectCharset(t, "UTF8")
+	ui := &recordUI{}
+	app.ui = ui
+	t.Cleanup(app.removePastes)
+	for _, sql := range []string{
+		"create table duty (pos integer not null, law varchar(20))",
+		"commit",
+		`create trigger duty_bi for duty before insert as
+begin
+  if (new.pos is null) then select coalesce(max(pos), 0) + 1 from duty into new.pos;
+end`,
+		"commit",
+	} {
+		res, err := app.Execute(conn.ID, "ddl", sql, nil)
+		require.NoError(t, err)
+		require.Nil(t, res.Error, sql)
+	}
+	target, err := app.ImportTarget(conn.ID, "DUTY")
+	require.NoError(t, err)
+	assert.True(t, target.Fields[0].Triggered)
+
+	ui.clip = "Номер\tЗакон\r\n\tА\r\n\tБ\r\n"
+	file, err := app.PasteImport()
+	require.NoError(t, err)
+	law := importer.FieldMap{Field: "LAW", Source: importer.FromColumn, Column: 1}
+	job := importer.Job{Table: "DUTY", EmptyNull: true, Map: []importer.FieldMap{{Field: "POS", Source: importer.FromSkip}, law}}
+	done := runImport(t, app, ui, conn.ID, "skipped", file, job)
+	assert.Empty(t, done.Error)
+	assert.Equal(t, 2, done.Committed)
+
+	job.Map = []importer.FieldMap{{Field: "POS", Source: importer.FromColumn, Column: 0}, law}
+	done = runImport(t, app, ui, conn.ID, "empty", file, job)
+	assert.Empty(t, done.Error)
+	assert.Equal(t, 2, done.Committed)
+
+	res, err := app.Execute(conn.ID, "check", "select min(pos), max(pos), count(distinct pos) from duty", nil)
+	require.NoError(t, err)
+	require.Nil(t, res.Error)
+	assert.EqualValues(t, 1, res.Result.Rows[0][0])
+	assert.EqualValues(t, 4, res.Result.Rows[0][1])
+	assert.EqualValues(t, 4, res.Result.Rows[0][2])
+	_, err = app.Rollback(conn.ID, "check")
+	require.NoError(t, err)
+}

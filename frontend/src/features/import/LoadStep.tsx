@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { MapNotes } from './MapNotes';
 import type { LoadOptions } from './model';
 
 interface LoadStepProps {
@@ -8,14 +9,16 @@ interface LoadStepProps {
   sql: string;
   prod: boolean;
   table: string;
-  blocked: boolean;
+  warnings: string[]; // of the mapping, they block the load
+  hints: string[];
   onChange: (o: LoadOptions) => void;
   onStart: (dryRun: boolean) => void;
 }
 
 // LoadStep sets how rows are loaded and starts the load.
 export function LoadStep(props: LoadStepProps) {
-  const { options: o, mapped, sql, prod, table, blocked, onChange, onStart } = props;
+  const { options: o, mapped, sql, prod, table, warnings, hints, onChange, onStart } = props;
+  const blocked = warnings.length > 0 || sql === '';
   const [confirming, setConfirming] = useState(false);
   const set = (patch: Partial<LoadOptions>) => {
     onChange({ ...o, ...patch });
@@ -136,6 +139,7 @@ export function LoadStep(props: LoadStepProps) {
         </label>
       </div>
       <pre className="te-script">{sql}</pre>
+      <MapNotes warnings={warnings} hints={hints} />
       {confirming ? (
         <div className="warn-banner import-confirm">
           {o.clear && `Все строки таблицы ${table} будут удалены перед загрузкой. `}

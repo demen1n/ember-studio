@@ -3,7 +3,7 @@ import { Tabs } from '../../shared/Tabs';
 import { FileStep } from './FileStep';
 import { LoadStep } from './LoadStep';
 import { MapStep } from './MapStep';
-import { mapWarnings, type Step, stepTitles } from './model';
+import { mapHints, mapWarnings, type Step, stepTitles } from './model';
 import { RunView } from './RunView';
 import { useImport } from './useImport';
 
@@ -27,7 +27,6 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
     map: !!target && !!preview && preview.columns.length > 0,
     load: !!target && !!preview && w.map.length > 0,
   };
-  const warnings = target ? mapWarnings(target.fields, w.map) : [];
   const mapped = w.map.filter((m) => m.source !== 'skip').map((m) => m.field);
   const next = steps[steps.indexOf(w.step) + 1];
 
@@ -101,7 +100,8 @@ export function ImportWizard({ connId, table, prod, onDirty }: ImportWizardProps
                 sql={w.sql}
                 prod={prod}
                 table={table}
-                blocked={warnings.length > 0 || w.sql === ''}
+                warnings={target ? mapWarnings(target.fields, w.map) : []}
+                hints={target ? mapHints(target.fields, w.map) : []}
                 onChange={w.setOptions}
                 onStart={w.start}
               />

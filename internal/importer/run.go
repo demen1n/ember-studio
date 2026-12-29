@@ -160,7 +160,8 @@ func statement(job Job, columns int, castZoned bool) (string, []param, error) {
 // source gives the SQL of a field value: "?" with its parameter, NEXT
 // VALUE FOR a sequence, or "" for a skipped field.
 func source(m FieldMap, f Field, job Job, columns int) (string, *param, error) {
-	p := param{field: f.Type, name: f.Name, column: -1, notNull: f.NotNull}
+	// The server checks NOT NULL after the BEFORE triggers.
+	p := param{field: f.Type, name: f.Name, column: -1, notNull: f.NotNull && !f.Triggered}
 	switch m.Source {
 	case FromSkip, "":
 		return "", nil, nil

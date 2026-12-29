@@ -1,5 +1,6 @@
 import type { importer } from '../../wailsjs/go/models';
-import { type FieldMap, mapWarnings } from './model';
+import { MapNotes } from './MapNotes';
+import { type FieldMap, mapHints, mapWarnings } from './model';
 
 interface MapStepProps {
   fields: importer.Field[];
@@ -42,7 +43,6 @@ export function MapStep(props: MapStepProps) {
     }
     set(field, patch);
   };
-  const warnings = mapWarnings(fields, map);
 
   return (
     <div className="te-columns">
@@ -69,13 +69,7 @@ export function MapStep(props: MapStepProps) {
         )}
         <span className="muted">Столбцов в файле: {columns.length}</span>
       </div>
-      {warnings.length > 0 && (
-        <div className="warn-banner">
-          {warnings.map((w) => (
-            <div key={w}>{w}</div>
-          ))}
-        </div>
-      )}
+      <MapNotes warnings={mapWarnings(fields, map)} hints={mapHints(fields, map)} />
       <div className="te-scroll">
         <table className="te-grid">
           <thead>

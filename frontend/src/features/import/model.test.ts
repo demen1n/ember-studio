@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { importer } from '../../wailsjs/go/models';
-import { buildJob, defaultOptions, type FieldMap, formatMs, mapWarnings } from './model';
+import { buildJob, defaultOptions, type FieldMap, formatMs, mapHints, mapWarnings } from './model';
 
 const field = (name: string, patch: Partial<importer.Field> = {}) =>
   importer.Field.createFrom({ name, notNull: false, generated: false, ...patch });
@@ -29,11 +29,37 @@ describe('mapWarnings', () => {
       [map('A', 'skip'), map('B', 'column')],
       [],
     ],
+    [
+      'a trigger may fill it',
+      [field('A', { notNull: true, triggered: true })],
+      [map('A', 'skip'), map('B', 'column')],
+      [],
+    ],
     ['no generator', [field('A')], [map('A', 'generator')], ['A: не выбран генератор']],
     ['generator', [field('A')], [map('A', 'generator', { generator: 'G' })], []],
     ['all skipped', [field('A')], [map('A', 'skip')], ['не выбрано ни одного поля']],
   ])('%s', (_, fields, maps, want) => {
     expect(mapWarnings(fields, maps)).toEqual(want);
+  });
+});
+
+describe('mapHints', () => {
+  const pos = field('POS', { notNull: true, triggered: true });
+  const hint = ['POS: NOT NULL без значения, его должен подставить триггер BEFORE INSERT'];
+  test.each<[string, importer.Field[], FieldMap[], string[]]>([
+    ['skipped', [pos], [map('POS', 'skip')], hint],
+    ['without a mapping', [pos], [], hint],
+    ['mapped', [pos], [map('POS', 'column')], []],
+    ['may be NULL', [field('A', { triggered: true })], [map('A', 'skip')], []],
+    ['no trigger', [field('A', { notNull: true })], [map('A', 'skip')], []],
+    [
+      'a default',
+      [field('A', { notNull: true, generated: true, triggered: true })],
+      [map('A', 'skip')],
+      [],
+    ],
+  ])('%s', (_, fields, maps, want) => {
+    expect(mapHints(fields, maps)).toEqual(want);
   });
 });
 

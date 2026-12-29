@@ -96,6 +96,48 @@ export function installJobs(options: BackendOptions) {
     };
   };
   window.e2eJobs = {
+    // A pasted range without the ID that the table needs.
+    ImportTarget: (_conn: string, name: string) => ({
+      table: name,
+      fields: ['ID', 'NAME'].map((f) => ({
+        name: f,
+        type: f === 'ID' ? 'INTEGER' : 'VARCHAR(80)',
+        notNull: f === 'ID',
+        generated: false,
+        triggered: !!options.triggered,
+        readOnly: false,
+      })),
+      key: ['ID'],
+      generators: ['G_ID'],
+    }),
+    PasteImport: () => ({
+      path: 'paste',
+      label: 'буфер обмена',
+      format: 'csv',
+      encoding: 'UTF-8',
+      delimiter: '\\t',
+      quote: true,
+      header: true,
+      sheet: '',
+      headerRow: 1,
+    }),
+    PreviewImport: () => ({
+      columns: ['NAME'],
+      rows: [['Шплинт']],
+      encoding: 'UTF-8',
+      sheets: [],
+      problem: '',
+      lines: [],
+      bounds: [],
+    }),
+    AutoMapImport: () => [
+      { field: 'ID', source: 'skip', column: 0, value: '', generator: '' },
+      { field: 'NAME', source: 'column', column: 0, value: '', generator: '' },
+    ],
+    ImportSQL: () => 'INSERT INTO GOODS (NAME) VALUES (?)',
+    StartImport: () => null,
+    CancelImport: () => null,
+    ForgetImport: () => null,
     PlanDebug: (text: string) => {
       const block = text.startsWith('execute block');
       return {
