@@ -2,6 +2,8 @@ module github.com/demen1n/ember-studio
 
 go 1.26.0
 
+toolchain go1.26.12
+
 require (
 	github.com/d1n-go/dbf v1.5.1
 	github.com/nakagami/firebirdsql v0.9.24
