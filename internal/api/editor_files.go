@@ -77,3 +77,8 @@ func (a *App) SaveBlob(connID, docID string, row, col int) (string, error) {
 func (a *App) History(profileID, q string) ([]config.HistoryEntry, error) {
 	return a.history.Search(profileID, q, 200)
 }
+
+// ClearHistory forgets the statements of a profile.
+func (a *App) ClearHistory(profileID string) error {
+	return a.history.Clear(profileID)
+}

@@ -58,6 +58,10 @@ export function CheckRoutine(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CheckRoutine'](arg1, arg2, arg3, arg4);
 }
 
+export function ClearHistory(arg1) {
+  return window['go']['api']['App']['ClearHistory'](arg1);
+}
+
 export function CloseDoc(arg1, arg2, arg3) {
   return window['go']['api']['App']['CloseDoc'](arg1, arg2, arg3);
 }

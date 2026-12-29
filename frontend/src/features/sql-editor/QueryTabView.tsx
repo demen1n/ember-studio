@@ -19,7 +19,13 @@ import { SqlToolbar } from './SqlToolbar';
 import { usePlan } from './usePlan';
 import { useRunKeys } from './useRunKeys';
 import { summarize } from './summary';
-import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './useSqlRunner';
+import {
+  useSqlRunner,
+  type AskParams,
+  type ConfirmEnd,
+  type ParamValues,
+  type TxView,
+} from './useSqlRunner';
 import type { OpenObject } from '../workspace/goto';
 
 interface QueryTabViewProps {
@@ -77,7 +83,8 @@ export function QueryTabView({
   const root = useRef<HTMLDivElement>(null);
   const editor = useRef<CodeEditor>(undefined);
   const [ask, setAsk] = useState<ParamsRequest>();
-  const [ending, setEnding] = useState<'commit' | 'rollback'>(); // asks to confirm
+  // asks to confirm the end of the transaction
+  const [ending, setEnding] = useState<{ commit: boolean; answer: (yes: boolean) => void }>();
   const [runs, setRuns] = useState(0);
   const docId = `${editorId}/${qtab.id}`;
   const reportTx = useCallback(
@@ -164,6 +171,25 @@ export function QueryTabView({
     [],
   );
 
+  // confirmEnd asks when there are changes to commit or lose: for the buttons,
+  // the keys and a COMMIT typed in the text.
+  const { dirty } = tx;
+  const confirmEnd = useCallback<ConfirmEnd>(
+    (commit) =>
+      dirty
+        ? new Promise((resolve) => {
+            setEnding({
+              commit,
+              answer: (yes) => {
+                setEnding(undefined);
+                resolve(yes);
+              },
+            });
+          })
+        : Promise.resolve(true),
+    [dirty],
+  );
+
   const { run: runWith } = runner;
   const run = useCallback(
     (ed: CodeEditor | undefined = editor.current) => {
@@ -174,11 +200,11 @@ export function QueryTabView({
         ownTab.current = false;
         setTab('result');
       }
-      void runWith(ed, askParams).finally(() => {
+      void runWith(ed, askParams, confirmEnd).finally(() => {
         setRuns((n) => n + 1);
       });
     },
-    [runWith, askParams, busy],
+    [runWith, askParams, confirmEnd, busy],
   );
 
   const { atCursor } = plan;
@@ -222,11 +248,9 @@ export function QueryTabView({
     runner.result !== undefined && runner.result.columns.length > 0 && !runner.error;
   const summary = runner.result && summarize(runner.result, runner.analysis);
 
-  // endTx asks first when there are changes to commit or lose.
   const endTx = (commit: boolean) => {
     if (!tx.active || busy || ending) return;
-    if (tx.dirty) setEnding(commit ? 'commit' : 'rollback');
-    else void runner.endTx(commit);
+    void confirmEnd(commit).then((yes) => (yes ? runner.endTx(commit) : undefined));
   };
 
   const dialog = ask !== undefined || script.confirm !== undefined || ending !== undefined;
@@ -357,14 +381,13 @@ export function QueryTabView({
       )}
       {ending && (
         <EndTxDialog
-          commit={ending === 'commit'}
+          commit={ending.commit}
           prod={prod}
           onConfirm={() => {
-            setEnding(undefined);
-            void runner.endTx(ending === 'commit');
+            ending.answer(true);
           }}
           onCancel={() => {
-            setEnding(undefined);
+            ending.answer(false);
           }}
         />
       )}

@@ -32,6 +32,16 @@ func TestPlanRun(t *testing.T) {
 	assert.NotEmpty(t, p.Error)
 }
 
+func TestPlanRunEndsTx(t *testing.T) {
+	t.Parallel()
+	app := newTestApp(t)
+	for text, want := range map[string]string{
+		"commit": "commit", "rollback work;": "rollback", "select 1 from t": "", "rollback to savepoint s": "",
+	} {
+		assert.Equal(t, want, app.PlanRun(text, 1, 1, 1).EndsTx, text)
+	}
+}
+
 func TestSQLErrorOffset(t *testing.T) {
 	t.Parallel()
 	// Non-server errors have no position.
