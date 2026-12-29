@@ -34,7 +34,7 @@ export function useGoto(
       if (!('member' in goto)) {
         const ed = eds[goto.part];
         setTab(goto.part);
-        if (ed) revealHit(ed, goto);
+        if (ed) revealHit(ed, goto, () => stopped);
         return;
       }
       showMember(eds, goto, setTab, () => stopped).then(
@@ -73,27 +73,31 @@ async function showMember(
     model.getPositionAt(at.start),
     model.getPositionAt(at.end),
   );
-  // Once the part is on the screen: a hidden editor takes no focus.
-  requestAnimationFrame(() => {
-    reveal(ed, range);
-  });
+  reveal(ed, range, stopped);
   return true;
 }
 
 // revealHit selects a hit in the editor. The source of the hit ends the
 // editor text: its line n is n + editor lines - source lines.
-function revealHit(ed: CodeEditor, g: Place) {
+function revealHit(ed: CodeEditor, g: Place, stopped: () => boolean) {
   const model = ed.getModel();
   if (!model) return;
   const line = Math.min(model.getLineCount(), Math.max(1, model.getLineCount() - g.lines + g.line));
-  requestAnimationFrame(() => {
-    reveal(ed, new monaco.Range(line, g.column, line, g.column + g.length));
-  });
+  reveal(ed, new monaco.Range(line, g.column, line, g.column + g.length), stopped);
 }
 
-function reveal(ed: CodeEditor, range: monaco.Range) {
-  if (!ed.getModel()) return; // closed meanwhile
-  ed.setSelection(range);
-  ed.revealRangeInCenter(range);
-  ed.focus();
+// reveal waits until the part is on the screen: a hidden editor has no size
+// and takes no focus, and React may need more than a frame to show it.
+function reveal(ed: CodeEditor, range: monaco.Range, stopped: () => boolean, tries = 60) {
+  requestAnimationFrame(() => {
+    if (stopped() || !ed.getModel()) return; // closed meanwhile
+    if (!ed.getDomNode()?.offsetParent) {
+      if (tries > 0) reveal(ed, range, stopped, tries - 1);
+      return;
+    }
+    ed.layout();
+    ed.setSelection(range);
+    ed.revealRangeInCenter(range);
+    ed.focus();
+  });
 }
