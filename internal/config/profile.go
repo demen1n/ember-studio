@@ -42,7 +42,9 @@ type Profile struct {
 	Charset  string `json:"charset"`
 	Env      Env    `json:"env"`
 	ReadOnly bool   `json:"readOnly,omitempty"`
-	Tx       Tx     `json:"tx,omitzero"`
+	// RequireCrypt refuses a server that does not encrypt the connection.
+	RequireCrypt bool `json:"requireCrypt,omitempty"`
+	Tx           Tx   `json:"tx,omitzero"`
 }
 
 // Isolation levels of data transactions; the empty one is read committed.

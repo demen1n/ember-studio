@@ -59,7 +59,7 @@ export function StatusBar(p: StatusBarProps) {
   const [sideOpen, setSideOpen] = useStoredFlag('explorer', true);
   const env = active && asEnv(active.env);
   const info = active
-    ? `Firebird ${active.server.version} · ODS ${active.server.ods} · ${active.server.charset} · ${active.txMode}`
+    ? `Firebird ${active.server.version} · ODS ${active.server.ods} · ${active.server.charset} · ${active.txMode}${active.server.cipher && ` · шифрование ${active.server.cipher}`}`
     : '';
   const open = (el: Element, items: MenuItem[]) => {
     setMenu({ ...menuAt(el), items });
@@ -132,6 +132,14 @@ export function StatusBar(p: StatusBarProps) {
         <span className="app-status-prod">каждое изменение требует подтверждения</span>
       )}
       {active?.readOnly && <span>только чтение</span>}
+      {active && !active.server.cipher && (
+        <span
+          className="app-status-plain"
+          title="Запросы и данные идут по сети открытым текстом: сервер не предложил шифрование. Запретить такое можно в настройках подключения"
+        >
+          без шифрования
+        </span>
+      )}
       {active && (
         <span className="app-status-info" title="Сервер, кодировка базы и транзакции SQL-вкладок">
           {info}

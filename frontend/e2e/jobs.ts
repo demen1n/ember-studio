@@ -110,6 +110,11 @@ export function installJobs(options: BackendOptions) {
     };
   };
   window.e2eJobs = {
+    HoldClose: () => null,
+    Quit: () => null,
+    Hover: () => '',
+    DeleteProfile: () => null,
+    TestConnection: () => ({ version: '5.0.3', ods: '13.1', charset: 'UTF8', cipher: 'ChaCha64' }),
     History: () => history,
     ClearHistory: () => {
       history = [];

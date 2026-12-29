@@ -32,10 +32,10 @@ test-int:
 		EMBER_TEST_SERVERS=fb5=localhost:3050 EMBER_TEST_DBDIR=$(TEST_DBDIR) $(SPEED_TESTS) || status=1; \
 		FB_HOME=$(FB_HOME) scripts/fb-local.sh stop; rm -rf $(TEST_DBDIR); exit $$status
 
-## test-int-docker: the full stand (FB 5.0, 4.0, 3.0) from docker-compose.test.yml
+## test-int-docker: the full stand (FB 5.0, 4.0, 3.0 and one without encryption) from docker-compose.test.yml
 test-int-docker:
 	$(COMPOSE) up -d --wait
-	go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; \
+	EMBER_TEST_PLAIN_SERVER=localhost:3056 go test -race -tags '$(call tagList,integration $(TAGS))' -count=1 $(PKGS) ; status=$$?; \
 		$(SPEED_TESTS) || status=1; $(COMPOSE) down -v; exit $$status
 
 lint:

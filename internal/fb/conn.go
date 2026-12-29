@@ -14,6 +14,7 @@ type ServerInfo struct {
 	Version Version
 	ODS     string // on-disk structure, e.g. "13.1"
 	Charset string // default charset of the database
+	Cipher  string // of the connection, e.g. ChaCha64; empty when it is not encrypted
 }
 
 // defaultCharset is what the driver uses when the DSN names no charset.
@@ -58,6 +59,10 @@ func Open(ctx context.Context, p Params) (*Conn, error) {
 
 	info, err := c.loadInfo(ctx)
 	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	if info.Cipher, err = c.cipher(ctx); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -201,6 +206,25 @@ func (c *Conn) Shutdown(ctx context.Context) (dropped int, err error) {
 		return dropped, nil
 	}
 	return 0, fmt.Errorf("close %s: %w", c.target, err)
+}
+
+// cipher tells what the driver has agreed on with the server. The other
+// connections of the pool go to the same server with the same settings.
+func (c *Conn) cipher(ctx context.Context) (name string, err error) {
+	conn, err := c.db.Conn(ctx)
+	if err != nil {
+		return "", fmt.Errorf("encryption of %s: %w", c.target, err)
+	}
+	defer conn.Close() //nolint:errcheck // back to the pool
+	err = conn.Raw(func(dc any) error {
+		w, ok := dc.(interface{ WireCipher() string })
+		if !ok {
+			return fmt.Errorf("encryption of %s: %T does not tell", c.target, dc)
+		}
+		name = w.WireCipher()
+		return nil
+	})
+	return name, err
 }
 
 const infoQuery = `select rdb$get_context('SYSTEM', 'ENGINE_VERSION'),

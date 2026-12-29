@@ -266,6 +266,7 @@ export namespace api {
 	    version: string;
 	    ods: string;
 	    charset: string;
+	    cipher: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ServerInfo(source);
@@ -276,6 +277,7 @@ export namespace api {
 	        this.version = source["version"];
 	        this.ods = source["ods"];
 	        this.charset = source["charset"];
+	        this.cipher = source["cipher"];
 	    }
 	}
 	export class Connection {
@@ -1396,6 +1398,7 @@ export namespace api {
 	    charset: string;
 	    env: string;
 	    readOnly: boolean;
+	    requireCrypt: boolean;
 	    tx: config.Tx;
 	    hasPassword: boolean;
 	
@@ -1415,6 +1418,7 @@ export namespace api {
 	        this.charset = source["charset"];
 	        this.env = source["env"];
 	        this.readOnly = source["readOnly"];
+	        this.requireCrypt = source["requireCrypt"];
 	        this.tx = this.convertValues(source["tx"], config.Tx);
 	        this.hasPassword = source["hasPassword"];
 	    }
@@ -1448,6 +1452,7 @@ export namespace api {
 	    charset: string;
 	    env: string;
 	    readOnly: boolean;
+	    requireCrypt: boolean;
 	    tx: config.Tx;
 	    hasPassword: boolean;
 	    password: string;
@@ -1468,6 +1473,7 @@ export namespace api {
 	        this.charset = source["charset"];
 	        this.env = source["env"];
 	        this.readOnly = source["readOnly"];
+	        this.requireCrypt = source["requireCrypt"];
 	        this.tx = this.convertValues(source["tx"], config.Tx);
 	        this.hasPassword = source["hasPassword"];
 	        this.password = source["password"];

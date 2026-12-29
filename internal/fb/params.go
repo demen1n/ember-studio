@@ -19,6 +19,9 @@ type Params struct {
 	Charset  string // connection charset, e.g. UTF8 or WIN1251
 	PageSize int    // of a database to create; 0 for the default of the server
 	ReadOnly bool   // every transaction is started READ ONLY
+	// RequireCrypt refuses a server that does not encrypt the connection.
+	// Without it the driver encrypts only when the server can.
+	RequireCrypt bool
 	// Tx are the settings of data transactions: editor tabs, data loads
 	// and saves.
 	Tx TxMode
@@ -55,6 +58,7 @@ func (p Params) LogValue() slog.Value {
 		slog.String("role", p.Role),
 		slog.String("charset", p.Charset),
 		slog.Bool("readOnly", p.ReadOnly),
+		slog.Bool("requireCrypt", p.RequireCrypt),
 		slog.String("tx", p.Tx.String()),
 		slog.Duration("ddlLockTimeout", p.DDLLockTimeout),
 	)
@@ -70,6 +74,10 @@ func (p Params) dsn() string {
 	}
 	if p.Role != "" {
 		q.Set("role", p.Role)
+	}
+
+	if p.RequireCrypt {
+		q.Set("wire_crypt", "required")
 	}
 
 	// A canceled statement leaves its transaction when the server answers.

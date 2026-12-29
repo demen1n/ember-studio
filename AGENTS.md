@@ -17,7 +17,7 @@
 | `make e2e` | сквозные сценарии интерфейса: собранный фронтенд в Chromium с макетом бэкенда (`frontend/e2e`), без базы; CI гоняет их вместе с `make check` |
 | `make test` | юнит-тесты без базы |
 | `make test-int` | поднимает локальный Firebird 5 из `$FB_HOME` (по умолчанию `~/fb5`, порт 3050), гоняет тесты с тегом `integration`, гасит сервер и удаляет тестовые базы |
-| `make test-int-docker` | то же на полном стенде `docker-compose.test.yml`: FB 5.0 :3055, 4.0 :3054, 3.0 :3053 |
+| `make test-int-docker` | то же на полном стенде `docker-compose.test.yml`: FB 5.0 :3055, 4.0 :3054, 3.0 :3053, 5.0 без шифрования :3056 |
 | `make build` / `make build-windows` | сборка через Wails (`windows/amd64` — целевая платформа) |
 | `make dev` | `wails dev` |
 | `make notices` | пересобрать `THIRD_PARTY_NOTICES.txt` (лицензии Go-модулей и npm-пакетов из бинаря); CI проверяет, что он актуален — после смены зависимостей перегенерировать и закоммитить |
@@ -28,7 +28,7 @@ CI (`.github/workflows/ci.yml`) на каждый push в `main` и PR гоня�
 
 Go-пакеты перечисляются явно (`PKGS` в Makefile): `./...` цепляет Go-файлы из `frontend/node_modules`.
 
-Интеграционные тесты читают стенд из окружения: `EMBER_TEST_SERVERS` (`fb5=localhost:3050,...`, цифра в имени — ожидаемая major-версия), `EMBER_TEST_PASSWORD`, `EMBER_TEST_DBDIR`. `EMBER_PSQL_CORPUS` — папка со скриптами `.sql`: `TestCorpus` сверяет на них разбор PSQL с сервером.
+Интеграционные тесты читают стенд из окружения: `EMBER_TEST_SERVERS` (`fb5=localhost:3050,...`, цифра в имени — ожидаемая major-версия), `EMBER_TEST_PASSWORD`, `EMBER_TEST_DBDIR`, `EMBER_TEST_PLAIN_SERVER` (сервер с `WireCrypt = Disabled`; без него его тест пропускается). `EMBER_PSQL_CORPUS` — папка со скриптами `.sql`: `TestCorpus` сверяет на них разбор PSQL с сервером.
 
 ## Архитектура
 
