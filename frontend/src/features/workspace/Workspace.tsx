@@ -62,6 +62,7 @@ interface WorkspaceProps {
   onSnippets: () => void;
   onSettings: () => void;
   onLogs: () => void;
+  onAbout: () => void;
   onTabState: (connId: string, lost: LostTab[]) => void;
 }
 
@@ -386,6 +387,7 @@ export function Workspace(props: WorkspaceProps) {
                 snippets: props.onSnippets,
                 settings: props.onSettings,
                 logs: props.onLogs,
+                about: props.onAbout,
                 statistics: () => {
                   actions.statistics('index', '');
                 },

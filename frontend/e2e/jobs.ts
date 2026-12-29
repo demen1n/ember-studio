@@ -1,7 +1,7 @@
 import type { BackendOptions } from './backend';
 
 // installJobs adds to the mock backend what runs for some time and reports,
-// changes of tables and exports, and the procedure P_RECALC, the view V_GOODS and the cards of small objects. Like installBackend it runs in the page and uses nothing from outside.
+// changes of tables and exports, the dialog about the program, and the procedure P_RECALC, the view V_GOODS and the cards of small objects. Like installBackend it runs in the page and uses nothing from outside.
 export function installJobs(options: BackendOptions) {
   let runs = 0;
   let history = [{ sql: 'select 1 from old', time: '2026-01-01T00:00:00Z', elapsedMs: 1, rows: 1 }];
@@ -311,6 +311,23 @@ export function installJobs(options: BackendOptions) {
       uses: [],
       usedBy: [{ kind: 'procedure', name: 'P_RECALC', fields: ['ID', 'PRICE'], known: true }],
     }),
+    About: () => ({
+      version: 'v0.13.0',
+      system: {
+        os: 'Windows 11 (10.0.26100)',
+        arch: 'amd64',
+        go: 'go1.27',
+        webView: '143.0.3650.96',
+      },
+    }),
+    CheckUpdate: () => ({
+      latest: options.latest ?? 'v0.13.0',
+      newer: options.latest !== undefined,
+      known: true,
+    }),
+    OpenPage: () => null,
+    OpenLogs: () => null,
+    PreviousCrash: () => options.crashedAt ?? '',
     CancelConnect: () => null,
     BlobImage: () => 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
     PickBlobFile: () => ({ token: 'f1', name: 'logo.png', size: 2048 }),

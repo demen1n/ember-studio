@@ -3,6 +3,7 @@ package main
 
 import (
 	"embed"
+	stdlog "log"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"github.com/demen1n/ember-studio/internal/api"
 	"github.com/demen1n/ember-studio/internal/config"
@@ -23,6 +25,7 @@ var assets embed.FS
 func main() {
 	if err := run(); err != nil {
 		slog.Error("ember-studio", "err", err)
+		showFailure(err.Error())
 		os.Exit(1)
 	}
 }
@@ -44,7 +47,10 @@ func run() error {
 	if migrated || migrateErr != nil {
 		log.Info("legacy config dir", "moved", migrated, "failed", migrateErr != nil) // the error holds user paths
 	}
-	if err := diag.CatchCrashes(logDir, log); err != nil {
+	stdlog.SetFlags(0)
+	stdlog.SetOutput(&fatalLog{log: log, fail: failWindow(logDir)})
+	crashed, err := diag.CatchCrashes(logDir, log)
+	if err != nil {
 		log.Warn("crash file", "failed", true) // the error holds user paths
 	}
 	profiles, profilesErr := config.Open(path)
@@ -59,10 +65,11 @@ func run() error {
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
 		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
 		LogDir:    logDir,
+		Crashed:   crashed,
 	}, log)
 
 	allowForeground()
-	return wails.Run(&options.App{
+	if err := wails.Run(&options.App{
 		Title:     "Ember Studio",
 		Width:     1280,
 		Height:    800,
@@ -80,5 +87,13 @@ func run() error {
 		OnShutdown:               app.Shutdown,
 		Bind:                     []any{app},
 		Logger:                   api.NewWailsLogger(app),
-	})
+		Windows: &windows.Options{
+			Messages:             webviewMessages(),
+			IsZoomControlEnabled: true, // as without these options
+		},
+	}); err != nil {
+		log.Error("run", "failed", true) // the error may hold user paths
+		return err
+	}
+	return nil
 }

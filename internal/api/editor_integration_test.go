@@ -46,6 +46,8 @@ func (u *recordUI) Quit() {}
 
 func (u *recordUI) Raise() {}
 
+func (*recordUI) OpenURL(string) {}
+
 func (u *recordUI) ClipboardText() (string, error) { return u.clip, nil }
 
 func (u *recordUI) seen() []string {

@@ -122,8 +122,10 @@ Download the build for your system from
 [Releases](https://github.com/demen1n/ember-studio/releases).
 
 - **Windows 10/11 x64:** the installer, or the zip with a portable
-  `ember-studio.exe`. The builds are not signed yet, so SmartScreen may ask
-  for confirmation: *More info → Run anyway*. The program needs WebView2,
+  `ember-studio.exe`. The builds are not signed, so Windows does not know the
+  publisher and SmartScreen warns on the first start: *More info → Run
+  anyway*. Download only from the Releases page; to be sure of a file, compare
+  the output of `Get-FileHash <file>` with `SHA256SUMS` there. The program needs WebView2,
   which Windows 11 has. The installer downloads it when it is missing; without
   internet access run the *Evergreen Standalone Installer* from
   [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) first.
@@ -136,6 +138,38 @@ Download the build for your system from
 Settings, history and logs live in the user config folder, under
 `ember-studio` (`%AppData%` on Windows, `~/Library/Application Support` on
 macOS, `~/.config` on Linux).
+
+The program goes to the network only to your servers, and to GitHub when you
+press *Проверить новую версию* in the *О программе* dialog.
+
+## Limitations
+
+- The interface is in Russian.
+- Firebird 2.5 and older are not supported, and neither is the embedded mode:
+  a `.fdb` file is opened through a server.
+- No backup and restore, no management of users, no ER diagrams.
+- Windows x64 is the main platform. The builds for macOS and Linux are checked
+  less. There are none for Windows or Linux on ARM.
+- A result takes up to 1 GB of memory, its BLOBs up to 256 MB: what does not
+  fit is read with a query of its own.
+- The history of statements keeps at least the last 5000 of a connection;
+  older ones are removed.
+- The PSQL debugger stops, and says why, at explicit cursors, `WHEN … DO` and
+  a few other constructs.
+
+## Reporting a bug
+
+Open an [issue](https://github.com/demen1n/ember-studio/issues/new/choose), in
+English or Russian. The menu *Ember* at the bottom right has what it needs:
+
+- *О программе…* → *Копировать сведения*: the versions of the program, of the
+  system and of WebView2;
+- *Открыть папку с логами*: `ember-studio.log`, and `crash-….log` after a
+  crash.
+
+The log has no passwords, SQL texts, data, server addresses or database paths.
+A crash file may quote data, so read it first. Issues are public: leave out the
+names of servers and real data.
 
 ## Build from source
 

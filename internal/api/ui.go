@@ -20,6 +20,8 @@ type UI interface {
 	OpenFile(title, pattern string) (string, error)
 	// OpenDir shows a directory in the file manager.
 	OpenDir(path string) error
+	// OpenURL shows a page in the browser of the user.
+	OpenURL(url string)
 	// ClipboardText returns the text in the clipboard.
 	ClipboardText() (string, error)
 	// RejectCall fails a call of the frontend that Wails left unanswered.
@@ -53,6 +55,8 @@ type wailsUI struct{ ctx context.Context }
 func (u wailsUI) Emit(event string, data ...any) {
 	runtime.EventsEmit(u.ctx, event, data...)
 }
+
+func (u wailsUI) OpenURL(url string) { runtime.BrowserOpenURL(u.ctx, url) }
 
 func (u wailsUI) Quit() { runtime.Quit(u.ctx) }
 
@@ -135,6 +139,8 @@ func (noUI) Emit(string, ...any) {}
 func (noUI) Quit() {}
 
 func (noUI) Raise() {}
+
+func (noUI) OpenURL(string) {}
 
 func (noUI) RejectCall(string, string) {}
 

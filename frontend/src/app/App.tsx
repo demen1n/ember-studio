@@ -16,6 +16,8 @@ import { Modal } from '../shared/Modal';
 import { report } from '../shared/report';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SnippetsDialog } from '../features/snippets/SnippetsDialog';
+import { AboutDialog } from '../features/about/AboutDialog';
+import { CrashBanner } from '../features/about/CrashBanner';
 import { QuitDialog } from './QuitDialog';
 import { StatusBar } from './StatusBar';
 import { useQuit } from './useQuit';
@@ -28,6 +30,7 @@ export function App() {
   const [extracting, setExtracting] = useState<api.Connection>();
   const [settings, setSettings] = useState(false);
   const [snippets, setSnippets] = useState(false);
+  const [about, setAbout] = useState(false);
   const quit = useQuit(panel.losses.length > 0);
 
   useEffect(() => {
@@ -48,6 +51,9 @@ export function App() {
   const openSnippets = () => {
     setSettings(false);
     setSnippets(true);
+  };
+  const openAbout = () => {
+    setAbout(true);
   };
   const openLogs = () => {
     OpenLogs().catch((e: unknown) => {
@@ -89,6 +95,7 @@ export function App() {
   return (
     <div className="app">
       {panel.error && <ErrorBanner text={panel.error} onHide={panel.clearError} />}
+      <CrashBanner onLogs={openLogs} />
       <main className="app-main">
         {panel.connections.map((c) => (
           <ErrorBoundary
@@ -117,6 +124,7 @@ export function App() {
                 onSnippets={openSnippets}
                 onSettings={openSettings}
                 onLogs={openLogs}
+                onAbout={openAbout}
                 onTabState={panel.reportTabs}
               />
             )}
@@ -140,6 +148,7 @@ export function App() {
         }}
         onSettings={openSettings}
         onLogs={openLogs}
+        onAbout={openAbout}
       />
 
       {panel.picking && panel.active && (
@@ -169,6 +178,14 @@ export function App() {
           onSnippets={openSnippets}
           onClose={() => {
             setSettings(false);
+          }}
+        />
+      )}
+      {about && (
+        <AboutDialog
+          onLogs={openLogs}
+          onClose={() => {
+            setAbout(false);
           }}
         />
       )}

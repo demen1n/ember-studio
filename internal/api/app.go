@@ -11,6 +11,7 @@ import (
 
 	"github.com/demen1n/ember-studio/internal/config"
 	"github.com/demen1n/ember-studio/internal/diag"
+	"github.com/demen1n/ember-studio/internal/update"
 )
 
 // PasswordStore keeps profile passwords outside the profiles file.
@@ -29,7 +30,8 @@ type Stores struct {
 	Versions  *config.Versions
 	Drafts    *config.Drafts
 	Settings  *config.SettingsFile
-	LogDir    string // where the log files are, for "open logs"
+	LogDir    string    // where the log files are, for "open logs"
+	Crashed   time.Time // when the previous run crashed; zero if it did not
 }
 
 // App holds the state shared by all bound methods.
@@ -45,6 +47,8 @@ type App struct {
 	log       *slog.Logger
 	ops       *diag.Ops
 	logDir    string
+	crashed   time.Time // told to the frontend once
+	updateURL string
 	ui        UI
 
 	mu      sync.Mutex
@@ -74,6 +78,8 @@ func New(st Stores, log *slog.Logger) *App {
 		log:       log,
 		ops:       diag.NewOps(log, nil),
 		logDir:    st.LogDir,
+		crashed:   st.Crashed,
+		updateURL: update.LatestURL,
 		ui:        noUI{},
 		conns:     make(map[string]*session),
 		running:   make(map[string]context.CancelFunc),
