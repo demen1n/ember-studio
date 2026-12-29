@@ -1,0 +1,41 @@
+name: vulnerabilities
+
+# Known vulnerabilities of the dependencies. Apart from ci: a new one is found
+# without a change in the code and must not stop a pull request.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [go.mod, go.sum, frontend/package.json, frontend/package-lock.json, .github/workflows/vulnerabilities.yml]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GOVULNCHECK_VERSION: v1.11.0
+
+jobs:
+  go:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: WebKitGTK headers (the main package links Wails)
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+      # Fails only for what the code calls.
+      - run: go run golang.org/x/vuln/cmd/govulncheck@${{ env.GOVULNCHECK_VERSION }} -tags webkit2_41 . ./internal/...
+
+  npm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+      # Of the build tools too: they make the program.
+      - run: cd frontend && npm audit --audit-level=high
