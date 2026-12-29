@@ -6,6 +6,10 @@ export function AbortDoc(arg1, arg2) {
   return window['go']['api']['App']['AbortDoc'](arg1, arg2);
 }
 
+export function About() {
+  return window['go']['api']['App']['About']();
+}
+
 export function AutoMapImport(arg1, arg2) {
   return window['go']['api']['App']['AutoMapImport'](arg1, arg2);
 }
@@ -56,6 +60,10 @@ export function CancelStatement(arg1, arg2) {
 
 export function CheckRoutine(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['CheckRoutine'](arg1, arg2, arg3, arg4);
+}
+
+export function CheckUpdate() {
+  return window['go']['api']['App']['CheckUpdate']();
 }
 
 export function ClearHistory(arg1) {
@@ -270,6 +278,10 @@ export function OpenLogs() {
   return window['go']['api']['App']['OpenLogs']();
 }
 
+export function OpenPage(arg1) {
+  return window['go']['api']['App']['OpenPage'](arg1);
+}
+
 export function OpenRoutine(arg1, arg2, arg3) {
   return window['go']['api']['App']['OpenRoutine'](arg1, arg2, arg3);
 }
@@ -348,6 +360,10 @@ export function PrepareScript(arg1) {
 
 export function PreviewImport(arg1) {
   return window['go']['api']['App']['PreviewImport'](arg1);
+}
+
+export function PreviousCrash() {
+  return window['go']['api']['App']['PreviousCrash']();
 }
 
 export function ProcedureCall(arg1, arg2) {

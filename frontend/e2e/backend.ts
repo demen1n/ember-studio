@@ -24,6 +24,8 @@ export interface BackendOptions {
   failedAlter?: { steps: boolean };
   // The connection is lost while the server runs a COMMIT.
   commitUnknown?: boolean;
+  crashedAt?: string; // the previous run crashed then
+  latest?: string; // version of the latest release
   triggered?: boolean; // GOODS has a BEFORE INSERT trigger
 }
 
@@ -211,7 +213,7 @@ export function installBackend(options: BackendOptions) {
   const connected = new Map<string, number>(); // connections made, by profile
 
   const backend: Record<string, (...args: never[]) => unknown> = {
-    Version: () => 'e2e',
+    Version: () => 'v0.13.0',
     CountRows: () => ({ rows: 1234567 }),
     ObjectDDL: (_conn: string, _kind: string, name: string) =>
       `CREATE TABLE ${name} (ID INTEGER, PRICE DOM$PRICE)`,

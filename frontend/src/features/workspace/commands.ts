@@ -13,6 +13,7 @@ export interface WorkspaceCommands {
   snippets: () => void;
   settings: () => void;
   logs: () => void;
+  about: () => void;
   statistics: () => void; // of all indices
   showTab: (id: string) => void;
 }
@@ -64,6 +65,7 @@ export function commandEntries(
     c('Сниппеты…', cmd.snippets),
     c('Настройки', cmd.settings),
     c('Открыть папку с логами', cmd.logs),
+    c('О программе, проверить новую версию…', cmd.about),
     ...docs.map((d) => ({
       ...c(
         docTitle(d),

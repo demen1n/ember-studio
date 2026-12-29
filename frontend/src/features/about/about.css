@@ -1,0 +1,32 @@
+/* about */
+
+.about dl {
+  margin: var(--s-4) 0;
+}
+
+.about dl > div {
+  display: flex;
+  gap: var(--s-8);
+}
+
+.about dt {
+  width: calc(var(--px) * 80);
+  color: var(--muted);
+}
+
+.about dd {
+  flex: 1;
+  margin: 0;
+  user-select: text;
+}
+
+.about-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-8);
+}
+
+.about-update {
+  margin-top: var(--s-8);
+  user-select: text;
+}

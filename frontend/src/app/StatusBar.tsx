@@ -29,6 +29,7 @@ interface StatusBarProps {
   onShowTx: (tx: OpenTx) => void;
   onSettings: () => void;
   onLogs: () => void;
+  onAbout: () => void;
 }
 
 interface Menu extends MenuPlace {
@@ -181,10 +182,9 @@ export function StatusBar(p: StatusBarProps) {
             { label: 'Настройки…', onClick: p.onSettings },
             { label: 'Открыть папку с логами', onClick: p.onLogs },
             {
-              label: `Ember Studio ${p.version}`,
-              disabled: true,
+              label: `О программе, версия ${p.version}…`,
               divider: true,
-              onClick: () => undefined,
+              onClick: p.onAbout,
             },
           ]);
         }}

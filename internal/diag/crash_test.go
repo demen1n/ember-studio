@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,7 +19,8 @@ const crashDirEnv = "EMBER_TEST_CRASH_DIR"
 
 func TestCatchCrashes(t *testing.T) {
 	if dir := os.Getenv(crashDirEnv); dir != "" {
-		require.NoError(t, CatchCrashes(dir, slog.New(slog.DiscardHandler)))
+		_, err := CatchCrashes(dir, slog.New(slog.DiscardHandler))
+		require.NoError(t, err)
 		done := make(chan struct{})
 		go func() { panic("fatal in a goroutine") }()
 		<-done
@@ -36,13 +38,17 @@ func TestCatchCrashes(t *testing.T) {
 
 	var buf bytes.Buffer
 	log := slog.New(slog.NewTextHandler(&buf, nil))
-	require.NoError(t, keepCrash(filepath.Join(dir, CrashFile), log))
+	at, err := keepCrash(filepath.Join(dir, CrashFile), log)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now(), at, time.Minute)
 	assert.Contains(t, buf.String(), "the previous run crashed")
 	assert.NotContains(t, buf.String(), "fatal in a goroutine", "the text may hold data")
 	assert.NoFileExists(t, filepath.Join(dir, CrashFile))
 
 	buf.Reset()
-	require.NoError(t, keepCrash(filepath.Join(dir, CrashFile), log))
+	at, err = keepCrash(filepath.Join(dir, CrashFile), log)
+	require.NoError(t, err)
+	assert.Zero(t, at)
 	assert.Empty(t, buf.String(), "a crash is noted once")
 }
 
@@ -57,7 +63,8 @@ func TestKeepCrashDropsOld(t *testing.T) {
 		write(fmt.Sprintf("crash-2020010%d-000000.log", i+1))
 	}
 	write(CrashFile)
-	require.NoError(t, keepCrash(filepath.Join(dir, CrashFile), slog.New(slog.DiscardHandler)))
+	_, err := keepCrash(filepath.Join(dir, CrashFile), slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
 
 	left, err := filepath.Glob(filepath.Join(dir, "crash-*.log"))
 	require.NoError(t, err)
