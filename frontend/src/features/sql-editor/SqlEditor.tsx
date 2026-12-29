@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 
 import { addFormatAction } from './formatAction';
+import { addGotoLineAction } from './gotoLine';
 import { changeCase } from './letterCase';
 import { joinLines, splitIndent, splitList } from './lists';
 import { bindModel, definitionAt } from './providers';
@@ -120,6 +121,7 @@ export function SqlEditor(props: SqlEditorProps) {
         addListActions(ed);
         addCaseActions(ed);
         addFormatAction(ed);
+        addGotoLineAction(ed);
         const model = ed.getModel();
         if (model && connId) {
           const unbindModel = bindModel(model, connId);
