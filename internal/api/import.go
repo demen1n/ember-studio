@@ -2,6 +2,7 @@ package api
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/demen1n/ember-studio/internal/importer"
 	"github.com/demen1n/ember-studio/internal/meta"
@@ -71,8 +72,11 @@ func importTarget(s *meta.Schema, name string) (ImportTarget, error) {
 		return ImportTarget{}, fmt.Errorf("%s: %w", name, ErrNotTable)
 	}
 	out := ImportTarget{Table: t.Name, Fields: make([]importer.Field, 0, len(t.Fields))}
+	triggered := slices.ContainsFunc(s.TableTriggers(t.Name), firesBeforeInsert)
 	for _, f := range t.Fields {
-		out.Fields = append(out.Fields, importField(s, f))
+		field := importField(s, f)
+		field.Triggered = triggered && !field.ReadOnly
+		out.Fields = append(out.Fields, field)
 	}
 	for _, c := range t.Constraints {
 		if c.Kind == meta.PrimaryKey {
@@ -85,6 +89,13 @@ func importTarget(s *meta.Schema, name string) (ImportTarget, error) {
 		}
 	}
 	return out, nil
+}
+
+// firesBeforeInsert tells whether a trigger may fill the fields of a new row.
+// Which ones, only its body knows.
+func firesBeforeInsert(t *meta.Trigger) bool {
+	return !t.Inactive && t.Type.Kind == meta.TriggerDML && t.Type.Phase == "BEFORE" &&
+		slices.Contains(t.Type.Events, "INSERT")
 }
 
 func importField(s *meta.Schema, f *meta.Field) importer.Field {

@@ -2857,6 +2857,7 @@ export namespace importer {
 	    type: string;
 	    notNull: boolean;
 	    generated: boolean;
+	    triggered: boolean;
 	    readOnly: boolean;
 	
 	    static createFrom(source: any = {}) {
@@ -2869,6 +2870,7 @@ export namespace importer {
 	        this.type = source["type"];
 	        this.notNull = source["notNull"];
 	        this.generated = source["generated"];
+	        this.triggered = source["triggered"];
 	        this.readOnly = source["readOnly"];
 	    }
 	}

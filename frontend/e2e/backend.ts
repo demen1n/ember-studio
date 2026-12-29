@@ -24,6 +24,7 @@ export interface BackendOptions {
   failedAlter?: { steps: boolean };
   // The connection is lost while the server runs a COMMIT.
   commitUnknown?: boolean;
+  triggered?: boolean; // GOODS has a BEFORE INSERT trigger
 }
 
 export interface Call {

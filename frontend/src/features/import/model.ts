@@ -84,7 +84,7 @@ export function mapWarnings(fields: importer.Field[], map: FieldMap[]): string[]
   for (const f of fields) {
     const m = bySource.get(f.name);
     const skipped = !m || m.source === 'skip';
-    if (skipped && f.notNull && !f.generated) {
+    if (skipped && f.notNull && !f.generated && !f.triggered) {
       out.push(`${f.name}: NOT NULL без значения и без умолчания`);
     }
     if (m?.source === 'generator' && m.generator === '') {
@@ -93,6 +93,15 @@ export function mapWarnings(fields: importer.Field[], map: FieldMap[]): string[]
   }
   if (map.every((m) => m.source === 'skip')) out.push('не выбрано ни одного поля');
   return out;
+}
+
+// mapHints lists what the user should know of a mapping that may still load:
+// whether a trigger fills the field, only the server can tell.
+export function mapHints(fields: importer.Field[], map: FieldMap[]): string[] {
+  const used = new Set(map.filter((m) => m.source !== 'skip').map((m) => m.field));
+  return fields
+    .filter((f) => f.notNull && !f.generated && f.triggered && !used.has(f.name))
+    .map((f) => `${f.name}: NOT NULL без значения, его должен подставить триггер BEFORE INSERT`);
 }
 
 export function formatMs(ms: number): string {

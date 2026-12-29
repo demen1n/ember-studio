@@ -14,6 +14,7 @@ type Field struct {
 	TypeSQL   string       `json:"type"`
 	NotNull   bool         `json:"notNull"`
 	Generated bool         `json:"generated"` // identity or a default: may stay unmapped
+	Triggered bool         `json:"triggered"` // a BEFORE INSERT trigger of the table may fill it
 	ReadOnly  bool         `json:"readOnly"`  // computed or GENERATED ALWAYS: cannot be loaded
 }
 
