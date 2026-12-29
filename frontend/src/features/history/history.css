@@ -7,13 +7,18 @@
 
 .history-filter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s-8);
   padding: var(--s-4) var(--s-6);
 }
 
-.history-filter input {
-  width: calc(var(--px) * 320);
+.history-filter > input {
+  width: calc(var(--px) * 170);
+}
+
+.history-filter label {
+  white-space: nowrap;
 }
 
 .history-grid {

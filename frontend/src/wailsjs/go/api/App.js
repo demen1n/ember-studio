@@ -14,6 +14,10 @@ export function AutoMapImport(arg1, arg2) {
   return window['go']['api']['App']['AutoMapImport'](arg1, arg2);
 }
 
+export function Backups() {
+  return window['go']['api']['App']['Backups']();
+}
+
 export function BlobImage(arg1, arg2, arg3, arg4) {
   return window['go']['api']['App']['BlobImage'](arg1, arg2, arg3, arg4);
 }
@@ -206,8 +210,8 @@ export function Grants(arg1, arg2, arg3) {
   return window['go']['api']['App']['Grants'](arg1, arg2, arg3);
 }
 
-export function History(arg1, arg2) {
-  return window['go']['api']['App']['History'](arg1, arg2);
+export function History(arg1, arg2, arg3) {
+  return window['go']['api']['App']['History'](arg1, arg2, arg3);
 }
 
 export function HistoryPlan(arg1) {
@@ -242,6 +246,10 @@ export function LookupRows(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['api']['App']['LookupRows'](arg1, arg2, arg3, arg4, arg5);
 }
 
+export function MakeBackup() {
+  return window['go']['api']['App']['MakeBackup']();
+}
+
 export function Monitor(arg1) {
   return window['go']['api']['App']['Monitor'](arg1);
 }
@@ -274,6 +282,10 @@ export function ObjectNames(arg1, arg2) {
   return window['go']['api']['App']['ObjectNames'](arg1, arg2);
 }
 
+export function OpenBackupDir() {
+  return window['go']['api']['App']['OpenBackupDir']();
+}
+
 export function OpenLogs() {
   return window['go']['api']['App']['OpenLogs']();
 }
@@ -304,6 +316,10 @@ export function ParamHints(arg1, arg2) {
 
 export function PasteImport() {
   return window['go']['api']['App']['PasteImport']();
+}
+
+export function PickBackupDir() {
+  return window['go']['api']['App']['PickBackupDir']();
 }
 
 export function PickBlobFile(arg1) {
@@ -400,6 +416,14 @@ export function RelationDetails(arg1, arg2, arg3) {
 
 export function ReplacedRoutine(arg1, arg2) {
   return window['go']['api']['App']['ReplacedRoutine'](arg1, arg2);
+}
+
+export function RestoreBackup(arg1) {
+  return window['go']['api']['App']['RestoreBackup'](arg1);
+}
+
+export function RestoreNews() {
+  return window['go']['api']['App']['RestoreNews']();
 }
 
 export function ResultSource(arg1, arg2) {

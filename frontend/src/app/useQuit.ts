@@ -11,7 +11,7 @@ async function quit() {
   await Quit();
 }
 
-const quitNow = () => {
+export const quitNow = () => {
   quit().catch((e: unknown) => {
     report('quit', e);
   });

@@ -9,7 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
+	"slices"
 	"sync"
 	"time"
 )
@@ -52,21 +52,27 @@ type ExecStats struct {
 	Deletes  int64 `json:"deletes"`
 }
 
-// History keeps executed statements per profile in JSON-lines files.
+// History keeps executed statements per profile in JSON-lines files. No text
+// is ever dropped: of old entries only the repeated runs are, see fold.
 type History struct {
-	dir   string
-	limit int
+	dir    string
+	foldAt int
 
 	mu      sync.Mutex
 	entries map[string][]HistoryEntry // loaded files, oldest first
 }
 
-// DefaultHistoryLimit is how many entries a profile keeps.
-const DefaultHistoryLimit = 5000
+// DefaultHistoryFold is how many entries a profile has before the repeats
+// among the old ones are folded.
+const DefaultHistoryFold = 10000
 
-// NewHistory returns a history store in dir keeping limit entries per profile.
-func NewHistory(dir string, limit int) *History {
-	return &History{dir: dir, limit: limit, entries: map[string][]HistoryEntry{}}
+// foldAfter is how long every run is kept.
+const foldAfter = 90 * 24 * time.Hour
+
+// NewHistory returns a history store in dir that folds a file of more than
+// foldAt entries.
+func NewHistory(dir string, foldAt int) *History {
+	return &History{dir: dir, foldAt: foldAt, entries: map[string][]HistoryEntry{}}
 }
 
 // Add appends an entry to the profile history.
@@ -82,40 +88,8 @@ func (h *History) Add(profileID string, e HistoryEntry) error {
 	if err != nil {
 		return err
 	}
-	list = append(list, e)
-
-	if len(list) > h.limit*2 {
-		list = append([]HistoryEntry(nil), list[len(list)-h.limit:]...)
-		h.entries[profileID] = list
-		return h.rewrite(path, list)
-	}
-	h.entries[profileID] = list
+	h.entries[profileID] = append(list, e)
 	return appendLine(path, e)
-}
-
-// Search returns up to limit entries whose text contains q (any case),
-// newest first. An empty q matches everything.
-func (h *History) Search(profileID, q string, limit int) ([]HistoryEntry, error) {
-	path, err := profileFile(h.dir, profileID, ".jsonl")
-	if err != nil {
-		return nil, err
-	}
-
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	list, err := h.load(profileID, path)
-	if err != nil {
-		return nil, err
-	}
-
-	q = strings.ToLower(q)
-	out := []HistoryEntry{}
-	for i := len(list) - 1; i >= 0 && len(out) < limit; i-- {
-		if q == "" || strings.Contains(strings.ToLower(list[i].SQL), q) {
-			out = append(out, list[i])
-		}
-	}
-	return out, nil
 }
 
 // Clear removes the history of a profile.
@@ -154,8 +128,31 @@ func (h *History) load(profileID, path string) ([]HistoryEntry, error) {
 			list = append(list, e)
 		}
 	}
+	if len(list) > h.foldAt {
+		if short := fold(list, time.Now().Add(-foldAfter)); len(short) < len(list) {
+			// When it fails the file stays as it was, and is folded next time.
+			if h.rewrite(path, short) == nil {
+				list = short
+			}
+		}
+	}
 	h.entries[profileID] = list
 	return list, nil
+}
+
+// fold drops the entries before a time whose statement was run again later:
+// the last run of every text stays.
+func fold(list []HistoryEntry, before time.Time) []HistoryEntry {
+	seen := make(map[string]bool, len(list))
+	out := make([]HistoryEntry, 0, len(list))
+	for _, e := range slices.Backward(list) {
+		if !seen[e.SQL] || !e.Time.Before(before) {
+			out = append(out, e)
+		}
+		seen[e.SQL] = true
+	}
+	slices.Reverse(out)
+	return out
 }
 
 func (h *History) rewrite(path string, list []HistoryEntry) error {

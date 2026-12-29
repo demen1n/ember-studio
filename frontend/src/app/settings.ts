@@ -45,6 +45,8 @@ export interface AppSettings {
   panels: Record<string, number>;
   favorites: Favorite[];
   snippets: Snippet[];
+  backupsOff: boolean; // no daily copies of the local data
+  backupDir: string; // of the copies; empty for the default folder
 }
 
 export const codeFontSize = { min: 8, max: 40, initial: 14 };
@@ -68,6 +70,8 @@ let current: AppSettings = {
   panels: {},
   favorites: [],
   snippets: [],
+  backupsOff: false,
+  backupDir: '',
 };
 const listeners = new Set<() => void>();
 
@@ -146,6 +150,8 @@ export async function initSettings() {
       panels: { ...old.panels, ...s.panels },
       favorites: s.favorites,
       snippets: s.snippets,
+      backupsOff: s.backupsOff,
+      backupDir: s.backupDir,
     };
     if (old.keys.length === 0) return;
     await SaveSettings(config.Settings.createFrom(current));

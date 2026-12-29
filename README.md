@@ -34,7 +34,9 @@ binary, so it is meant to work offline.
 - Privileges on tables, views and routines, as a list and as GRANT statements.
 - Comparison of two results, also of different databases: rows added, removed
   and changed.
-- Parameters, also those of `EXECUTE BLOCK`, and a history of statements.
+- Parameters, also those of `EXECUTE BLOCK`.
+- A history of statements kept for years, searched by text and date, in one
+  connection or in all of them.
 
 ### Tables
 
@@ -72,6 +74,9 @@ binary, so it is meant to work offline.
 - **Connections.** Profiles with dev/test/prod labels and a read-only mode.
   Passwords stay in the OS keyring. Idle connections are kept in use, and lost
   ones are restored.
+- **Backups** of the local data once a day: connections without passwords,
+  settings, tabs and the history. The folder is yours to choose, and a copy is
+  restored from the same dialog.
 - **Search** in the texts of procedures, triggers and views, in columns,
   defaults, constraints and descriptions, with regular expressions.
 - **Monitoring** of attachments, transactions and statements; an
@@ -148,13 +153,11 @@ press *Проверить новую версию* in the *О программе
 - The interface is in Russian.
 - Firebird 2.5 and older are not supported, and neither is the embedded mode:
   a `.fdb` file is opened through a server.
-- No backup and restore, no management of users, no ER diagrams.
+- No backup and restore of databases, no management of users, no ER diagrams.
 - Windows x64 is the main platform. The builds for macOS and Linux are checked
   less. There are none for Windows or Linux on ARM.
 - A result takes up to 1 GB of memory, its BLOBs up to 256 MB: what does not
   fit is read with a query of its own.
-- The history of statements keeps at least the last 5000 of a connection;
-  older ones are removed.
 - The PSQL debugger stops, and says why, at explicit cursors, `WHEN … DO` and
   a few other constructs.
 

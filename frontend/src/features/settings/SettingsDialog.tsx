@@ -59,10 +59,11 @@ function SizeSelect({ value, range, onChange }: SizeSelectProps) {
 // everywhere.
 interface SettingsDialogProps {
   onSnippets: () => void;
+  onBackups: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
+export function SettingsDialog({ onSnippets, onBackups, onClose }: SettingsDialogProps) {
   const theme = useThemeChoice();
   const scale = useSettings((s) => s.scale);
   const code = useCodeFont();
@@ -250,6 +251,9 @@ export function SettingsDialog({ onSnippets, onClose }: SettingsDialogProps) {
         </button>
         <button type="button" onClick={onSnippets}>
           Сниппеты…
+        </button>
+        <button type="button" onClick={onBackups}>
+          Резервные копии…
         </button>
         <span className="grow" />
         <button type="button" className="primary" onClick={onClose}>

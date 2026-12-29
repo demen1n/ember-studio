@@ -30,8 +30,10 @@ type Stores struct {
 	Versions  *config.Versions
 	Drafts    *config.Drafts
 	Settings  *config.SettingsFile
+	Backups   *config.Backups
 	LogDir    string    // where the log files are, for "open logs"
 	Crashed   time.Time // when the previous run crashed; zero if it did not
+	Restored  Restored  // what became of a planned restore
 }
 
 // App holds the state shared by all bound methods.
@@ -44,10 +46,12 @@ type App struct {
 	versions  *config.Versions
 	drafts    *config.Drafts
 	settings  *config.SettingsFile
+	backups   *config.Backups
 	log       *slog.Logger
 	ops       *diag.Ops
 	logDir    string
 	crashed   time.Time // told to the frontend once
+	restored  Restored  // this too
 	updateURL string
 	ui        UI
 
@@ -75,10 +79,12 @@ func New(st Stores, log *slog.Logger) *App {
 		versions:  st.Versions,
 		drafts:    st.Drafts,
 		settings:  st.Settings,
+		backups:   st.Backups,
 		log:       log,
 		ops:       diag.NewOps(log, nil),
 		logDir:    st.LogDir,
 		crashed:   st.Crashed,
+		restored:  st.Restored,
 		updateURL: update.LatestURL,
 		ui:        noUI{},
 		conns:     make(map[string]*session),
@@ -97,6 +103,7 @@ func (a *App) Startup(ctx context.Context) {
 	a.ui = wailsUI{ctx: ctx}
 	a.mu.Unlock()
 	go a.summarize(ctx)
+	go a.keepBackups(ctx)
 }
 
 // summaryEvery is how often the operation statistics go to the log, so

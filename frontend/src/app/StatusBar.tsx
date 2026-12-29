@@ -29,6 +29,7 @@ interface StatusBarProps {
   onShowTx: (tx: OpenTx) => void;
   onSettings: () => void;
   onLogs: () => void;
+  onBackups: () => void;
   onAbout: () => void;
 }
 
@@ -180,6 +181,7 @@ export function StatusBar(p: StatusBarProps) {
         onClick={(e) => {
           open(e.currentTarget, [
             { label: 'Настройки…', onClick: p.onSettings },
+            { label: 'Резервные копии…', onClick: p.onBackups },
             { label: 'Открыть папку с логами', onClick: p.onLogs },
             {
               label: `О программе, версия ${p.version}…`,

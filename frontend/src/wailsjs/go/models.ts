@@ -32,6 +32,38 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class BackupList {
+	    dir: string;
+	    items: config.Backup[];
+	
+	    static createFrom(source: any = {}) {
+	        return new BackupList(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.dir = source["dir"];
+	        this.items = this.convertValues(source["items"], config.Backup);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class Call {
 	    sql: string;
 	    asks: boolean;
@@ -985,6 +1017,90 @@ export namespace api {
 	        this.grantors = source["grantors"];
 	    }
 	}
+	export class HistoryFilter {
+	    text: string;
+	    all: boolean;
+	    from: string;
+	    to: string;
+	    unique: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryFilter(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.text = source["text"];
+	        this.all = source["all"];
+	        this.from = source["from"];
+	        this.to = source["to"];
+	        this.unique = source["unique"];
+	    }
+	}
+	export class HistoryItem {
+	    entry: config.HistoryEntry;
+	    profile: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryItem(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.entry = this.convertValues(source["entry"], config.HistoryEntry);
+	        this.profile = source["profile"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class HistoryPage {
+	    items: HistoryItem[];
+	    total: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new HistoryPage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.items = this.convertValues(source["items"], HistoryItem);
+	        this.total = source["total"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class HistoryPlan {
 	    create: boolean;
 	    sql: string;
@@ -1595,6 +1711,20 @@ export namespace api {
 		    return a;
 		}
 	}
+	export class RestoreNews {
+	    done: boolean;
+	    error: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new RestoreNews(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.done = source["done"];
+	        this.error = source["error"];
+	    }
+	}
 	export class RoutineCheck {
 	    changed: boolean;
 	    server?: meta.Routine;
@@ -2179,6 +2309,41 @@ export namespace complete {
 
 export namespace config {
 	
+	export class Backup {
+	    name: string;
+	    // Go type: time
+	    time: any;
+	    size: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Backup(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.time = this.convertValues(source["time"], null);
+	        this.size = source["size"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class CodeFont {
 	    family: string;
 	    size: number;
@@ -2423,6 +2588,8 @@ export namespace config {
 	    panels: Record<string, number>;
 	    favorites: Favorite[];
 	    snippets: Snippet[];
+	    backupsOff: boolean;
+	    backupDir: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -2441,6 +2608,8 @@ export namespace config {
 	        this.panels = source["panels"];
 	        this.favorites = this.convertValues(source["favorites"], Favorite);
 	        this.snippets = this.convertValues(source["snippets"], Snippet);
+	        this.backupsOff = source["backupsOff"];
+	        this.backupDir = source["backupDir"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

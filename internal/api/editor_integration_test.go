@@ -48,6 +48,8 @@ func (u *recordUI) Raise() {}
 
 func (*recordUI) OpenURL(string) {}
 
+func (u *recordUI) PickDir(string) (string, error) { return u.path, nil }
+
 func (u *recordUI) ClipboardText() (string, error) { return u.clip, nil }
 
 func (u *recordUI) seen() []string {
@@ -185,10 +187,10 @@ func TestEditorFlow(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(0), res.Result.Rows[0][0])
 
-	hist, err := app.History(conn.ProfileID, "insert")
+	hist, err := app.History(conn.ProfileID, HistoryFilter{Text: "insert"}, 100)
 	require.NoError(t, err)
-	require.Len(t, hist, 2)
-	assert.True(t, strings.HasPrefix(hist[1].SQL, "insert into t values (:id"))
+	require.Len(t, hist.Items, 2)
+	assert.True(t, strings.HasPrefix(hist.Items[1].Entry.SQL, "insert into t values (:id"))
 
 	// A password does not get there, whether the server takes the statement or not.
 	for _, sql := range []string{"create user hist_u password 'S3cretPw'", "create user hist_u password 'S3cretPw' oops"} {
@@ -197,17 +199,18 @@ func TestEditorFlow(t *testing.T) {
 	}
 	_, err = app.Rollback(conn.ID, "u")
 	require.NoError(t, err)
-	hist, err = app.History(conn.ProfileID, "hist_u")
+	hist, err = app.History(conn.ProfileID, HistoryFilter{Text: "hist_u"}, 100)
 	require.NoError(t, err)
-	require.Len(t, hist, 2)
-	for _, e := range hist {
+	require.Len(t, hist.Items, 2)
+	for _, it := range hist.Items {
+		e := it.Entry
 		assert.Contains(t, e.SQL, "password '***'")
 		assert.NotContains(t, e.SQL+e.Error, "S3cretPw")
 	}
 	require.NoError(t, app.ClearHistory(conn.ProfileID))
-	hist, err = app.History(conn.ProfileID, "")
+	hist, err = app.History(conn.ProfileID, HistoryFilter{Text: ""}, 100)
 	require.NoError(t, err)
-	assert.Empty(t, hist)
+	assert.Empty(t, hist.Items)
 }
 
 func TestEditorPaging(t *testing.T) {

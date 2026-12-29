@@ -19,11 +19,7 @@ func TestAppendAfterTornLine(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("{\"sql\":\"a\"}\n{\"sql\":"), 0o600))
 
 	require.NoError(t, NewHistory(dir, 10).Add("01", HistoryEntry{SQL: "b"}))
-	got, err := NewHistory(dir, 10).Search("01", "", 10)
-	require.NoError(t, err)
-	require.Len(t, got, 2)
-	assert.Equal(t, "b", got[0].SQL)
-	assert.Equal(t, "a", got[1].SQL)
+	assert.Equal(t, []string{"b", "a"}, find(t, NewHistory(dir, 10), "01", HistoryQuery{}))
 }
 
 // TestHistoryLongLine: a huge statement does not hide the ones after it.
@@ -34,10 +30,9 @@ func TestHistoryLongLine(t *testing.T) {
 	require.NoError(t, h.Add("01", HistoryEntry{SQL: strings.Repeat("x", 17<<20)}))
 	require.NoError(t, h.Add("01", HistoryEntry{SQL: "after"}))
 
-	got, err := NewHistory(dir, 10).Search("01", "", 10)
-	require.NoError(t, err)
+	got := find(t, NewHistory(dir, 10), "01", HistoryQuery{})
 	require.Len(t, got, 2)
-	assert.Equal(t, "after", got[0].SQL)
+	assert.Equal(t, "after", got[0])
 }
 
 // TestDraftsUnread: drafts that could not be read are not overwritten by

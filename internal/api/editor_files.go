@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/demen1n/ember-studio/internal/config"
 	"github.com/demen1n/ember-studio/internal/query"
 )
 
@@ -71,11 +70,6 @@ func (a *App) SaveBlob(connID, docID string, row, col int) (string, error) {
 		return "", fmt.Errorf("save blob: %w", err)
 	}
 	return path, nil
-}
-
-// History returns up to 200 statements of a profile containing q, newest first.
-func (a *App) History(profileID, q string) ([]config.HistoryEntry, error) {
-	return a.history.Search(profileID, q, 200)
 }
 
 // ClearHistory forgets the statements of a profile.

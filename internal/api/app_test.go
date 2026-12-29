@@ -67,14 +67,16 @@ func newTestApp(t *testing.T) testApp {
 	pw := &memPasswords{m: map[string]string{}}
 	logs := &syncBuffer{}
 	dir := t.TempDir()
-	app := New(Stores{
+	st := Stores{
 		Profiles:  store,
 		Passwords: pw,
 		History:   config.NewHistory(filepath.Join(dir, "history"), 100),
 		Versions:  config.NewVersions(filepath.Join(dir, "versions")),
 		Drafts:    config.NewDrafts(filepath.Join(dir, "drafts")),
 		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
-	}, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	}
+	st.Backups = config.NewBackups(dir, st.Profiles, st.Settings, st.History, st.Drafts, st.Versions)
+	app := New(st, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
 	return testApp{App: app, path: path, passwords: pw, logs: logs}
 }
