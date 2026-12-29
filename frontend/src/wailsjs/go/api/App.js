@@ -178,6 +178,10 @@ export function FilterSQL(arg1) {
   return window['go']['api']['App']['FilterSQL'](arg1);
 }
 
+export function FindPackageRoutine(arg1, arg2, arg3) {
+  return window['go']['api']['App']['FindPackageRoutine'](arg1, arg2, arg3);
+}
+
 export function ForgetImport(arg1, arg2) {
   return window['go']['api']['App']['ForgetImport'](arg1, arg2);
 }

@@ -20,6 +20,7 @@ import { usePlan } from './usePlan';
 import { useRunKeys } from './useRunKeys';
 import { summarize } from './summary';
 import { useSqlRunner, type AskParams, type ParamValues, type TxView } from './useSqlRunner';
+import type { OpenObject } from '../workspace/goto';
 
 interface QueryTabViewProps {
   connId: string;
@@ -39,7 +40,7 @@ interface QueryTabViewProps {
   onTx: (tabId: string, tx: TxView) => void;
   onRunning: (tabId: string, running: boolean) => void;
   onAutorunDone: () => void;
-  onOpenObject: (kind: string, name: string) => void;
+  onOpenObject: OpenObject;
   onDebugBlock: (sql: string) => void; // steps through an EXECUTE BLOCK
 }
 

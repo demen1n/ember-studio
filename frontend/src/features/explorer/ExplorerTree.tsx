@@ -6,9 +6,10 @@ import { RelationChildren } from './RelationChildren';
 import { favoriteGroup, isFavorite, type ObjectRef, type VisibleGroup } from './favorites';
 import { Icon } from '../../shared/Icon';
 import { kindIcon } from '../../shared/kindIcon';
+import { memberGoto, type OpenObject } from '../workspace/goto';
 
 export interface ExplorerActions {
-  open: (kind: string, name: string) => void;
+  open: OpenObject;
   create: (kind: string) => void; // a new object from a template
   openData: (kind: string, name: string) => void;
   importData: (kind: string, name: string) => void; // load a file into a table
@@ -135,9 +136,9 @@ export function ExplorerTree(props: ExplorerTreeProps) {
       return [
         ...debugItem(it, member.kind, member.name, it.name),
         {
-          label: 'Открыть пакет',
+          label: 'Открыть в пакете',
           onClick: () => {
-            actions.open(m.kind, it.name);
+            actions.open(m.kind, it.name, memberGoto(member.kind, member.name));
           },
         },
         {
@@ -275,13 +276,13 @@ export function ExplorerTree(props: ExplorerTreeProps) {
                             <div
                               key={`${m.kind}:${m.name}`}
                               className="tree-leaf"
-                              title="Открыть пакет"
+                              title="Открыть в пакете"
                               onContextMenu={(e) => {
                                 e.preventDefault();
                                 setMenu({ x: e.clientX, y: e.clientY, kind, item: it, member: m });
                               }}
                               onDoubleClick={() => {
-                                actions.open(kind, it.name);
+                                actions.open(kind, it.name, memberGoto(m.kind, m.name));
                               }}
                             >
                               {m.name}{' '}

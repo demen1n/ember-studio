@@ -101,6 +101,8 @@ export function Fetch(arg1:string,arg2:string,arg3:number):Promise<api.Page>;
 
 export function FilterSQL(arg1:Array<api.FilterCond>):Promise<string>;
 
+export function FindPackageRoutine(arg1:Array<string>,arg2:string,arg3:string):Promise<api.PartPlace>;
+
 export function ForgetImport(arg1:string,arg2:string):Promise<void>;
 
 export function FormatSQL(arg1:string,arg2:number,arg3:number):Promise<Array<api.TextEdit>>;

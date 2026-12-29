@@ -11,6 +11,7 @@ import { bindModel, definitionAt } from './providers';
 import { useCodeFontOptions } from '../../app/fonts';
 import { useMonacoTheme } from '../../app/theme';
 import { addAction } from '../../monaco/addAction';
+import { memberGoto, type OpenObject } from '../workspace/goto';
 import { markObjects } from '../../monaco/objectMarks';
 
 export type CodeEditor = monaco.editor.IStandaloneCodeEditor;
@@ -27,7 +28,7 @@ interface SqlEditorProps {
   // The whole text as a script: Ctrl+Shift+Enter, without onRun F9 too.
   onRunScript?: () => void;
   onMount?: (editor: CodeEditor) => void;
-  onOpenObject?: (kind: string, name: string) => void;
+  onOpenObject?: OpenObject;
   readOnly?: boolean;
 }
 
@@ -148,7 +149,8 @@ export function SqlEditor(props: SqlEditorProps) {
               ed.focus();
               return;
             }
-            openRef.current?.(d.kind, d.name);
+            const goto = d.member ? memberGoto(d.memberKind, d.member) : undefined;
+            openRef.current?.(d.kind, d.name, goto);
           });
         });
         onMount?.(ed);

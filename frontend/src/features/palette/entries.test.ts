@@ -22,5 +22,9 @@ test('objectEntries: objects and routines of packages', () => {
     ['PK.F', 'функция пакета', true],
   ]);
   got[2]?.run();
-  expect(open).toHaveBeenCalledWith('package', 'PK');
+  expect(open).toHaveBeenCalledWith(
+    'package',
+    'PK',
+    expect.objectContaining({ member: { kind: 'function', name: 'F' } }),
+  );
 });

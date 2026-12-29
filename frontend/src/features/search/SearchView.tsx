@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import type { api, search } from '../../wailsjs/go/models';
-import type { Goto } from '../workspace/useDocs';
+import type { Goto } from '../workspace/goto';
 import { searchKinds, useSearch, type SearchOptions } from './useSearch';
 
 interface SearchViewProps {

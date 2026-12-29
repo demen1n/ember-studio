@@ -8,6 +8,7 @@ import { newTab, type QueryTab, type QueryTabs } from '../sql-editor/queryTabs';
 import { step } from './tabStrip';
 import { type Closed, remember, reopen } from './closedTabs';
 import { blockTarget, type DebugTarget, sameTarget, targetName } from '../debugger/target';
+import type { Goto } from './goto';
 import { join, nextId } from './drafts';
 import { DraftSaver } from './draftSaver';
 import { type Share, SharedTabs, type Shown } from './sharedTabs';
@@ -23,17 +24,6 @@ interface ScriptFile {
 // SqlDoc is an SQL editor: query tabs in one transaction. autorun runs the
 // open tab once it is ready.
 export type SqlDoc = QueryTabs & { id: string; type: 'sql'; title: string; autorun?: boolean };
-// Goto is a place in the source of a routine to show: a search hit. Line
-// counts from the start of the stored source, which ends the editor part
-// and has lines lines. seq changes to show the same place again.
-export interface Goto {
-  part: number;
-  line: number;
-  column: number;
-  length: number;
-  lines: number;
-  seq: number;
-}
 // edit is the source of a routine edited and not compiled yet.
 export type ObjectDoc = {
   id: string;

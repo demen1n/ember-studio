@@ -1,5 +1,6 @@
 import { isFavorite, type ObjectRef } from '../explorer/favorites';
 import type { api } from '../../wailsjs/go/models';
+import { memberGoto, type OpenObject } from '../workspace/goto';
 import type { Entry } from './rank';
 
 const kindNames: Record<string, string> = {
@@ -17,11 +18,11 @@ const kindNames: Record<string, string> = {
 };
 
 // objectEntries lists the objects of the explorer tree. A routine of a
-// package opens the package.
+// package opens the package at it.
 export function objectEntries(
   tree: api.Explorer,
   favorites: ObjectRef[],
-  open: (kind: string, name: string) => void,
+  open: OpenObject,
 ): Entry[] {
   return tree.groups.flatMap((g) =>
     g.items.flatMap((it) => {
@@ -44,7 +45,9 @@ export function objectEntries(
         detail: `${kindNames[m.kind] ?? m.kind} пакета`,
         icon: m.kind,
         last: it.system,
-        run,
+        run: () => {
+          open(g.kind, it.name, memberGoto(m.kind, m.name));
+        },
       }));
       return [own, ...members];
     }),

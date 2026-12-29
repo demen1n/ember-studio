@@ -262,7 +262,6 @@ export function installBackend(options: BackendOptions) {
     Explorer: () => explorer,
     Complete: () => ({ from: 0, items: [], loading: false }),
     Hover: () => '',
-    Definition: () => null,
     History: () => [],
     // Only a FROM gets a line of its own.
     FormatSQL: (text: string) => {

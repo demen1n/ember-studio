@@ -23,6 +23,7 @@ import {
 import { useQueryKeys } from './useQueryKeys';
 import { noTx, type TxView } from './useSqlRunner';
 import { type TxEnd, useTxChanged, useTxLost } from '../../shared/useTxLost';
+import type { OpenObject } from '../workspace/goto';
 
 const endText: Record<TxEnd, string> = {
   changes:
@@ -46,7 +47,7 @@ interface SqlDocViewProps {
   onPatch: (id: string, patch: (d: SqlDoc) => SqlDoc) => void;
   onTx: (id: string, tx: TxView) => void;
   onBusy: (id: string, busy: boolean) => void; // a statement of the editor runs
-  onOpenObject: (kind: string, name: string) => void;
+  onOpenObject: OpenObject;
   onDebugBlock: (sql: string) => void; // steps through an EXECUTE BLOCK
   onQueryClosed: (d: SqlDoc, tab: QueryTab) => void;
 }

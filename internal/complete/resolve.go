@@ -228,6 +228,9 @@ type Definition struct {
 	Kind   string `json:"kind"` // table, view, procedure, function, package, generator, exception, domain, local
 	Name   string `json:"name"`
 	Offset int    `json:"offset"` // for local: byte offset of the declaration in the text
+	// A routine of the package, when the name refers to one.
+	Member     string `json:"member"`
+	MemberKind string `json:"memberKind"` // procedure or function
 }
 
 // Definition finds the object the name at offset refers to: the relation
@@ -241,12 +244,20 @@ func (x *Index) Definition(text string, offset int) (Definition, bool) {
 		return Definition{Kind: KindLocal, Name: t.name, Offset: t.at}, true
 	}
 	switch t.kind {
+	case KindPackage:
+		d := Definition{Kind: t.kind, Name: t.name}
+		if t.proc != nil {
+			d.Member, d.MemberKind = t.proc.Name, KindProcedure
+		} else if t.fn != nil {
+			d.Member, d.MemberKind = t.fn.Name, KindFunction
+		}
+		return d, true
 	case KindField:
 		if t.rel == nil {
 			return Definition{}, false
 		}
 		return Definition{Kind: t.rel.kind, Name: t.rel.name}, true
-	case KindTable, KindView, KindProcedure, KindFunction, KindPackage, KindGenerator, KindException, KindDomain:
+	case KindTable, KindView, KindProcedure, KindFunction, KindGenerator, KindException, KindDomain:
 		return Definition{Kind: t.kind, Name: t.name}, true
 	default:
 		return Definition{}, false
