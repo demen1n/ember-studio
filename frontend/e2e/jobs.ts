@@ -31,6 +31,19 @@ export function installJobs(options: BackendOptions) {
     readOnly: false,
     stamp: '1',
   };
+  const pack = {
+    kind: 'package',
+    name: 'PK',
+    parts: [
+      { title: 'Заголовок', sql: 'CREATE OR ALTER PACKAGE PK\nAS\nBEGIN\nEND' },
+      {
+        title: 'Тело',
+        sql: `RECREATE PACKAGE BODY PK\nAS\nBEGIN\n${'\n'.repeat(200)}FUNCTION F_PRICE RETURNS INTEGER AS BEGIN\n  RETURN 1;\nEND\nEND`,
+      },
+    ],
+    readOnly: false,
+    stamp: '1',
+  };
   const view = {
     kind: 'view',
     name: 'V_GOODS',
@@ -236,7 +249,17 @@ export function installJobs(options: BackendOptions) {
     CancelRecompile: () => undefined,
     PlanGrant: () => objectPlan('GRANT'),
     PlanRevoke: () => objectPlan('REVOKE'),
-    OpenRoutine: (_conn: string, kind: string) => (kind === 'view' ? view : routine),
+    OpenRoutine: (_conn: string, kind: string) =>
+      kind === 'view' ? view : kind === 'package' ? pack : routine,
+    Definition: (_conn: string, text: string) =>
+      text.includes('PK.F_PRICE')
+        ? { kind: 'package', name: 'PK', offset: 0, member: 'F_PRICE', memberKind: 'function' }
+        : null,
+    FindPackageRoutine: (parts: string[], _kind: string, name: string) => {
+      const part = parts.findIndex((p) => p.includes(`FUNCTION ${name}`));
+      const start = (parts[part]?.indexOf(`FUNCTION ${name}`) ?? 0) + 'FUNCTION '.length;
+      return part < 0 ? null : { part, start, end: start + name.length };
+    },
     NewRoutine: () => ({ ...view, name: '', stamp: '' }),
     ObjectNames: (_conn: string, text: string) => ({
       objects: [],

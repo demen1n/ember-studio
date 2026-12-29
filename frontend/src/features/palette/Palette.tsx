@@ -7,6 +7,7 @@ import { Explorer } from '../../wailsjs/go/api/App';
 import type { api } from '../../wailsjs/go/models';
 import { useFavorites } from '../explorer/useFavorites';
 import { objectEntries } from './entries';
+import type { OpenObject } from '../workspace/goto';
 import { best, type Entry } from './rank';
 
 interface PaletteProps {
@@ -14,7 +15,7 @@ interface PaletteProps {
   profileId: string;
   start: string; // ">" for commands
   commands: Entry[];
-  onOpenObject: (kind: string, name: string) => void;
+  onOpenObject: OpenObject;
   onClose: () => void;
 }
 

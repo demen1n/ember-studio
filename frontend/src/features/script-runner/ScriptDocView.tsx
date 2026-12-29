@@ -14,6 +14,7 @@ import { SummaryDialog } from './SummaryDialog';
 import { useScriptRun } from './useScriptRun';
 import { Icon } from '../../shared/Icon';
 import { addAction } from '../../monaco/addAction';
+import type { OpenObject } from '../workspace/goto';
 
 interface ScriptDocViewProps {
   connId: string;
@@ -22,7 +23,7 @@ interface ScriptDocViewProps {
   onChange: (id: string, patch: Partial<ScriptDoc>) => void;
   onOpenScript: (f: api.ScriptFile) => void;
   onDirty: (id: string, dirty: boolean) => void;
-  onOpenObject: (kind: string, name: string) => void;
+  onOpenObject: OpenObject;
 }
 
 // ScriptDocView edits a script file and runs it with a progress panel.

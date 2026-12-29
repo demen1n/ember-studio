@@ -8,10 +8,10 @@ import type { ExplorerActions } from '../explorer/ExplorerTree';
 import { computeStatistics, switchObject } from '../object-actions/actions';
 import type { Ask } from '../object-actions/context';
 import { templates } from './templates';
-import type { Goto } from './useDocs';
+import type { OpenObject } from './goto';
 
 interface Docs {
-  openObject: (kind: string, name: string, goto?: Goto) => void;
+  openObject: OpenObject;
   openSql: (title: string, text: string, autorun?: boolean) => void;
   openImport: (table: string) => void;
   openDebug: (target: DebugTarget) => void;

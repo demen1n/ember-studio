@@ -1319,6 +1319,22 @@ export namespace api {
 		}
 	}
 	
+	export class PartPlace {
+	    part: number;
+	    start: number;
+	    end: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new PartPlace(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.part = source["part"];
+	        this.start = source["start"];
+	        this.end = source["end"];
+	    }
+	}
 	export class PickedFile {
 	    token: string;
 	    name: string;
@@ -2067,6 +2083,8 @@ export namespace complete {
 	    kind: string;
 	    name: string;
 	    offset: number;
+	    member: string;
+	    memberKind: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Definition(source);
@@ -2077,6 +2095,8 @@ export namespace complete {
 	        this.kind = source["kind"];
 	        this.name = source["name"];
 	        this.offset = source["offset"];
+	        this.member = source["member"];
+	        this.memberKind = source["memberKind"];
 	    }
 	}
 	export class Item {

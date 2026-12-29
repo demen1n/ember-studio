@@ -1,5 +1,6 @@
 import { RoutineEditor } from '../routine-editor/RoutineEditor';
-import type { Goto, RoutineEdit } from '../workspace/useDocs';
+import type { Goto, OpenObject } from '../workspace/goto';
+import type { RoutineEdit } from '../workspace/useDocs';
 import { TableEditor } from '../table-editor/TableEditor';
 import { ObjectCard } from './ObjectCard';
 
@@ -10,7 +11,7 @@ interface ObjectViewProps {
   name: string;
   goto?: Goto;
   prod: boolean;
-  onOpenObject: (kind: string, name: string) => void;
+  onOpenObject: OpenObject;
   onImport: (table: string) => void;
   onRunProcedure: (name: string) => void;
   onDebug: (kind: string, name: string) => void;

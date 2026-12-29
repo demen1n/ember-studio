@@ -1,12 +1,13 @@
 import { LoadError } from '../../shared/LoadError';
 import { Tabs } from '../../shared/Tabs';
 import { EmptyState } from '../../shared/EmptyState';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { clearMarkers, markError } from '../sql-editor/markers';
 import { type CodeEditor, SqlEditor } from '../sql-editor/SqlEditor';
 import { useRunKeys } from '../sql-editor/useRunKeys';
-import type { Goto, RoutineEdit } from '../workspace/useDocs';
+import type { Goto, OpenObject } from '../workspace/goto';
+import type { RoutineEdit } from '../workspace/useDocs';
 import { CompileDialog } from './CompileDialog';
 import { GrantsView } from '../object-editor/GrantsView';
 import { ViewDetails } from '../object-editor/ViewDetails';
@@ -15,6 +16,7 @@ import { HistoryView } from '../history/HistoryView';
 import { TriggerFormView } from './TriggerFormView';
 import { routineText } from './source';
 import { TriggerViewSwitch } from './TriggerViewSwitch';
+import { useGoto } from './useGoto';
 import { type RoutineEvents, useRoutine } from './useRoutine';
 
 interface RoutineEditorProps {
@@ -23,7 +25,7 @@ interface RoutineEditorProps {
   kind: string;
   name: string; // '' for a new object
   goto?: Goto; // a place to show, e.g. a search hit
-  onOpenObject: (kind: string, name: string) => void;
+  onOpenObject: OpenObject;
   onRunProcedure: (name: string) => void;
   onDebug: (kind: string, name: string) => void;
   edit?: RoutineEdit; // to start with, not compiled yet
@@ -82,28 +84,10 @@ export function RoutineEditor(props: RoutineEditorProps) {
     if (edited !== 'loading') onEdit(docId, edited);
   }, [docId, edited, onEdit]);
 
-  // Show the place asked for once the part is loaded and its editor mounted.
-  const loaded = !!r.base;
-  useEffect(() => {
-    if (!goto || !loaded) return;
-    let tries = 0;
-    const show = () => {
-      if (tries === 0) setTab(goto.part);
-      const ed = editors.current[goto.part];
-      if (!ed) {
-        if (++tries < 20) frame = requestAnimationFrame(show);
-        return;
-      }
-      revealHit(ed, goto);
-    };
-    let frame = requestAnimationFrame(show);
-    return () => {
-      cancelAnimationFrame(frame);
-    };
-  }, [goto, loaded]);
-
   // The server runs its own version, not the text on the screen.
   const { base: saved, dirty, warn } = r;
+  const gotoEvents = useMemo(() => ({ setTab, warn }), [warn]);
+  useGoto(goto, saved?.parts.length ?? 0, editors, gotoEvents);
   const runnable = kind === 'procedure';
   const onServer = useCallback(
     (run: (name: string) => void) => {
@@ -281,21 +265,4 @@ export function RoutineEditor(props: RoutineEditorProps) {
       )}
     </div>
   );
-}
-
-// revealHit selects a hit in the editor. The source of the hit ends the
-// editor text: its line n is n + editor lines - source lines.
-function revealHit(ed: CodeEditor, g: Goto) {
-  const model = ed.getModel();
-  if (!model) return;
-  const line = Math.min(model.getLineCount(), Math.max(1, model.getLineCount() - g.lines + g.line));
-  const range = {
-    startLineNumber: line,
-    startColumn: g.column,
-    endLineNumber: line,
-    endColumn: g.column + g.length,
-  };
-  ed.setSelection(range);
-  ed.revealRangeInCenter(range);
-  ed.focus();
 }
