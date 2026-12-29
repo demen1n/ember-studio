@@ -1,8 +1,8 @@
 module github.com/demen1n/ember-studio
 
-go 1.26.0
+go 1.27.0
 
-toolchain go1.26.12
+toolchain go1.27.5
 
 require (
 	github.com/d1n-go/dbf v1.5.1
