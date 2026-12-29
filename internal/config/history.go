@@ -118,6 +118,21 @@ func (h *History) Search(profileID, q string, limit int) ([]HistoryEntry, error)
 	return out, nil
 }
 
+// Clear removes the history of a profile.
+func (h *History) Clear(profileID string) error {
+	path, err := profileFile(h.dir, profileID, ".jsonl")
+	if err != nil {
+		return err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("clear history: %w", err)
+	}
+	delete(h.entries, profileID)
+	return nil
+}
+
 // load reads the profile file once. Callers hold h.mu.
 func (h *History) load(profileID, path string) ([]HistoryEntry, error) {
 	if list, ok := h.entries[profileID]; ok {

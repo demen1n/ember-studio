@@ -1,5 +1,7 @@
 package sqlparse
 
+import "slices"
+
 // Action is what the editor does with a statement.
 type Action int
 
@@ -76,6 +78,22 @@ func transactionEnd(stmt string, a Action) Action {
 	words := keywords(stmt, 3)
 	if len(words) == 1 || len(words) == 2 && words[1] == "WORK" {
 		return a
+	}
+	return Exec
+}
+
+// EndsTransaction tells whether stmt makes the changes of the transaction
+// final, Commit, or drops them, Rollback; Exec for the others. RETAINING does
+// so too, a rollback to a savepoint does not.
+func EndsTransaction(stmt string) Action {
+	words := keywords(stmt, 3)
+	switch {
+	case len(words) == 0:
+		return Exec
+	case words[0] == "COMMIT":
+		return Commit
+	case words[0] == "ROLLBACK" && !slices.Contains(words, "TO"):
+		return Rollback
 	}
 	return Exec
 }

@@ -27,6 +27,7 @@ type RunPlan struct {
 	End    int      `json:"end"`
 	Params []string `json:"params"` // names to ask for, "1", "2"... for ?
 	Error  string   `json:"error"`  // why there is nothing to run
+	EndsTx string   `json:"endsTx"` // commit or rollback, when the statement is one
 }
 
 // PlanRun picks the statement to run: the selection if there is one,
@@ -66,6 +67,18 @@ func (a *App) PlanRun(text string, cursor, selStart, selEnd int) RunPlan {
 		Start:  sqlparse.UTF16Offset(text, base+stmt.Start),
 		End:    sqlparse.UTF16Offset(text, base+stmt.End),
 		Params: params,
+		EndsTx: endsTx(stmt.Text),
+	}
+}
+
+func endsTx(stmt string) string {
+	switch sqlparse.EndsTransaction(stmt) {
+	case sqlparse.Commit:
+		return "commit"
+	case sqlparse.Rollback:
+		return "rollback"
+	default:
+		return ""
 	}
 }
 
@@ -129,13 +142,18 @@ func endExecute(sp *diag.Span, out ExecResult, err error) {
 	sp.End(err, errAttrs)
 }
 
+// remember keeps a statement in the history, without the passwords in it.
 func (a *App) remember(s *session, sql string, res query.Result, err error) {
+	sql, secrets := sqlparse.MaskPasswords(sql)
 	e := config.HistoryEntry{Time: time.Now(), SQL: sql, Elapsed: res.Elapsed, Rows: res.Affected}
 	if len(res.Columns) > 0 {
 		e.Rows = int64(len(res.Rows))
 	}
 	if err != nil {
 		e.Error = err.Error()
+		for _, secret := range secrets {
+			e.Error = strings.ReplaceAll(e.Error, secret, "***") // the server may quote the text it refused
+		}
 	}
 	if res.Stats != nil {
 		st := config.ExecStats(*res.Stats)

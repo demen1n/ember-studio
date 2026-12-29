@@ -1649,6 +1649,7 @@ export namespace api {
 	    end: number;
 	    params: string[];
 	    error: string;
+	    endsTx: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new RunPlan(source);
@@ -1661,6 +1662,7 @@ export namespace api {
 	        this.end = source["end"];
 	        this.params = source["params"];
 	        this.error = source["error"];
+	        this.endsTx = source["endsTx"];
 	    }
 	}
 	

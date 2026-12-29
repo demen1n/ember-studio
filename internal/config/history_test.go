@@ -105,3 +105,29 @@ func TestDraftsBroken(t *testing.T) {
 	assert.NoFileExists(t, path)
 	assert.FileExists(t, path+".broken")
 }
+
+func TestHistoryClear(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	h := NewHistory(dir, 3)
+	require.NoError(t, h.Clear("ab12"), "nothing to clear")
+	require.NoError(t, h.Add("ab12", HistoryEntry{SQL: "select 1"}))
+	require.NoError(t, h.Add("cd34", HistoryEntry{SQL: "select 2"}))
+
+	require.NoError(t, h.Clear("ab12"))
+	assert.NoFileExists(t, filepath.Join(dir, "ab12.jsonl"))
+	for _, store := range []*History{h, NewHistory(dir, 3)} {
+		got, err := store.Search("ab12", "", 10)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+		got, err = store.Search("cd34", "", 10)
+		require.NoError(t, err)
+		assert.Len(t, got, 1, "of another profile")
+	}
+
+	require.NoError(t, h.Add("ab12", HistoryEntry{SQL: "select 3"}))
+	got, err := h.Search("ab12", "", 10)
+	require.NoError(t, err)
+	assert.Len(t, got, 1)
+	require.ErrorIs(t, h.Clear("../x"), ErrBadProfileID)
+}

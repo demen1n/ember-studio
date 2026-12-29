@@ -4,6 +4,7 @@ import type { BackendOptions } from './backend';
 // changes of tables and exports, and the procedure P_RECALC, the view V_GOODS and the cards of small objects. Like installBackend it runs in the page and uses nothing from outside.
 export function installJobs(options: BackendOptions) {
   let runs = 0;
+  let history = [{ sql: 'select 1 from old', time: '2026-01-01T00:00:00Z', elapsedMs: 1, rows: 1 }];
   const plan = (steps: boolean) => ({
     plan: {
       statements: [
@@ -96,6 +97,11 @@ export function installJobs(options: BackendOptions) {
     };
   };
   window.e2eJobs = {
+    History: () => history,
+    ClearHistory: () => {
+      history = [];
+      return null;
+    },
     // A pasted range without the ID that the table needs.
     ImportTarget: (_conn: string, name: string) => ({
       table: name,
