@@ -165,22 +165,26 @@ func altStringEnd(s string) int {
 		return len(s)
 	}
 	open, size := utf8.DecodeRuneInString(s[2:])
-	closing := open
-	switch open {
-	case '(':
-		closing = ')'
-	case '{':
-		closing = '}'
-	case '[':
-		closing = ']'
-	case '<':
-		closing = '>'
-	}
-	end := string(closing) + "'"
+	end := altEnd(open)
 	if i := strings.Index(s[2+size:], end); i >= 0 {
 		return 2 + size + i + len(end)
 	}
 	return len(s)
+}
+
+// altEnd is what closes a q'...' literal opened with a delimiter.
+func altEnd(open rune) string {
+	switch open {
+	case '(':
+		return ")'"
+	case '{':
+		return "}'"
+	case '[':
+		return "]'"
+	case '<':
+		return ">'"
+	}
+	return string(open) + "'"
 }
 
 func isIdentStart(r rune) bool {

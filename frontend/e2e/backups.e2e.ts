@@ -10,6 +10,7 @@ async function openBackups(studio: Studio) {
 test('a copy is made, its folder is chosen, daily copies are switched off', async ({ studio }) => {
   await studio.open();
   const dialog = await openBackups(studio);
+  await expect(dialog).toContainText('вместе с паролями');
   await expect(dialog.locator('.backups-item')).toHaveCount(1);
   await dialog.getByRole('button', { name: 'Сделать копию сейчас' }).click();
   await expect(dialog.locator('.backups-item')).toHaveCount(2);
