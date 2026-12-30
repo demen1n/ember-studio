@@ -1,6 +1,9 @@
 package sqlparse
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 // passwordMask stands for a password in a text that is kept.
 const passwordMask = "'***'"
@@ -23,21 +26,57 @@ func MaskPasswords(sql string) (masked string, secrets []string) {
 			continue
 		case after && (t.Kind == String || user && t.Kind == QuotedIdent):
 			// An empty one is no secret: "... password ''' || :p".
-			if secret := strings.ReplaceAll(strings.Trim(text, `'"`), "''", "'"); secret != "" {
+			if secret := literalText(text); secret != "" {
 				secrets = append(secrets, secret)
 				text = passwordMask
 			}
-		case t.Kind == String && strings.HasPrefix(text, "'"):
-			inner := strings.ReplaceAll(strings.TrimSuffix(text[1:], "'"), "''", "'")
-			if m, found := MaskPasswords(inner); len(found) > 0 {
-				text = "'" + strings.ReplaceAll(m, "'", "''") + "'"
-				secrets = append(secrets, found...)
-			}
+		case t.Kind == String:
+			var found []string
+			text, found = maskInside(text)
+			secrets = append(secrets, found...)
 		}
 		b.WriteString(text)
 		after = t.Is("PASSWORD")
 	}
 	return b.String(), secrets
+}
+
+// maskInside masks the dynamic SQL in a string, 'text' or q'{text}'.
+func maskInside(text string) (masked string, secrets []string) {
+	if open, inner, end, ok := splitAlt(text); ok {
+		m, found := MaskPasswords(inner)
+		return open + m + end, found
+	}
+	if !strings.HasPrefix(text, "'") {
+		return text, nil // x'ABCD'
+	}
+	m, found := MaskPasswords(strings.ReplaceAll(strings.TrimSuffix(text[1:], "'"), "''", "'"))
+	if len(found) == 0 {
+		return text, nil
+	}
+	return "'" + strings.ReplaceAll(m, "'", "''") + "'", found
+}
+
+// literalText is what stands between the quotes of a string or a quoted name.
+func literalText(text string) string {
+	if _, inner, _, ok := splitAlt(text); ok {
+		return inner
+	}
+	return strings.ReplaceAll(strings.Trim(text, `'"`), "''", "'")
+}
+
+// splitAlt splits q'{text}'; end is empty when the string is not closed.
+func splitAlt(s string) (open, inner, end string, ok bool) {
+	if len(s) < 3 || s[1] != '\'' || s[0] != 'q' && s[0] != 'Q' {
+		return "", "", "", false
+	}
+	delim, size := utf8.DecodeRuneInString(s[2:])
+	from := 2 + size
+	inner, closed := strings.CutSuffix(s[from:], altEnd(delim))
+	if closed {
+		end = altEnd(delim)
+	}
+	return s[:from], inner, end, true
 }
 
 // aboutUser recognizes CREATE, ALTER, CREATE OR ALTER and RECREATE USER, and

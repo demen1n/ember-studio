@@ -76,7 +76,8 @@ binary, so it is meant to work offline.
   ones are restored.
 - **Backups** of the local data once a day: connections without passwords,
   settings, tabs and the history. The folder is yours to choose, and a copy is
-  restored from the same dialog.
+  restored from the same dialog. Texts of tabs are copied as they are, with any
+  password typed in the SQL.
 - **Search** in the texts of procedures, triggers and views, in columns,
   defaults, constraints and descriptions, with regular expressions.
 - **Monitoring** of attachments, transactions and statements; an
