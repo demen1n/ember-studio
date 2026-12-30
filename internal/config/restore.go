@@ -20,6 +20,8 @@ import (
 // before the stores read their files and the window writes its own.
 const restoreFile = "restore.zip"
 
+const settingsName = "settings.json"
+
 // maxRestored bounds what is unpacked into memory.
 const maxRestored = 2 << 30
 
@@ -41,12 +43,32 @@ func (b *Backups) PlanRestore(dir, name string) error {
 	return nil
 }
 
+// RestorePending tells whether ApplyRestore has something to do.
+func RestorePending(base string) bool {
+	for _, name := range []string{restoreFile, filepath.Join(swapDir, swapJournal)} {
+		if _, err := os.Stat(filepath.Join(base, name)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
 // ApplyRestore restores the planned copy into base; done is false when there
-// is none. Before that the present data are copied. Files of the copy replace
-// the present ones, but histories and versions are joined: what was run after
-// the copy was made is not lost. It must run before the stores are opened. A
-// copy that cannot be restored is not tried again.
+// is none. Before that the present data are copied. Connections, settings and
+// drafts become those of the copy, what it does not have is removed, but
+// histories and versions are joined: what was run after the copy was made is
+// not lost. After an error all files are as they were. It must run before the
+// stores are opened, under LockData. A copy that cannot be restored is not
+// tried again.
 func ApplyRestore(base string, now time.Time) (done bool, err error) {
+	return applyRestore(swapper{base: base, rename: os.Rename}, now)
+}
+
+func applyRestore(sw swapper, now time.Time) (done bool, err error) {
+	if err := sw.recoverSwap(); err != nil {
+		return false, err
+	}
+	base := sw.base
 	planned := filepath.Join(base, restoreFile)
 	data, err := os.ReadFile(planned) //nolint:gosec // our own file
 	if errors.Is(err, fs.ErrNotExist) {
@@ -63,8 +85,7 @@ func ApplyRestore(base string, now time.Time) (done bool, err error) {
 	if err != nil {
 		return false, err
 	}
-	settings := NewSettingsFile(filepath.Join(base, "settings.json"))
-	present, settingsErr := settings.Load()
+	present, settingsErr := NewSettingsFile(filepath.Join(base, settingsName)).Load()
 
 	b := closedBackups(base)
 	err = b.Create(cmp.Or(present.BackupDir, b.DefaultDir()), now)
@@ -75,37 +96,67 @@ func ApplyRestore(base string, now time.Time) (done bool, err error) {
 		return false, fmt.Errorf("copy the present data before restore: %w", err)
 	}
 
-	for _, f := range files {
-		if err := restore(base, f); err != nil {
+	changes, err := restored(base, files)
+	if err != nil {
+		return false, err
+	}
+	if settingsErr == nil {
+		if changes[settingsName], err = keepBackupDir(changes[settingsName], present); err != nil {
 			return false, err
 		}
 	}
-	if settingsErr != nil {
-		return true, nil // nothing to keep
+	if err := sw.swap(changes); err != nil {
+		return false, fmt.Errorf("restore: %w", err)
 	}
-	// Where the copies go belongs to this computer, not to the copy.
-	restored, err := settings.Load()
-	if err != nil {
-		return true, err
-	}
-	restored.BackupDir, restored.BackupsOff = present.BackupDir, present.BackupsOff
-	return true, settings.Save(restored)
+	return true, nil
 }
 
-func restore(base string, f localFile) error {
-	path := filepath.Join(base, filepath.FromSlash(f.name))
-	data := f.data
-	if strings.HasSuffix(f.name, ".jsonl") {
-		present, err := os.ReadFile(path) //nolint:gosec // the name is checked by unpack
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("read for restore: %w", err)
+// restored is what the files in base become, nil for one to remove.
+func restored(base string, files []localFile) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, s := range closedBackups(base).sections {
+		present, err := s.read(base)
+		if err != nil {
+			return nil, err
 		}
-		data = joinLines(present, data)
+		for _, f := range present {
+			if !strings.HasSuffix(f.name, ".jsonl") {
+				out[f.name] = nil
+			}
+		}
 	}
-	if err := WriteFile(path, data); err != nil {
-		return fmt.Errorf("restore %s: %w", f.name, err)
+	for _, f := range files {
+		out[f.name] = f.data
+		if !strings.HasSuffix(f.name, ".jsonl") {
+			continue
+		}
+		present, err := os.ReadFile(filepath.Join(base, filepath.FromSlash(f.name))) //nolint:gosec // the name is checked by unpack
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("read for restore: %w", err)
+		}
+		out[f.name] = joinLines(present, f.data)
 	}
-	return nil
+	return out, nil
+}
+
+// keepBackupDir puts the present choice of where the copies go into restored
+// settings: it belongs to this computer, not to the copy.
+func keepBackupDir(data []byte, present Settings) ([]byte, error) {
+	if data == nil && present.BackupDir == "" && !present.BackupsOff {
+		return nil, nil
+	}
+	var s Settings
+	if data != nil {
+		if err := json.Unmarshal(data, &s); err != nil {
+			return nil, fmt.Errorf("%w: settings: %w", ErrBadBackup, err)
+		}
+	}
+	s.BackupDir, s.BackupsOff = present.BackupDir, present.BackupsOff
+	out, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode settings: %w", err)
+	}
+	return append(out, '\n'), nil
 }
 
 // joinLines joins two JSON-lines files by the time in the lines, each line

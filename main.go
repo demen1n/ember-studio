@@ -3,6 +3,7 @@ package main
 
 import (
 	"embed"
+	"errors"
 	stdlog "log"
 	"log/slog"
 	"os"
@@ -55,10 +56,8 @@ func run() error {
 		log.Warn("crash file", "failed", true) // the error holds user paths
 	}
 	dir := filepath.Dir(path)
-	restored, restoreErr := config.ApplyRestore(dir, time.Now())
-	if restored || restoreErr != nil {
-		log.Info("restore from a copy", "done", restored, "failed", restoreErr != nil) // the error holds user paths
-	}
+	lock, restored := restoreData(dir, log)
+	defer func() { _ = lock.Close() }()
 	profiles, profilesErr := config.Open(path)
 
 	st := api.Stores{
@@ -71,7 +70,7 @@ func run() error {
 		Settings:  config.NewSettingsFile(filepath.Join(dir, "settings.json")),
 		LogDir:    logDir,
 		Crashed:   crashed,
-		Restored:  api.Restored{Done: restored, Err: restoreErr},
+		Restored:  restored,
 	}
 	st.Backups = config.NewBackups(dir, st.Profiles, st.Settings, st.History, st.Drafts, st.Versions)
 	app := api.New(st, log)
@@ -104,4 +103,31 @@ func run() error {
 		return err
 	}
 	return nil
+}
+
+// closingFor is how long another copy of the program may take to close: the
+// user restores a copy, the program closes, and they start it again.
+const closingFor = 5 * time.Second
+
+// restoreData does a planned restore. The lock is held while the program
+// runs: a second launch leaves the plan alone and goes on to Wails, which
+// shows the window of the first one.
+func restoreData(dir string, log *slog.Logger) (*config.Lock, api.Restored) {
+	var wait time.Duration
+	if config.RestorePending(dir) {
+		wait = closingFor
+	}
+	lock, err := config.LockData(dir, wait)
+	if errors.Is(err, config.ErrInUse) {
+		log.Info("data in use", "waited", wait)
+		return nil, api.Restored{}
+	}
+	if err != nil {
+		log.Warn("lock data", "failed", true) // some network folders have no locks; the error holds user paths
+	}
+	done, err := config.ApplyRestore(dir, time.Now())
+	if done || err != nil {
+		log.Info("restore from a copy", "done", done, "failed", err != nil) // the error holds user paths
+	}
+	return lock, api.Restored{Done: done, Err: err}
 }

@@ -67,6 +67,8 @@ func TestRestoreNews(t *testing.T) {
 	app.restored = Restored{Err: errors.New("broken")}
 	assert.Equal(t, RestoreNews{Error: "broken"}, app.RestoreNews())
 	assert.Equal(t, RestoreNews{}, app.RestoreNews(), "told once")
+	app.restored = Restored{Err: config.ErrRestoreInterrupted}
+	assert.Contains(t, app.RestoreNews().Error, "возвращены прежние данные")
 }
 
 func TestHistoryOfAll(t *testing.T) {
