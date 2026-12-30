@@ -111,3 +111,58 @@ test('a file that is not read is told to the connection, which works on', async 
   a.update({ docs: [sql('a', 'new')], activeId: 'a' });
   expect(saved()).toEqual(['new']);
 });
+
+const proc = (id: string, text?: string): Doc => ({
+  id,
+  type: 'object',
+  kind: 'procedure',
+  name: 'P',
+  ...(text !== undefined && { edit: { stamp: 's', parts: [text] } }),
+});
+const edits = (drafts: config.Draft[]) => drafts.map((d) => d.routine?.parts[0]);
+
+test.each([
+  ['different edits are both saved', 'A', 'B', ['A', 'B']],
+  ['equal edits are saved once', 'A', 'A', ['A']],
+  ['the edited one is saved, not the clean one', undefined, 'B', ['B']],
+  ['the edited one is saved, not the clean one after it', 'A', undefined, ['A']],
+  ['clean ones are saved once', undefined, undefined, [undefined]],
+])('one procedure in two connections: %s', async (_name, one, two, want) => {
+  file = [];
+  const tabs = new SharedTabs({ read, save });
+  const a = tabs.open('p');
+  const b = tabs.open('p');
+  await a.tabs;
+  await b.tabs;
+  const inA = { docs: [proc('a', one)], activeId: 'a' };
+  const inB = { docs: [proc('b', two)], activeId: 'b' };
+  // Whichever is shown last.
+  a.update(inA);
+  b.update(inB);
+  expect(edits(file)).toEqual(want);
+  a.update(inA);
+  expect(edits(file)).toEqual(want);
+});
+
+test.each([
+  ['the first', 0],
+  ['the second', 1],
+])('different edits outlive a disconnect of %s and a restart', async (_name, closed) => {
+  file = [];
+  const tabs = new SharedTabs({ read, save });
+  const shares = [tabs.open('p'), tabs.open('p')];
+  await Promise.all(shares.map((s) => s.tabs));
+  const shown = [
+    { docs: [proc('a', 'A')], activeId: 'a' },
+    { docs: [proc('b', 'B')], activeId: 'b' },
+  ];
+  shares.forEach((s, i) => {
+    s.update(shown[i] ?? { docs: [] });
+  });
+  shares[closed]?.close();
+  shares[1 - closed]?.update(shown[1 - closed] ?? { docs: [] });
+  expect(edits(file).sort()).toEqual(['A', 'B']);
+
+  const restarted = await new SharedTabs({ read, save }).open('p').tabs;
+  expect(edits(toDrafts(restarted.docs)).sort()).toEqual(['A', 'B']);
+});

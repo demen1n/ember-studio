@@ -135,20 +135,31 @@ export function restore(saved: config.Draft[], open: Doc[]): { docs: Doc[]; acti
   return join({ docs: list, activeId: activeId ?? list[0]?.id }, open);
 }
 
-// join puts tabs before those that are open already; none is opened twice.
+// join puts tabs before those that are open already; none is opened twice,
+// unless both have edits of their own.
 export function join(
   before: { docs: Doc[]; activeId?: string },
   open: Doc[],
 ): { docs: Doc[]; activeId?: string } {
   const list = before.docs.filter((d) => isEditKept(d) || !open.some((o) => sameTab(o, d)));
   const active = list.find((d) => d.id === before.activeId) ?? list[0];
-  // One opened a moment ago has no edits yet.
-  const rest = open.filter((o) => !list.some((d) => sameTab(o, d)));
+  const rest = open.filter((o) => !list.some((d) => isCopy(o, d)));
   return { docs: [...list, ...rest], activeId: active?.id };
 }
 
-// sameTab tells two tabs of one object or one tool.
-export function sameTab(a: Doc, b: Doc): boolean {
+// isCopy tells two tabs of which one is enough. Two connections may edit one
+// object in different ways: those tabs are not copies.
+export const isCopy = (a: Doc, b: Doc) => covers(a, b) || covers(b, a);
+
+// covers tells that nothing of tab b is lost when only tab a stays.
+export const covers = (a: Doc, b: Doc) =>
+  sameTab(a, b) && (editText(b) === undefined || editText(a) === editText(b));
+
+const editText = (d: Doc) =>
+  d.type === 'object' && d.edit ? JSON.stringify([d.edit.parts, d.edit.form ?? '']) : undefined;
+
+// sameTab tells two tabs of one object or one tool, whatever their edits.
+function sameTab(a: Doc, b: Doc): boolean {
   if (a.type === 'object' && b.type === 'object')
     return a.kind === b.kind && a.name === b.name && a.name !== ''; // new ones differ
   const many = ['object', 'sql', 'script', 'import'];

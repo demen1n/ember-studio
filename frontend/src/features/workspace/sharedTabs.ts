@@ -1,5 +1,5 @@
 import type { config } from '../../wailsjs/go/models';
-import { isEditKept, nextId, restore, sameTab, toDrafts } from './drafts';
+import { isCopy, isEditKept, nextId, restore, toDrafts } from './drafts';
 import type { Doc } from './useDocs';
 
 export interface Shown {
@@ -95,14 +95,14 @@ export class SharedTabs {
 }
 
 // together lists the tabs of all connections, those shown by several of them
-// once. An empty editor, which every connection starts with, is not worth
+// once, unless their edits differ. An empty editor, which every connection starts with, is not worth
 // keeping next to the tabs of another one.
 function together(p: Profile): Doc[] {
   const parts = [...p.live.values(), p.left].filter((s) => s.docs.length > 0);
   const out: Doc[] = [];
   for (const d of parts.flatMap((s) => s.docs)) {
     if (parts.length > 1 && isBlank(d)) continue;
-    const same = out.findIndex((o) => sameTab(o, d));
+    const same = out.findIndex((o) => isCopy(o, d));
     if (same < 0) out.push(d);
     else if (isBetter(d, out[same], p.activeId)) out[same] = d;
   }

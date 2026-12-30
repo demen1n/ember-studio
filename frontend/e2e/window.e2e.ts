@@ -79,6 +79,40 @@ test('two connections to one database keep the tabs of both', async ({ studio })
   await expect(studio.tab('SQL')).toHaveCount(2);
 });
 
+test('one view edited differently in two connections keeps both texts', async ({ studio }) => {
+  const { page } = studio;
+  await studio.open();
+  const edit = async (text: string) => {
+    await page.locator('.workspace:visible .tree-group', { hasText: 'Представления' }).click();
+    await page
+      .locator('.workspace:visible .tree .tree-node')
+      .filter({ hasText: /^\s*V_GOODS$/ })
+      .dblclick();
+    await expect(page.locator('.routine-editor:visible .monaco-editor').first()).toBeVisible();
+    await studio.typeSql(text);
+  };
+  await studio.connect('Склад');
+  await edit('create view one');
+  await page.locator('.workspace:visible .conn-add').click();
+  await page.locator('.picker-modal .picker-name').filter({ hasText: 'Склад' }).dblclick();
+  await expect(page.locator('.workspace')).toHaveCount(2);
+  await expect(page.locator('.picker-modal')).toBeHidden();
+  await edit('create view two');
+
+  const saved = async () => JSON.stringify((await studio.calls('SaveDrafts')).at(-1)?.args ?? []);
+  await expect.poll(saved).toMatch(/create view one.*create view two/);
+
+  await page.reload();
+  await studio.connect('Склад');
+  const tabs = studio.tab('V_GOODS');
+  await expect(tabs).toHaveCount(2);
+  const text = page.locator('.routine-editor:visible .monaco-editor').first();
+  await tabs.first().click();
+  await expect(text).toContainText(/view\sone/);
+  await tabs.last().click();
+  await expect(text).toContainText(/view\stwo/);
+});
+
 test('tabs that were not read or saved are told about', async ({ studio }) => {
   await studio.open({ failures: { Drafts: 1, SaveDrafts: 1 } });
   await studio.connect('Склад');

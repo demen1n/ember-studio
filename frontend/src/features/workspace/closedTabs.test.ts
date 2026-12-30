@@ -60,3 +60,11 @@ test('a tab comes back under a new ID, one that is open is shown', () => {
     activeId: 't',
   });
 });
+
+test('a closed tab with edits comes back next to an open one without them', () => {
+  const edited: Doc = { ...table, id: 'old', edit: { stamp: 's', parts: ['A'] } };
+  const got = reopen([table], doc(edited));
+  expect(got.docs).toHaveLength(2);
+  expect(got.docs.find((d) => d.id === got.activeId)).toMatchObject({ edit: { parts: ['A'] } });
+  expect(reopen([{ ...edited, id: 'o' }], doc(edited)).docs).toHaveLength(1);
+});

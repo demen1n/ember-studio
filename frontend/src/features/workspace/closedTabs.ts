@@ -1,5 +1,5 @@
 import { newTabId, type QueryTab } from '../sql-editor/queryTabs';
-import { nextId, sameTab } from './drafts';
+import { covers, nextId } from './drafts';
 import type { Doc, SqlDoc } from './useDocs';
 
 // Closed is a tab that can be opened again: one of the workspace or a query
@@ -34,7 +34,9 @@ function isWorth(c: Closed): boolean {
 }
 
 // reopen puts a closed tab back in its place, under a new ID: the old one
-// named a transaction. A query tab whose editor is gone gets one of its own.
+// named a transaction. An object open meanwhile is shown instead, unless the
+// closed tab has edits that are not in it. A query tab whose editor is gone
+// gets one of its own.
 export function reopen(docs: Doc[], c: Closed): { docs: Doc[]; activeId: string } {
   if (c.type === 'query') {
     const tab = { ...c.tab, id: newTabId() };
@@ -46,7 +48,7 @@ export function reopen(docs: Doc[], c: Closed): { docs: Doc[]; activeId: string 
     const doc: Doc = { id: nextId(), type: 'sql', title: c.title, tabs: [tab], activeTab: tab.id };
     return { docs: [...docs, doc], activeId: doc.id };
   }
-  const open = docs.find((d) => sameTab(d, c.doc));
+  const open = docs.find((d) => covers(d, c.doc));
   if (open) return { docs, activeId: open.id };
   const doc: Doc =
     c.doc.type === 'sql'
