@@ -1,10 +1,12 @@
 package config
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -75,7 +77,8 @@ func NewHistory(dir string, foldAt int) *History {
 	return &History{dir: dir, foldAt: foldAt, entries: map[string][]HistoryEntry{}}
 }
 
-// Add appends an entry to the profile history.
+// Add appends an entry to the profile history. It does not read the file: the
+// statement that was run would wait for that.
 func (h *History) Add(profileID string, e HistoryEntry) error {
 	path, err := profileFile(h.dir, profileID, ".jsonl")
 	if err != nil {
@@ -84,11 +87,9 @@ func (h *History) Add(profileID string, e HistoryEntry) error {
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	list, err := h.load(profileID, path)
-	if err != nil {
-		return err
+	if list, ok := h.entries[profileID]; ok {
+		h.entries[profileID] = append(list, e)
 	}
-	h.entries[profileID] = append(list, e)
 	return appendLine(path, e)
 }
 
@@ -113,20 +114,9 @@ func (h *History) load(profileID, path string) ([]HistoryEntry, error) {
 		return list, nil
 	}
 
-	data, err := os.ReadFile(path) //nolint:gosec // the path is built from a checked profile ID
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+	list, err := readHistory(path)
 	if err != nil {
-		return nil, fmt.Errorf("read history: %w", err)
-	}
-
-	var list []HistoryEntry
-	for line := range bytes.Lines(data) {
-		var e HistoryEntry
-		if json.Unmarshal(line, &e) == nil { // a torn line is skipped
-			list = append(list, e)
-		}
+		return nil, err
 	}
 	if len(list) > h.foldAt {
 		if short := fold(list, time.Now().Add(-foldAfter)); len(short) < len(list) {
@@ -138,6 +128,33 @@ func (h *History) load(profileID, path string) ([]HistoryEntry, error) {
 	}
 	h.entries[profileID] = list
 	return list, nil
+}
+
+// readHistory reads a file line by line: whole, it would take as much memory
+// again as its entries.
+func readHistory(path string) ([]HistoryEntry, error) {
+	f, err := os.Open(path) //nolint:gosec // the path is built from a checked profile ID
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read history: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	var list []HistoryEntry
+	for r := bufio.NewReaderSize(f, 1<<16); ; {
+		line, err := r.ReadBytes('\n')
+		var e HistoryEntry
+		if json.Unmarshal(line, &e) == nil { // a torn line is skipped
+			list = append(list, e)
+		}
+		if errors.Is(err, io.EOF) {
+			return list, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read history: %w", err)
+		}
+	}
 }
 
 // fold drops the entries before a time whose statement was run again later:
