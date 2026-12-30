@@ -42,6 +42,7 @@ export interface E2E {
   html?: string[]; // the same as HTML, where a test catches it
   missing: string[]; // methods called that the mock does not have
   emit: (event: string, data?: unknown) => void;
+  failures: Record<string, number>; // BackendOptions.failures still to come
 }
 
 declare global {
@@ -425,6 +426,7 @@ export function installBackend(options: BackendOptions) {
       missing,
       clipboard,
       emit,
+      failures,
     } satisfies E2E,
   });
 }

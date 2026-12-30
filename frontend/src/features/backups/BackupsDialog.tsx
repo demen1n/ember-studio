@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { flushSettings, updateSettings, useSettings } from '../../app/settings';
-import { quitNow } from '../../app/useQuit';
 import { errorText } from '../../shared/errors';
 import { Modal } from '../../shared/Modal';
 import {
@@ -52,11 +51,12 @@ function RestoreDialog({ backup, busy, onAccept, onCancel }: RestoreDialogProps)
 
 interface BackupsDialogProps {
   busy: boolean; // closing the program would lose something
+  onQuit: () => void;
   onClose: () => void;
 }
 
 // BackupsDialog shows the copies of the local data, makes and restores them.
-export function BackupsDialog({ busy, onClose }: BackupsDialogProps) {
+export function BackupsDialog({ busy, onQuit, onClose }: BackupsDialogProps) {
   const off = useSettings((s) => s.backupsOff);
   const custom = useSettings((s) => s.backupDir) !== '';
   const [list, setList] = useState<api.BackupList>();
@@ -196,7 +196,7 @@ export function BackupsDialog({ busy, onClose }: BackupsDialogProps) {
             setRestoring(undefined);
             run(async () => {
               await RestoreBackup(name);
-              quitNow();
+              onQuit();
             });
           }}
         />

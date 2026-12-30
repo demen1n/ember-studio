@@ -1,36 +1,64 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { draftSaver } from '../features/workspace/useDocs';
+import { errorText } from '../shared/errors';
 import { report } from '../shared/report';
 import { flushSettings } from './settings';
 import { HoldClose, Quit } from '../wailsjs/go/api/App';
 import { EventsOn } from '../wailsjs/runtime/runtime';
 
-async function quit() {
-  await Promise.all([draftSaver.flush(), flushSettings()]);
-  await Quit();
-}
+// Question is what keeps the window open: work that closing would lose, or
+// tabs that could not be saved.
+type Question = { about: 'losses' } | { about: 'unsaved'; error: string };
 
-export const quitNow = () => {
-  quit().catch((e: unknown) => {
+const force = () => {
+  Quit().catch((e: unknown) => {
     report('quit', e);
+  });
+};
+
+// The core takes a window that does not answer for dead and closes it with
+// the next attempt: it is told that the user is being asked.
+const hold = () => {
+  HoldClose().catch((e: unknown) => {
+    report('hold close', e);
   });
 };
 
 // useQuit answers the core when the user closes the window: closes at once,
 // or asks first when something would be lost.
 export function useQuit(losing: boolean) {
-  const [asking, setAsking] = useState(false);
+  const [question, setQuestion] = useState<Question>();
+  const [saving, setSaving] = useState(false);
+  const attempt = useRef(0); // a cancelled one must not close the window
 
-  const onClosing = useEffectEvent(() => {
-    if (!losing) {
-      quitNow();
+  // quit saves the tabs and closes the program, unless they are not saved.
+  const quit = async () => {
+    const mine = ++attempt.current;
+    setSaving(true);
+    const [errors] = await Promise.all([draftSaver.flush(), flushSettings()]);
+    if (mine !== attempt.current) return;
+    setSaving(false);
+    if (errors.length === 0) {
+      force();
       return;
     }
-    setAsking(true);
-    HoldClose().catch((e: unknown) => {
-      report('hold close', e);
+    setQuestion({ about: 'unsaved', error: errorText(errors[0]) });
+    hold();
+  };
+  const accept = () => {
+    quit().catch((e: unknown) => {
+      report('quit', e);
     });
+  };
+
+  const onClosing = useEffectEvent(() => {
+    if (!question && !losing) {
+      accept();
+      return;
+    }
+    if (!question) setQuestion({ about: 'losses' });
+    hold();
   });
   useEffect(
     () =>
@@ -41,10 +69,14 @@ export function useQuit(losing: boolean) {
   );
 
   return {
-    asking,
-    accept: quitNow,
+    question,
+    saving,
+    accept,
+    force,
     cancel: () => {
-      setAsking(false);
+      attempt.current++;
+      setSaving(false);
+      setQuestion(undefined);
     },
   };
 }

@@ -22,6 +22,7 @@ import { BackupBanners } from '../features/backups/BackupBanners';
 import { BackupsDialog } from '../features/backups/BackupsDialog';
 import { QuitDialog } from './QuitDialog';
 import { StatusBar } from './StatusBar';
+import { UnsavedDialog } from './UnsavedDialog';
 import { useQuit } from './useQuit';
 import './App.css';
 
@@ -195,6 +196,7 @@ export function App() {
       {backups && (
         <BackupsDialog
           busy={panel.losses.length > 0}
+          onQuit={quit.accept}
           onClose={() => {
             setBackups(false);
           }}
@@ -269,7 +271,7 @@ export function App() {
           }}
         />
       )}
-      {quit.asking && (
+      {quit.question?.about === 'losses' && (
         <QuitDialog
           losses={panel.losses}
           onShow={(connId, docId) => {
@@ -277,6 +279,15 @@ export function App() {
             openIn({ connId, type: 'tab', docId, seq: Date.now() });
           }}
           onAccept={quit.accept}
+          onCancel={quit.cancel}
+        />
+      )}
+      {quit.question?.about === 'unsaved' && (
+        <UnsavedDialog
+          error={quit.question.error}
+          saving={quit.saving}
+          onRetry={quit.accept}
+          onQuit={quit.force}
           onCancel={quit.cancel}
         />
       )}
