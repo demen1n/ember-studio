@@ -57,11 +57,44 @@
   background: var(--prod);
 }
 
+.doc-strip-frame {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
 .doc-strip {
   display: flex;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+
+  /* a tab scrolled to does not end up under an arrow */
+  scroll-padding-inline: calc(var(--px) * 28);
+}
+
+/* The arrows lie over the ends: showing one moves no tab. */
+
+.doc-tabs .doc-scroll {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: calc(var(--px) * 24);
+  padding: 0;
+  border-radius: 0;
+  color: var(--text);
+  background: var(--chrome);
+}
+
+.doc-tabs .doc-scroll.left {
+  left: 0;
+  border-right: 1px solid var(--border);
+}
+
+.doc-tabs .doc-scroll.right {
+  right: 0;
+  border-left: 1px solid var(--border);
 }
 
 .doc-group {
@@ -126,6 +159,11 @@
   flex: none;
   align-self: center;
   color: var(--muted);
+}
+
+.doc-list {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
 
 /* all tabs are closed */

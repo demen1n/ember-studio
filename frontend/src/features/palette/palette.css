@@ -38,3 +38,23 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.palette-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.palette li .palette-close {
+  flex: none;
+  min-height: calc(var(--px) * 18);
+  padding: 0 var(--s-2);
+  color: var(--muted);
+  background: none;
+  border: none;
+}
+
+.palette li .palette-close:hover {
+  color: var(--text);
+}

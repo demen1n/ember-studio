@@ -24,6 +24,8 @@ import { usePalette } from '../palette/usePalette';
 import { SqlDocView } from '../sql-editor/SqlDocView';
 import { commandEntries } from './commands';
 import { DocTabs } from './DocTabs';
+import { TabList } from './TabList';
+import { useTabList } from './useTabList';
 import { EmptyWorkspace } from './EmptyWorkspace';
 import type { LostTab } from './tabState';
 import type { Goto } from './goto';
@@ -135,6 +137,7 @@ export function Workspace(props: WorkspaceProps) {
     },
     [setActiveId],
   );
+  const tabs = useTabList(docs.docs, active, docs.patchSql, showTab);
   const reopen = () => {
     if (docs.reopenClosed()) setFocusSeq((n) => n + 1);
   };
@@ -142,6 +145,7 @@ export function Workspace(props: WorkspaceProps) {
   useWorkspaceKeys(!hidden, {
     search: openSearch,
     reopen,
+    list: tabs.open,
     step: (by) => {
       docs.stepTab(by, active?.id);
       setFocusSeq((n) => n + 1);
@@ -215,6 +219,7 @@ export function Workspace(props: WorkspaceProps) {
               onNewScript={newScript}
               onOpenScript={openScriptFile}
               onImport={newImport}
+              onList={tabs.open}
             />
             {docs.docs.map((d) => (
               <div key={`${d.id}:${String(gen)}`} className="doc-body" hidden={d.id !== active?.id}>
@@ -373,6 +378,7 @@ export function Workspace(props: WorkspaceProps) {
             connId={connection.id}
             profileId={connection.profileId}
             start={palette.start}
+            tabs={tabs.others}
             commands={commandEntries(
               connection,
               connections,
@@ -385,6 +391,7 @@ export function Workspace(props: WorkspaceProps) {
                 importData: newImport,
                 go,
                 reopen,
+                tabs: tabs.open,
                 snippets: props.onSnippets,
                 settings: props.onSettings,
                 logs: props.onLogs,
@@ -400,6 +407,9 @@ export function Workspace(props: WorkspaceProps) {
             onOpenObject={openObject}
             onClose={palette.close}
           />
+        )}
+        {tabs.listed && (
+          <TabList list={tabs} losses={closing.losses} onCloseTab={closing.request} />
         )}
         <CloseDialogs closing={closing} docs={docs.docs} />
         <ActionDialog host={host} prod={env === 'prod'} />

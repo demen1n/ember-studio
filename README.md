@@ -96,7 +96,7 @@ and a profile can require it.
 | F9 | Run the statement at the cursor or the selection; in the procedure editor, call the procedure |
 | Ctrl+F9 | Prepare it: check and show the plan without running |
 | Ctrl+Alt+C, Ctrl+Alt+R | Commit, Rollback |
-| Ctrl+P, Ctrl+Shift+P | Jump to an object, command palette |
+| Ctrl+P, Ctrl+Shift+P | Jump to an open tab or an object, command palette |
 | Alt+G, Ctrl+G | Go to a line by its number |
 | Alt+Shift+F | Format the queries of the text or of the selection |
 | Ctrl+Space, then Shift+↓, Shift+↑ | Mark several columns in the completion list; Enter inserts them all |
@@ -104,6 +104,7 @@ and a profile can require it.
 | Ctrl+Shift+F | Search in metadata |
 | Ctrl+T, Ctrl+W | New query tab, close the tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |
+| Ctrl+E | List of the open tabs: search by name or by the text of a query; Enter at once goes to the tab shown before |
 | Ctrl+Shift+T | Reopen the tab closed last |
 | F4 | Pick a value from the referenced table |
 

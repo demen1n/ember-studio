@@ -5,6 +5,7 @@ import { isModalOpen } from '../../shared/modals';
 interface Keys {
   search: () => void; // Ctrl+Shift+F
   reopen: () => void; // Ctrl+Shift+T
+  list: () => void; // Ctrl+E
   step: (by: -1 | 1) => void; // Ctrl+Tab, Ctrl+PgDn; with Shift or PgUp back
   // Ctrl+W; undefined leaves it to the SQL editor, which closes a query.
   close?: () => void;
@@ -21,6 +22,7 @@ function commandOf(e: KeyboardEvent, keys: Keys): (() => void) | undefined {
   };
   if (e.code === 'Tab') return go(e.shiftKey ? -1 : 1);
   if (e.shiftKey) return undefined;
+  if (e.code === 'KeyE') return keys.list;
   if (e.code === 'PageDown') return go(1);
   if (e.code === 'PageUp') return go(-1);
   return e.code === 'KeyW' ? keys.close : undefined;
