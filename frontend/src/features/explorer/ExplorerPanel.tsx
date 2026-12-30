@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 import { ExplorerTree, type ExplorerActions } from './ExplorerTree';
 import { useExplorer } from './useExplorer';
 import { useFavorites } from './useFavorites';
@@ -9,7 +11,10 @@ interface ExplorerPanelProps {
   actions: Omit<ExplorerActions, 'refresh'>;
 }
 
-export function ExplorerPanel({ connId, profileId, actions }: ExplorerPanelProps) {
+// ExplorerPanel is the tree of objects with its filter. With thousands of open
+// nodes it takes long to draw: a change of the workspace alone does not.
+export const ExplorerPanel = memo(function ExplorerPanel(props: ExplorerPanelProps) {
+  const { connId, profileId, actions } = props;
   const { favorites, toggle } = useFavorites(profileId);
   const ex = useExplorer(connId, favorites);
 
@@ -57,4 +62,4 @@ export function ExplorerPanel({ connId, profileId, actions }: ExplorerPanelProps
       />
     </aside>
   );
-}
+});

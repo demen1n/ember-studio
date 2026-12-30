@@ -66,6 +66,7 @@ func TestHistoryFold(t *testing.T) {
 	year := now.AddDate(-1, 0, 0)
 	for i, sql := range []string{"tricky", "daily", "daily", "daily"} {
 		require.NoError(t, h.Add("ab12", HistoryEntry{Time: year.Add(time.Duration(i) * time.Hour), SQL: sql}))
+		require.Len(t, find(t, h, "ab12", HistoryQuery{}), i+1, "read once, then kept up")
 	}
 	for range 2 {
 		require.NoError(t, h.Add("ab12", HistoryEntry{Time: now, SQL: "new"}))
