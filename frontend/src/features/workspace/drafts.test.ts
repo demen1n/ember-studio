@@ -88,3 +88,12 @@ test('a tab opened before the drafts came is kept and not doubled', () => {
   expect(got.docs.map((d) => d.type)).toEqual(['search', 'object']);
   expect(got.docs[1]?.id).toBe('o');
 });
+
+test('edits made before the drafts came are kept next to the saved ones', () => {
+  const edited = (text: string): Doc => ({ ...table, edit: { stamp: 's', parts: [text] } });
+  const texts = (docs: Doc[]) => docs.map((d) => d.type === 'object' && d.edit?.parts[0]);
+  const saved = toDrafts([edited('A')]);
+  expect(texts(restore(saved, [edited('B')]).docs)).toEqual(['A', 'B']);
+  expect(texts(restore(saved, [edited('A')]).docs)).toEqual(['A']);
+  expect(texts(restore(saved, [table]).docs)).toEqual(['A']);
+});
