@@ -28,7 +28,7 @@ test('flush saves every profile at once, and only once', async () => {
   const s = new DraftSaver<string>(save, 800);
   s.schedule('p1', () => 'a');
   s.schedule('p2', () => 'b');
-  await s.flush();
+  expect(await s.flush()).toEqual([new Error('disk')]);
   await vi.advanceTimersByTimeAsync(1000);
   expect(save.mock.calls).toEqual([
     ['p1', 'a'],
@@ -68,8 +68,8 @@ test('a failed save is told and goes again with the next flush', async () => {
   s.subscribe(told);
   s.schedule('p1', () => 'a');
   await vi.advanceTimersByTimeAsync(800);
-  await s.flush();
-  await s.flush();
+  expect(await s.flush()).toEqual([]);
+  expect(await s.flush()).toEqual([]);
   expect(save).toHaveBeenCalledTimes(2);
   expect(told.mock.calls).toEqual([
     ['p1', 'disk full'],

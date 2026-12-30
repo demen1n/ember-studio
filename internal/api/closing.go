@@ -17,8 +17,9 @@ func (a *App) BeforeClose(context.Context) (prevent bool) {
 	a.mu.Lock()
 	asked := a.closeAsked
 	dead := !asked.IsZero() && time.Since(asked) > closeAnswerIn
-	// Without connections there are no tabs, so nothing to lose.
-	if a.quitting || dead || len(a.conns) == 0 {
+	// Before the first connection there are no tabs, so nothing to lose. Those
+	// of a closed connection may still wait to be saved.
+	if a.quitting || dead || a.seq == 0 {
 		a.mu.Unlock()
 		if dead {
 			a.log.Warn("window closed without an answer of the frontend")

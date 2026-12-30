@@ -23,24 +23,24 @@ func TestBeforeClose(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		conns   int
+		seq     uint64 // connections made so far
 		prepare func(a *App)
 		prevent bool
 		asks    int
 	}{
-		{name: "no connections", prepare: func(*App) {}},
-		{name: "asks the frontend", conns: 1, prepare: func(*App) {}, prevent: true, asks: 1},
+		{name: "no connection yet", prepare: func(*App) {}},
+		{name: "asks the frontend", seq: 1, prepare: func(*App) {}, prevent: true, asks: 1},
 		{
-			name: "asks again while waiting", conns: 1,
+			name: "asks again while waiting", seq: 1,
 			prepare: func(a *App) { a.BeforeClose(t.Context()) }, prevent: true, asks: 2,
 		},
-		{name: "frontend agreed", conns: 1, prepare: func(a *App) { a.Quit() }},
+		{name: "frontend agreed", seq: 1, prepare: func(a *App) { a.Quit() }},
 		{
-			name: "frontend does not answer", conns: 1,
+			name: "frontend does not answer", seq: 1,
 			prepare: func(a *App) { a.closeAsked = time.Now().Add(-2 * closeAnswerIn) },
 		},
 		{
-			name: "user cancelled long ago", conns: 1,
+			name: "user cancelled long ago", seq: 1,
 			prepare: func(a *App) {
 				a.closeAsked = time.Now().Add(-2 * closeAnswerIn)
 				a.HoldClose()
@@ -54,9 +54,7 @@ func TestBeforeClose(t *testing.T) {
 			app := newTestApp(t)
 			ui := &closeUI{}
 			app.ui = ui
-			if tt.conns > 0 {
-				app.conns["c1"] = &session{}
-			}
+			app.seq = tt.seq
 			tt.prepare(app.App)
 			assert.Equal(t, tt.prevent, app.BeforeClose(t.Context()))
 			assert.Len(t, ui.events, tt.asks)

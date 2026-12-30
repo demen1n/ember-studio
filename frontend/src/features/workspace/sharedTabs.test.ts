@@ -166,3 +166,15 @@ test.each([
   const restarted = await new SharedTabs({ read, save }).open('p').tabs;
   expect(edits(toDrafts(restarted.docs)).sort()).toEqual(['A', 'B']);
 });
+
+test('tabs that did not get to the file come back to the next connection', async () => {
+  const lost = vi.fn<() => Promise<config.Draft[] | undefined>>(read);
+  const tabs = new SharedTabs({ read: lost, save: () => undefined });
+  const a = tabs.open('p');
+  await a.tabs;
+  a.update({ docs: [sql('a', 'typed')], activeId: 'a' });
+  a.close();
+  lost.mockResolvedValue(undefined);
+  tabs.open('p').close(); // before it is read
+  expect(labels((await tabs.open('p').tabs).docs)).toEqual(['typed']);
+});

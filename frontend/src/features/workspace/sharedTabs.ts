@@ -25,7 +25,8 @@ interface Profile {
 }
 
 interface Files {
-  read: (profileId: string) => Promise<config.Draft[]>;
+  // read gives undefined when the file is older than what was to be saved.
+  read: (profileId: string) => Promise<config.Draft[] | undefined>;
   save: (profileId: string, drafts: () => config.Draft[]) => void;
 }
 
@@ -37,7 +38,9 @@ export class SharedTabs {
   constructor(private files: Files) {}
 
   open(profileId: string): Share {
-    const p = this.profiles.get(profileId) ?? this.start(profileId);
+    // Without a connection the file is read again: scripts may have changed.
+    const known = this.profiles.get(profileId);
+    const p = known && known.live.size > 0 ? known : this.start(profileId, known?.left);
     const key = Symbol(profileId);
     p.live.set(key, { docs: [] });
     return {
@@ -63,24 +66,23 @@ export class SharedTabs {
           docs: [...p.left.docs, ...kept.docs],
           activeId: kept.activeId ?? p.left.activeId,
         };
-        // The next connection reads the file again: scripts may have changed.
-        if (p.live.size === 0 && this.profiles.get(profileId) === p)
-          this.profiles.delete(profileId);
       },
     };
   }
 
-  private start(profileId: string): Profile {
+  // start reads the tabs of a profile; left are those of its last connection,
+  // for when they did not get to the file.
+  private start(profileId: string, left: Shown = { docs: [] }): Profile {
     const p: Profile = {
       live: new Map(),
-      left: { docs: [] },
+      left,
       ready: false,
       loading: Promise.resolve(),
     };
     p.loading = this.files
       .read(profileId)
       .then((drafts) => {
-        p.left = restore(drafts, []);
+        if (drafts) p.left = restore(drafts, []);
       })
       .finally(() => {
         p.ready = true;

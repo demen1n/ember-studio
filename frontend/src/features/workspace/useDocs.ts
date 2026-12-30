@@ -91,7 +91,10 @@ export const draftSaver = new DraftSaver<config.Draft[]>(SaveDrafts, 800);
 
 const sharedTabs = new SharedTabs({
   // The last changes of a connection just closed may still wait.
-  read: (profileId) => draftSaver.flush().then(() => Drafts(profileId)),
+  read: async (profileId) => {
+    await draftSaver.flush();
+    return draftSaver.isFailed(profileId) ? undefined : Drafts(profileId);
+  },
   save: (profileId, drafts) => {
     draftSaver.schedule(profileId, drafts);
   },

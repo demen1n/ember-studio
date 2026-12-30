@@ -11,6 +11,7 @@ interface Pending<T> {
 export class DraftSaver<T> {
   private pending = new Map<string, Pending<T>>();
   private saving = new Map<string, Promise<void>>(); // the last save of each profile
+  private failed = new Map<string, unknown>(); // errors of the last saves
   private listeners = new Set<Listener>();
 
   constructor(
@@ -35,11 +36,16 @@ export class DraftSaver<T> {
   }
 
   // flush saves what still waits, and ends when the saves under way have
-  // ended too. It does not fail: closing goes on anyway.
-  async flush(): Promise<void> {
+  // ended too. It does not fail but returns the errors: what was not saved
+  // still waits.
+  async flush(): Promise<unknown[]> {
     for (const id of [...this.pending.keys()]) this.start(id);
     await Promise.all(this.saving.values());
+    return [...this.failed.values()];
   }
+
+  // isFailed tells that the last save of a profile failed.
+  isFailed = (profileId: string) => this.failed.has(profileId);
 
   private start(profileId: string) {
     const p = this.pending.get(profileId);
@@ -57,8 +63,10 @@ export class DraftSaver<T> {
     let error: unknown;
     try {
       await this.save(profileId, drafts());
+      this.failed.delete(profileId);
     } catch (e) {
       error = e;
+      this.failed.set(profileId, e);
       if (!this.pending.has(profileId)) this.pending.set(profileId, { drafts });
     }
     this.listeners.forEach((f) => {
