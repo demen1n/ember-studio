@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ContextMenu } from '../../shared/ContextMenu';
 import { menuAt, type MenuPlace } from '../../shared/menuAt';
-import { Icon, type IconName } from '../../shared/Icon';
-import { kindIcon } from '../../shared/kindIcon';
+import { Icon } from '../../shared/Icon';
+import { docIcon } from './docIcon';
 import { type Loss, lossText } from './tabState';
 import { docTitle, type Doc } from './useDocs';
+import { useOverflow } from './useOverflow';
 
 interface DocTabsProps {
   docs: Doc[];
@@ -23,22 +24,7 @@ interface DocTabsProps {
   onNewScript: () => void;
   onOpenScript: () => void;
   onImport: () => void;
-}
-
-const icons = {
-  sql: 'sql',
-  script: 'file',
-  import: 'download',
-  search: 'search',
-  compare: 'compare',
-  monitor: 'activity',
-  validity: 'exception',
-  debug: 'procedure',
-} as const;
-
-function docIcon(d: Doc): IconName {
-  if (d.type !== 'object') return icons[d.type];
-  return kindIcon(d.kind) ?? 'table';
+  onList: () => void; // of the open tabs
 }
 
 const named = (text: string) => ({ title: text, 'aria-label': text });
@@ -48,6 +34,12 @@ export function DocTabs(props: DocTabsProps) {
   const [menu, setMenu] = useState<MenuPlace>();
   const [tabMenu, setTabMenu] = useState<MenuPlace & { doc: Doc }>();
   const strip = useRef<HTMLDivElement>(null);
+  const hidden = useOverflow(strip);
+  const count = docs.reduce((n, d) => n + (d.type === 'sql' ? d.tabs.length : 1), 0);
+  const scroll = (by: -1 | 1) => {
+    const el = strip.current;
+    el?.scrollBy({ left: by * el.clientWidth * 0.8, behavior: 'smooth' });
+  };
 
   // A tab opened from the tree may be outside of the scrolled strip.
   useEffect(() => {
@@ -56,7 +48,7 @@ export function DocTabs(props: DocTabsProps) {
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeId, docs.length]);
 
-  // The strip has no scrollbar: the wheel moves it. React listens to the wheel
+  // The strip has no scrollbar: the wheel and the arrows move it. React listens to the wheel
   // passively, and the query tabs in the strip are drawn by another component.
   useEffect(() => {
     const el = strip.current;
@@ -88,52 +80,78 @@ export function DocTabs(props: DocTabsProps) {
           PROD
         </span>
       )}
-      <div className="doc-strip" role="tablist" ref={strip}>
-        {docs.map((d) => {
-          const active = d.id === activeId;
-          const lost = losses(d);
-          const state = `${active ? ' active' : ''}${lost.includes('tx') ? ' uncommitted' : ''}`;
-          return (
-            <div key={d.id} className={`doc-group${state}`}>
-              <div
-                role="tab"
-                aria-selected={active}
-                className={`doc-tab${active ? ' active' : ''}`}
-                onClick={() => {
-                  onSelect(d.id);
-                }}
-                onAuxClick={(e) => {
-                  if (e.button === 1) {
-                    onClose(d.id);
-                  }
-                }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setTabMenu({ x: e.clientX, y: e.clientY, doc: d });
-                }}
-                title={docTitle(d)}
-              >
-                <Icon name={docIcon(d)} />
-                <span className="doc-title">{docTitle(d)}</span>
-                {lost.map((l) => (
-                  // Shapes differ, not only colours.
-                  <span key={l} className={`doc-mark ${l}`} role="img" {...named(lossText[l])} />
-                ))}
-                <button
-                  type="button"
-                  title="Закрыть"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClose(d.id);
+      <div className="doc-strip-frame">
+        {hidden.left && (
+          <button
+            type="button"
+            className="doc-scroll left"
+            title="Вкладки слева"
+            onClick={() => {
+              scroll(-1);
+            }}
+          >
+            <Icon name="left" />
+          </button>
+        )}
+        <div className="doc-strip" role="tablist" ref={strip}>
+          {docs.map((d) => {
+            const active = d.id === activeId;
+            const lost = losses(d);
+            const state = `${active ? ' active' : ''}${lost.includes('tx') ? ' uncommitted' : ''}`;
+            return (
+              <div key={d.id} className={`doc-group${state}`}>
+                <div
+                  role="tab"
+                  aria-selected={active}
+                  className={`doc-tab${active ? ' active' : ''}`}
+                  onClick={() => {
+                    onSelect(d.id);
                   }}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) {
+                      onClose(d.id);
+                    }
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setTabMenu({ x: e.clientX, y: e.clientY, doc: d });
+                  }}
+                  title={docTitle(d)}
                 >
-                  <Icon name="close" size={14} />
-                </button>
+                  <Icon name={docIcon(d)} />
+                  <span className="doc-title">{docTitle(d)}</span>
+                  {lost.map((l) => (
+                    // Shapes differ, not only colours.
+                    <span key={l} className={`doc-mark ${l}`} role="img" {...named(lossText[l])} />
+                  ))}
+                  <button
+                    type="button"
+                    title="Закрыть"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClose(d.id);
+                    }}
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </div>
+                {active && d.type === 'sql' && <div className="query-slot" ref={onQuerySlot} />}
               </div>
-              {active && d.type === 'sql' && <div className="query-slot" ref={onQuerySlot} />}
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+        {hidden.right && (
+          <button
+            type="button"
+            className="doc-scroll right"
+            title="Вкладки справа"
+            onClick={() => {
+              scroll(1);
+            }}
+          >
+            <Icon name="right" />
+          </button>
+        )}
       </div>
       <button
         type="button"
@@ -153,6 +171,17 @@ export function DocTabs(props: DocTabsProps) {
       >
         <Icon name="down" />
       </button>
+      {count > 0 && (
+        <button
+          type="button"
+          className="doc-new doc-list"
+          title="Открытые вкладки (Ctrl+E)"
+          onClick={props.onList}
+        >
+          <Icon name="logs" />
+          <span>{count}</span>
+        </button>
+      )}
       {tabMenu && (
         <ContextMenu
           {...tabMenu}

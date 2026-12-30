@@ -3,7 +3,7 @@ import type { api } from '../../wailsjs/go/models';
 import { memberGoto, type OpenObject } from '../workspace/goto';
 import type { Entry } from './rank';
 
-const kindNames: Record<string, string> = {
+export const kindNames: Record<string, string> = {
   table: 'таблица',
   view: 'представление',
   procedure: 'процедура',

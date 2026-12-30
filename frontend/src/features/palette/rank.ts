@@ -1,3 +1,4 @@
+import type { IconName } from '../../shared/Icon';
 import { fuzzyMatch } from '../explorer/fuzzy';
 
 // Entry is a line of the palette.
@@ -6,8 +7,11 @@ export interface Entry {
   label: string;
   detail: string;
   hint?: string; // a key combination
-  icon?: string;
-  first?: boolean; // before the others that fit as well
+  icon?: string; // the kind of an object
+  glyph?: IconName; // in place of the icon of a kind
+  text?: string; // found by it too, after what is found by the label
+  open?: boolean; // a tab: before the others that fit as well
+  first?: boolean; // the same, after the open ones
   last?: boolean; // after the others, such as system objects
   run: () => void;
 }
@@ -30,27 +34,26 @@ export function score(text: string, query: string): number | undefined {
 
 // best returns the entries that fit a query, the best ones first, up to max.
 // Among equals the shorter name wins: it is closer to what was typed.
-export function best(entries: Entry[], query: string, max: number): Entry[] {
+export function best<T extends Entry>(entries: T[], query: string, max: number): T[] {
   const q = query.trim().toLowerCase();
   if (q === '') {
     const main = entries.filter((e) => !e.last);
-    return [...main.filter((e) => e.first), ...main.filter((e) => !e.first)].slice(0, max);
+    return main.sort((a, b) => rank(b) - rank(a)).slice(0, max);
   }
-  const found: { e: Entry; s: number }[] = [];
+  const found: { e: T; s: number }[] = [];
   for (const e of entries) {
-    const s = score(e.label, q);
+    const s = score(e.label, q) ?? (e.text?.toLowerCase().includes(q) ? 5 : undefined);
     if (s !== undefined) found.push({ e, s: e.last ? s + 10 : s });
   }
   return found
     .sort(
       (a, b) =>
-        a.s - b.s ||
-        Number(b.e.first ?? 0) - Number(a.e.first ?? 0) ||
-        a.e.label.length - b.e.label.length ||
-        cmp(a.e, b.e),
+        a.s - b.s || rank(b.e) - rank(a.e) || a.e.label.length - b.e.label.length || cmp(a.e, b.e),
     )
     .slice(0, max)
     .map((f) => f.e);
 }
+
+const rank = (e: Entry) => (e.open ? 2 : e.first ? 1 : 0);
 
 const cmp = (a: Entry, b: Entry) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
