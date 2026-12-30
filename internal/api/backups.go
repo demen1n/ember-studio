@@ -90,6 +90,9 @@ func (a *App) RestoreNews() RestoreNews {
 	if r.Err != nil {
 		out.Error = r.Err.Error()
 	}
+	if errors.Is(r.Err, config.ErrRestoreInterrupted) {
+		out.Error = "программа была остановлена посередине, возвращены прежние данные"
+	}
 	return out
 }
 
